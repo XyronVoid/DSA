@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.priyanshu.teji"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.priyanshu.teji"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        targetSdk = 36
+        versionCode = 4
+        versionName = "2.0"
     }
 
     signingConfigs {
@@ -48,4 +48,6 @@ android {
 dependencies {
     // Chrome's network engine (Cronet) from Google Play services, for live price requests
     implementation("com.google.android.gms:play-services-cronet:18.0.1")
+    // Google Play subscriptions
+    implementation("com.android.billingclient:billing:8.2.1")
 }

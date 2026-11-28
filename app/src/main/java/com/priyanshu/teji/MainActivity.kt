@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +23,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.graphics.Bitmap
+import org.json.JSONObject
 import android.widget.FrameLayout
 import java.io.ByteArrayInputStream
 
@@ -42,11 +46,14 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private val api = LiveApi()
+    private lateinit var billing: Billing
+    private var backCallback: Any? = null
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Net.init(this)
+        billing = Billing(this) { ev -> sendToPage(ev) }
 
         root = FrameLayout(this)
         root.setBackgroundColor(SPLASH_BG)
@@ -85,6 +92,11 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "TejiNative")
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                // every page load (first open or switching Stocks / Crypto) starts on the splash colour
+                paintBars(SPLASH_BG, false)
+            }
+
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 if (url.host != HOST) return null
@@ -105,6 +117,25 @@ class MainActivity : Activity() {
         }
         paintBars(SPLASH_BG, false)
         web.loadUrl("https://$HOST/index.html")
+        billing.start()
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            val cb = OnBackInvokedCallback { handleBack() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            backCallback = cb
+        }
+    }
+
+    private fun sendToPage(ev: JSONObject) {
+        runOnUiThread {
+            if (!isFinishing) web.evaluateJavascript("window.tejiBilling&&window.tejiBilling(${JSONObject.quote(ev.toString())})", null)
+        }
+    }
+
+    private fun handleBack() {
+        web.evaluateJavascript("(window.tejiBack && window.tejiBack()) ? 'yes' : 'no'") { result ->
+            if (result == null || !result.contains("yes")) finish()
+        }
     }
 
     private fun asset(path: String): WebResourceResponse {
@@ -176,40 +207,67 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun splash() {
+            runOnUiThread { paintBars(SPLASH_BG, false) }
+        }
+
+        @JavascriptInterface
+        fun plan(): String = billing.plan()
+
+        @JavascriptInterface
+        fun isDebug(): Boolean = billing.isDebug()
+
+        @JavascriptInterface
+        fun offers(): String = billing.offers()
+
+        @JavascriptInterface
+        fun buy(product: String, base: String) = billing.buy(product, base)
+
+        @JavascriptInterface
+        fun restore() = billing.refresh(true)
+
+        @JavascriptInterface
+        fun manage(product: String) {
+            runOnUiThread { billing.manage(product) }
+        }
+
+        @JavascriptInterface
+        fun batteryRestricted(): Boolean {
+            val pm = getSystemService(PowerManager::class.java) ?: return false
+            return !pm.isIgnoringBatteryOptimizations(packageName)
+        }
+
+        @JavascriptInterface
+        fun openBatterySettings() {
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun hasEvents(part: String): Boolean = TriggerStore.hasEvents(this@MainActivity, part)
 
         @JavascriptInterface
         fun takeEvents(part: String): String = TriggerStore.takeEvents(this@MainActivity, part)
     }
 
-    /** Once: allow order alerts, then allow running in the background. */
+    /** Once: allow order alerts (Android 13+). */
     private fun askBackgroundPermissions() {
         val prefs = getSharedPreferences("teji_bg", Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notif", false)) {
             prefs.edit().putBoolean("asked_notif", true).apply()
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11)
-                return
-            }
-        }
-        if (!prefs.getBoolean("asked_battery", false)) {
-            prefs.edit().putBoolean("asked_battery", true).apply()
-            val pm = getSystemService(PowerManager::class.java)
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
-                try {
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                } catch (e: Exception) {
-                    // some phones do not offer this screen
-                }
             }
         }
     }
 
-    @Deprecated("Deprecated in Java")
+    @Deprecated("Used only below Android 13; newer versions use OnBackInvokedCallback")
     override fun onBackPressed() {
-        web.evaluateJavascript("(window.tejiBack && window.tejiBack()) ? 'yes' : 'no'") { result ->
-            if (result == null || !result.contains("yes")) finish()
-        }
+        handleBack()
     }
 
     override fun onStart() {
@@ -227,6 +285,7 @@ class MainActivity : Activity() {
         super.onResume()
         web.resumeTimers()
         web.onResume()
+        billing.refresh(false)
     }
 
     override fun onPause() {
@@ -236,6 +295,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
+        billing.end()
         api.shutdown()
         web.destroy()
         super.onDestroy()

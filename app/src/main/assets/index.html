@@ -318,6 +318,43 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .w-x{justify-self:end;padding:6px 12px;border-radius:8px;border:1px solid var(--line);color:var(--down);font-size:12.5px;font-weight:700}
 #splash{position:fixed;inset:0;z-index:100;background:#121826;display:grid;place-items:center;transition:opacity .45s ease,visibility .45s ease}
 #splash.out{opacity:0;visibility:hidden}
+#planBtn.paid{color:#F4A72A;border-color:rgba(244,167,42,.45)}
+#planBtn svg{width:18px;height:18px}
+.plan-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:13px;color:var(--muted)}
+.plan-strip[hidden]{display:none}
+.plan-strip b{color:var(--text)}
+.plan-strip .meter{flex:1;max-width:90px;height:6px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.plan-strip .meter i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.plan-strip button{font-weight:800;color:var(--accent-ink);white-space:nowrap;font-size:13px}
+.lk-b{position:absolute;top:5px;right:5px;font:800 8.5px var(--mono);letter-spacing:.06em;padding:2px 4px;border-radius:4px;background:#F4A72A;color:#1A1204;font-style:normal}
+.dp-t{position:relative}
+.lk-chip{display:inline-block;margin-left:6px;font:800 9px var(--mono);letter-spacing:.06em;padding:2px 5px;border-radius:4px;background:#F4A72A;color:#1A1204;vertical-align:2px}
+.lev-pre button.locked{opacity:.45}
+.tabs button.locked::after{content:'PRO+';position:absolute;top:2px;right:8px;font:800 7.5px var(--mono);background:#F4A72A;color:#1A1204;padding:1px 3px;border-radius:3px}
+.tabs button{position:relative}
+[data-ctype="ha"].locked{opacity:.55}
+.pl-why{padding:11px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-bd);font-size:13.5px;line-height:1.45}
+.pl-cards{display:flex;flex-direction:column;gap:10px}
+.pl-card{border:1.5px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.pl-card.hot{border-color:#F4A72A;box-shadow:0 0 0 3px rgba(244,167,42,.12)}
+.pl-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pl-name{font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px}
+.pl-tag{font:800 9.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 6px;border-radius:5px;background:#F4A72A;color:#1A1204}
+.pl-tag.cur{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.pl-price{text-align:right;line-height:1.15}
+.pl-price b{font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-0.02em}
+.pl-price small{display:block;font-size:11.5px;color:var(--muted)}
+.pl-feat{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.pl-feat li{list-style:none;display:flex;gap:8px;align-items:flex-start}
+.pl-feat li::before{content:'';flex:none;width:16px;height:16px;margin-top:1px;border-radius:50%;background:var(--up) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%2303150E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.pl-trial{font-size:12.5px;color:var(--up);font-weight:700}
+.pl-foot{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;font-size:12.5px}
+.pl-foot button,.pl-foot a{color:var(--muted);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pl-legal{font-size:11.5px;line-height:1.5;color:var(--muted);text-align:center}
+.pl-prev{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.part-cover{position:fixed;inset:0;z-index:150;background:#121826;display:grid;place-content:center;justify-items:center;gap:14px;opacity:0;transition:opacity .2s ease}
+.part-cover.on{opacity:1}
+.part-cover span{font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:rgba(244,246,250,.62)}
 .sp-logo{display:flex;flex-direction:column;align-items:center;gap:12px}
 .sp-logo svg{width:116px;height:116px;overflow:visible}
 .sp-c{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);opacity:0;animation:spc .55s cubic-bezier(.2,.9,.3,1.25) forwards}
@@ -438,6 +475,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
       teji <em>paper</em>
     </div>
     <div class="top-r">
+      <button class="icon-btn" id="planBtn" aria-label="Plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></button>
       <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark mode"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
       <button class="eq-chip" data-funds aria-label="Add funds"><span class="lbl">Cash</span><b id="cashVal">₹0</b><span class="plus">+</span></button>
     </div>
@@ -454,6 +492,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
           <div class="pc-grid"><div class="kv"><small>AVAILABLE</small><b id="pcCash"></b></div><div class="kv"><small>MARGIN USED</small><b id="pcMg"></b></div><div class="kv"><small>POSITIONS</small><b id="pcN"></b></div></div>
           <div class="pc-act"><button class="btn acc" data-funds>+ Add funds</button><button class="btn ghost" data-go="portfolio">Portfolio</button></div>
         </div>
+        <div class="plan-strip" id="planStrip" hidden></div>
         <div class="sim-bar">
           <div class="live" id="feedBadge"><i></i>Simulated prices · 24×7 practice market</div>
           <div class="seg speed-seg" aria-label="Market speed"></div>
@@ -583,6 +622,10 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
 <div id="toasts" aria-live="polite"></div>
 
 <script>
+/* the splash clock starts when the splash is actually on screen */
+window.__tejiSplashT0=null;
+requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__tejiSplashT0=performance.now();}));
+try{if(window.TejiNative&&TejiNative.splash)TejiNative.splash();}catch(e){}
 (async()=>{
 'use strict';
 /* ================= helpers ================= */
@@ -785,10 +828,57 @@ const IND=[
  {k:'macd',n:'MACD (12, 26, 9)',d:'Momentum crossovers and histogram.',c:C.blue},
 ];
 
+/* ================= plans ================= */
+const NATIVE_BILLING=!!(window.TejiNative&&window.TejiNative.plan);
+const PLAN_RANK={free:0,pro:1,max:2}, PLAN_NAME={free:'Free',pro:'Pro',max:'Pro+'};
+const PRODUCT={pro:'teji_pro',max:'teji_pro_plus'};
+const FALLBACK_PRICE={pro:{monthly:'₹99',yearly:'₹799'},max:{monthly:'₹199',yearly:'₹1,499'}};
+const FREE_ORDERS=10, IND_FREE={ema20:1,ema50:1,vol:1}, DT_FREE={trend:1,hline:1,rect:1};
+const PRIVACY_URL='https://github.com/XyronVoid/DSA/blob/teji-app/PRIVACY.md';
+let PLAN='free', planPeriod='monthly', planWhy='';
+function realPlan(){try{if(NATIVE_BILLING){const p=window.TejiNative.plan();return PLAN_RANK[p]!=null?p:'free';}}catch(e){}return 'max';}
+function previewAllowed(){try{return !NATIVE_BILLING||!!(window.TejiNative.isDebug&&window.TejiNative.isDebug());}catch(e){return false;}}
+function planPreview(){try{return localStorage.getItem('teji.planPreview')||'';}catch(e){return '';}}
+function refreshPlan(){const r=realPlan(), pv=previewAllowed()?planPreview():'';PLAN=(pv&&PLAN_RANK[pv]!=null&&PLAN_RANK[pv]<PLAN_RANK[r])?pv:r;return PLAN;}
+refreshPlan();
+const prank=()=>PLAN_RANK[PLAN];
+function can(f,arg){
+  if(f==='ind') return !!IND_FREE[arg]||prank()>=1;
+  if(f==='draw') return arg==='cursor'||!!DT_FREE[arg]||prank()>=1;
+  if(f==='ha'||f==='bg') return prank()>=1;
+  if(f==='fo') return prank()>=2;
+  return true;
+}
+function levCap(inst){return inst.kind==='crypto'?[5,25,100][prank()]:5;}
+function capLimit(){return CRYPTO?[20000,100000,1000000][prank()]:[2000000,10000000,100000000][prank()];}
+function ordersToday(){const dk=istNow().dk;return S.oc&&S.oc.dk===dk?S.oc.n:0;}
+function countOrder(){const dk=istNow().dk;if(!S.oc||S.oc.dk!==dk)S.oc={dk,n:0};S.oc.n++;}
+function ordersLeft(){return prank()>=1?Infinity:Math.max(0,FREE_ORDERS-ordersToday());}
+function offers(){try{if(NATIVE_BILLING&&window.TejiNative.offers)return JSON.parse(window.TejiNative.offers()||'{}')||{};}catch(e){}return {};}
+function offerFor(plan,period){return (offers().items||[]).find(x=>x.product===PRODUCT[plan]&&x.base===period)||null;}
+function trialTxt(iso){const m=/P(?:(\d+)W)?(?:(\d+)D)?/.exec(iso||'');if(!m)return '';const d=(+(m[1]||0))*7+(+(m[2]||0));if(/P\d+M/.test(iso||'')){const mm=+/P(\d+)M/.exec(iso)[1];return mm===1?'1 month free':mm+' months free';}return d?d+'-day free trial':'';}
+const PLAN_WHY={
+  ind:'RSI, MACD, Bollinger Bands, VWAP and SMA 200 are part of Pro.',
+  ha:'Heikin Ashi candles are part of Pro.',
+  draw:'Free includes the trend line, horizontal line and rectangle. Pro unlocks all 24 drawing tools.',
+  orders:`You have used today's ${FREE_ORDERS} free orders. Exiting positions is always free. Pro gives you unlimited orders.`,
+  lev:'Free allows up to 5× on crypto futures. Pro goes up to 25× and Pro+ up to 100×.',
+  fo:'Futures and Options trading, with the option chain, is part of Pro+.',
+  cap:'Your plan has reached its virtual capital limit. Pro and Pro+ raise it.',
+  bg:'Pro keeps your stop losses, targets and pending orders running when Teji is closed.',
+  lesson:'This lesson uses tools from Pro. The free version of the lesson still works with EMA and the basic drawing tools.',
+};
+const PLAN_FEATS={
+  free:['Live stock and crypto charts','10 orders a day, exits always free','EMA, volume and 3 drawing tools','Crypto futures up to 5×','Every lesson in Learn'],
+  pro:['Unlimited orders','All indicators and Heikin Ashi candles','All 24 TradingView-style drawing tools','Stop loss and target keep working when Teji is closed','Crypto futures up to 25×','Virtual capital up to ₹1 Cr or $100k'],
+  max:['Everything in Pro','Futures and Options with the option chain','Crypto futures up to 100×','Virtual capital up to ₹10 Cr or $1M'],
+};
+function paywall(why){openPlans(why);}
+
 /* ================= account engine ================= */
 function levAllowed(inst,product){return !!inst&&(inst.kind==='crypto'||inst.kind==='eq')&&product==='MIS';}
 function maxLev(inst){return inst.kind==='crypto'?100:5;}
-function defaultLev(inst,product){return levAllowed(inst,product)?(inst.kind==='crypto'?10:5):null;}
+function defaultLev(inst,product){return levAllowed(inst,product)?(inst.kind==='crypto'?Math.min(10,levCap(inst)):5):null;}
 function levPresets(inst){return inst.kind==='crypto'?[1,2,5,10,25,50,100]:[1,2,3,4,5];}
 const MMR=i=>i.kind==='crypto'?0.005:0;
 function liqFor(inst,entry,lev,dir){if(!lev||(dir>0&&lev<=1))return null;const m=MMR(inst);return rt(dir>0?entry*(1-1/lev+m):entry*(1+1/lev-m));}
@@ -987,6 +1077,7 @@ function renderFeed(){
 const NATIVE=!!(window.TejiNative&&window.TejiNative.syncTriggers);
 function syncNative(){
   if(!NATIVE) return;
+  if(!can('bg')){try{window.TejiNative.syncTriggers(PART,'[]');}catch(e){}return;}
   const trig=[], mk=CRYPTO?'crypto':'nse';
   S.positions.forEach(p=>{const i=getInst(p.sym); if(!i||i.kind==='opt') return; const dir=Math.sign(p.qty), base={ref:'p'+p.id,sym:p.sym,m:mk,dir};
     if(p.sl!=null) trig.push({...base,id:'p'+p.id+':sl',kind:'sl',price:p.sl});
@@ -996,6 +1087,15 @@ function syncNative(){
   S.orders.forEach(o=>{const i=getInst(o.sym); if(!i||i.kind==='opt') return;
     trig.push({id:'o'+o.id,ref:'o'+o.id,sym:o.sym,m:mk,kind:o.type==='LIMIT'?'lim':'slm',dir:o.side==='BUY'?1:-1,price:o.type==='LIMIT'?o.price:o.trig,mis:o.product==='MIS'});});
   try{window.TejiNative.syncTriggers(PART,JSON.stringify(trig));}catch(e){}
+  if(trig.length) batteryTip();
+}
+function batteryTip(){
+  let seen=false; try{seen=!!localStorage.getItem('teji.batTip');}catch(e){}
+  if(seen||!window.TejiNative.batteryRestricted) return;
+  let r=false; try{r=window.TejiNative.batteryRestricted();}catch(e){}
+  if(!r) return;
+  try{localStorage.setItem('teji.batTip','1');}catch(e){}
+  setTimeout(()=>{if(sheetKind) return; openSheet('battip',`${shHead('Keep orders running')}<p class="note" style="font-size:14px">Teji now watches your stop losses, targets and pending orders while the app is closed. Some phones pause background apps to save battery, which can delay these exits.</p><p class="note" style="font-size:14px">For reliable exits, open Teji's app settings, tap <b>Battery</b> (or <b>App battery usage</b>) and choose <b>Unrestricted</b>.</p><button class="btn acc big" data-billing="battery">Open app settings</button><button class="btn ghost" data-close>Not now</button>`);},900);
 }
 function applyNativeEvents(){
   if(!NATIVE||!window.TejiNative.takeEvents) return;
@@ -1023,6 +1123,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{
 /* ================= UI shell ================= */
 let cur='markets';
 function go(scr){
+  if(scr==='options'&&!can('fo')){paywall('fo');return;}
   cur=scr;
   $$('.screen').forEach(e=>e.classList.toggle('active',e.id==='scr-'+scr));
   $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.go===scr));
@@ -1032,6 +1133,7 @@ function toast(msg,kind='ok'){const t=document.createElement('div');t.className=
 function speedSeg(){$$('.speed-seg').forEach(s=>{s.style.display=LIVE?'none':'';s.innerHTML=[1,10,60,300].map(v=>`<button data-speed="${v}" class="${sim.speed===v?'on':''}">${v}×</button>`).join('');});}
 function updateUI(force){
   const eq=equity(), tp=(eq-S.start)/S.start*100;
+  renderPlanUI();
   $('#cashVal').textContent=inr0(S.cash);
   if(cur==='markets'){setNum('pcEq',inr(eq));setNum('pcPct',pct(tp),'pill '+cls(tp));setNum('pcPnl',sinr(eq-S.start),cls(eq-S.start));{const td=todayPnl();setNum('pcDay',sinr(td),cls(td));}setNum('pcCash',inr0(S.cash));setNum('pcMg',inr0(usedMargin()));setNum('pcN',String(S.positions.length));}
   if(cur==='markets') renderMarkets(force);
@@ -1478,7 +1580,7 @@ function openTextEdit(d){
 }
 function openDrawPalette(){
   const groups={}; Object.entries(DT).forEach(([k,v])=>{(groups[v.g]=groups[v.g]||[]).push(k);});
-  openSheet('draw',`${shHead('Drawing tools')}${Object.entries(groups).map(([g,ks])=>`<div class="dp-g"><div class="flabel">${g.toUpperCase()}</div><div class="dp-grid">${ks.map(k=>`<button class="dp-t ${ch.tool===k?'on':''}" data-dtool="${k}">${svgI(DI[k])}<span>${DT[k].n}</span></button>`).join('')}</div></div>`).join('')}
+  openSheet('draw',`${shHead('Drawing tools')}${Object.entries(groups).map(([g,ks])=>`<div class="dp-g"><div class="flabel">${g.toUpperCase()}</div><div class="dp-grid">${ks.map(k=>`<button class="dp-t ${ch.tool===k?'on':''}" data-dtool="${k}">${svgI(DI[k])}<span>${DT[k].n}</span>${can('draw',k)?'':'<i class="lk-b">PRO</i>'}</button>`).join('')}</div></div>`).join('')}
     <label class="ind-row"><span><b>Keep drawing</b><small>Stay on the same tool after placing a drawing</small></span><input type="checkbox" id="keepTool" ${PREF.keepTool?'checked':''}></label>
     <label class="ind-row"><span><b>Magnet</b><small>Snap points to the nearest open, high, low or close</small></span><input type="checkbox" id="magChk" ${PREF.magnet?'checked':''}></label>
     <p class="note">Tap a drawing to select it: drag it to move, drag its dots to reshape, and use the bar at the bottom to change colour, width, style, lock, clone or delete.</p>`,true);
@@ -1667,11 +1769,21 @@ function applyTheme(){
   if(!splashOn){try{if(window.TejiNative)window.TejiNative.setTheme(dark);}catch(e){}}
 }
 /* ---------- splash ---------- */
+function switchPart(part){
+  save(); try{localStorage.setItem('teji.part',part);}catch(e){}
+  try{if(window.TejiNative&&TejiNative.splash)TejiNative.splash();}catch(e){}
+  const cv=document.createElement('div'); cv.className='part-cover';
+  cv.innerHTML=`<svg viewBox="0 0 96 96" width="116" height="116"><line x1="22" y1="36" x2="22" y2="80" stroke="#F0525B" stroke-width="4" stroke-linecap="round"/><rect x="13" y="44" width="18" height="26" rx="4" fill="#F0525B"/><line x1="48" y1="22" x2="48" y2="70" stroke="#1FC48D" stroke-width="4" stroke-linecap="round"/><rect x="39" y="30" width="18" height="30" rx="4" fill="#1FC48D"/><line x1="74" y1="8" x2="74" y2="58" stroke="#F4A72A" stroke-width="4" stroke-linecap="round"/><rect x="65" y="14" width="18" height="34" rx="4" fill="#F4A72A"/></svg><span>${part==='crypto'?'Opening Crypto':'Opening Stocks'}</span>`;
+  document.body.appendChild(cv);
+  requestAnimationFrame(()=>cv.classList.add('on'));
+  setTimeout(()=>{location.hash=part;location.reload();},230);
+}
 let splashOn=true;
-const SPLASH_T0=performance.now(), SPLASH_MIN=(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?300:1700;
+const SPLASH_MIN=(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?300:1750;
 function hideSplash(){
   if(!splashOn) return;
-  const wait=Math.max(0,SPLASH_MIN-(performance.now()-SPLASH_T0));
+  if(window.__tejiSplashT0==null){setTimeout(hideSplash,60);return;}
+  const wait=Math.max(0,SPLASH_MIN-(performance.now()-window.__tejiSplashT0));
   setTimeout(()=>{
     if(!splashOn) return; splashOn=false;
     const el=$('#splash'); if(el){el.classList.add('out');setTimeout(()=>el.remove(),600);}
@@ -1687,6 +1799,7 @@ const TOUR=[
  {scr:'markets',el:'.pcard',t:'Your portfolio',d:'Balance, total and today\'s profit or loss. Tap Add funds to top up your virtual money.'},
  {scr:'markets',el:'.eq-chip',t:'Cash and add funds',d:'Your available cash. Tap the + to add more virtual money at any time.'},
  {scr:'markets',el:'#themeBtn',t:'Light or dark',d:'Switch the whole app between light and dark mode.'},
+ {scr:'markets',el:'#planBtn',t:'Plans',d:'Free covers the basics. Pro and Pro+ unlock every indicator, drawing tool, F&O and higher leverage. Tap the crown to compare.'},
  {scr:'markets',el:'#watch',t:'Watchlist',d:'Live prices. Tap any stock or coin to open its chart.'},
  {scr:'chart',el:'#tfSeg',t:'Timeframes',d:'Change the candle size from 1 minute to 1 day.'},
  {scr:'chart',el:'#indBtn',t:'Indicators',d:'Add EMA, RSI, MACD, VWAP, Bollinger Bands and volume.'},
@@ -1719,25 +1832,95 @@ function showTour(){
   },st.scr==='chart'?260:120);
 }
 window.addEventListener('resize',()=>{if(tourI>=0)showTour();});
-const MAXCAP=CRYPTO?1000000:100000000;
+const MAXCAP_ABS=CRYPTO?1000000:100000000;
 const capLabel=a=>CRYPTO?(a>=1000000?(a/1000000)+'M':(a/1000)+'K'):(a>=10000000?(a/10000000)+' Cr':a>=100000?(a/100000)+'L':(a/1000)+'K');
 function openFunds(){
-  const room=Math.max(0,MAXCAP-S.start);
+  const MAXCAP=capLimit(), room=Math.max(0,MAXCAP-S.start);
   openSheet('funds',`${shHead('Add funds')}
   <div class="sum"><div class="r"><span>Available cash</span><span>${inr0(S.cash)}</span></div><div class="r"><span>Total capital</span><span>${inr0(S.start)}</span></div><div class="r"><span>Capital limit</span><span>${inr0(MAXCAP)}</span></div></div>
   <div class="flabel">QUICK ADD</div>
   <div class="capchips c3" id="fundChips">${(CRYPTO?[500,1000,5000,10000,25000,50000]:[50000,100000,500000,1000000,2500000,5000000]).map(a=>`<button data-addamt="${a}" ${a>room?'disabled':''}>+${CUR}${capLabel(a)}</button>`).join('')}</div>
   <div class="field"><label for="fundAmt">AMOUNT (${CUR})</label><input class="inp" id="fundAmt" inputmode="numeric" placeholder="Enter any amount"></div>
   <p class="note">You can add up to <b>${inr0(room)}</b> more. Added money counts as capital, so your P&amp;L percentage stays accurate.</p>
-  <button class="btn acc big" id="fundGo" ${room<=0?'disabled':''}>${room<=0?'Capital limit reached':'Add funds'}</button>`);
+  <button class="btn acc big" id="fundGo" ${room<=0?'disabled':''}>${room<=0?'Capital limit reached':'Add funds'}</button>
+  ${prank()<2?`<button class="btn ghost" data-plans="cap">Raise the limit to ${CUR}${capLabel(CRYPTO?[100000,1000000][Math.min(1,prank())]:[10000000,100000000][Math.min(1,prank())])} with ${prank()<1?'Pro':'Pro+'}</button>`:''}`);
 }
 function addFunds(){
-  const room=Math.max(0,MAXCAP-S.start), amt=Math.floor(parseFloat(String($('#fundAmt').value).replace(/[,\s₹$]/g,''))||0);
+  const room=Math.max(0,capLimit()-S.start), amt=Math.floor(parseFloat(String($('#fundAmt').value).replace(/[,\s₹$]/g,''))||0);
   if(amt<=0) return toast('Enter an amount greater than zero','err');
   if(amt>room) return toast(`That exceeds the capital limit. You can add up to ${inr0(room)}.`,'err');
   S.cash+=amt; S.start+=amt; S.deposits=(S.deposits||0)+amt; save(); closeSheet();
   toast(`${inr0(amt)} added. Available cash: ${inr0(S.cash)}`); updateUI(true);
 }
+
+/* ================= plans UI ================= */
+let planSig='';
+function renderPlanUI(){
+  const left=ordersLeft(), sig=PLAN+'|'+(left===Infinity?'u':left);
+  if(sig===planSig) return; planSig=sig;
+  const b=$('#planBtn'); if(b){b.classList.toggle('paid',prank()>0);b.setAttribute('aria-label',`Plans. Current plan: ${PLAN_NAME[PLAN]}`);}
+  const st=$('#planStrip');
+  if(st){ if(prank()>0){st.hidden=true;} else {st.hidden=false;const used=FREE_ORDERS-left;st.innerHTML=`<span><b>Free plan</b> · ${left} of ${FREE_ORDERS} orders left today</span><span class="meter"><i style="width:${Math.min(100,used/FREE_ORDERS*100)}%"></i></span><button data-plans="">See plans</button>`;} }
+  const ob=$('.tabs [data-go="options"]'); if(ob) ob.classList.toggle('locked',!can('fo'));
+  const ha=$('[data-ctype="ha"]'); if(ha) ha.classList.toggle('locked',!can('ha'));
+}
+function enforcePlan(){
+  let changed=false;
+  Object.keys(ch.ind||{}).forEach(k=>{if(ch.ind[k]&&!can('ind',k)){ch.ind[k]=false;changed=true;}});
+  if(ch.type==='ha'&&!can('ha')){ch.type=PREF.ctype='candle';changed=true;}
+  if(ch.tool&&ch.tool!=='cursor'&&!can('draw',ch.tool)){ch.tool='cursor';ch.draft=null;changed=true;}
+  if(cur==='options'&&!can('fo')){cur='markets';go('markets');}
+  if(changed){PREF.ind=ch.ind;save();try{syncChartControls();}catch(e){}dirty();}
+  planSig=''; renderPlanUI();
+  return changed;
+}
+function priceFor(plan,period){const o=offerFor(plan,period);return {price:o?o.price:FALLBACK_PRICE[plan][period],trial:o?trialTxt(o.trial):(NATIVE_BILLING?'':'7-day free trial on Google Play'),live:!!o};}
+function openPlans(why){
+  if(why!==undefined) planWhy=why||'';
+  const yearly=planPeriod==='yearly', per=yearly?'/year':'/month';
+  const card=k=>{
+    const curr=PLAN===k, pr=k==='free'?{price:'₹0',trial:''}:priceFor(k,planPeriod);
+    let cta;
+    if(curr) cta=`<button class="btn ghost big" disabled>Your current plan</button>`;
+    else if(k==='free') cta=prank()>0?`<button class="btn ghost big" data-billing="manage">Cancel in Google Play to go back to Free</button>`:'';
+    else if(!NATIVE_BILLING) cta=`<button class="btn acc big" disabled>Subscribe in the Teji Android app</button>`;
+    else cta=`<button class="btn acc big" data-buy="${k}">${pr.trial&&prank()===0?'Start '+pr.trial.replace(' on Google Play',''):(PLAN_RANK[k]>prank()?'Upgrade to ':'Switch to ')+PLAN_NAME[k]}</button>`;
+    const monthlyEq=k!=='free'&&yearly?`<small>${k==='pro'?'about ₹67 a month':'about ₹125 a month'}</small>`:k==='free'?'<small>forever</small>':`<small>billed monthly</small>`;
+    return `<div class="pl-card ${k==='max'?'hot':''}"><div class="pl-top"><div class="pl-name">${PLAN_NAME[k]}${curr?'<span class="pl-tag cur">Current</span>':k==='max'?'<span class="pl-tag">Best value</span>':''}</div><div class="pl-price"><b>${pr.price}</b>${k==='free'?'':`<span class="mut" style="font-size:12px">${per}</span>`}${monthlyEq}</div></div>
+      <ul class="pl-feat">${PLAN_FEATS[k].map(f=>`<li>${f}</li>`).join('')}</ul>${pr.trial&&!curr&&k!=='free'?`<div class="pl-trial">${pr.trial}</div>`:''}${cta}</div>`;
+  };
+  const pv=previewAllowed()?`<div class="pl-prev"><span>Preview the app as</span><div class="seg" style="flex:1">${['free','pro','max'].map(k=>`<button data-preview="${k}" class="${(planPreview()||realPlan())===k?'on':''}">${PLAN_NAME[k]}</button>`).join('')}</div></div>`:'';
+  openSheet('plans',`${shHead('Teji plans')}
+  ${planWhy&&PLAN_WHY[planWhy]?`<div class="pl-why">${PLAN_WHY[planWhy]}</div>`:''}
+  <div class="seg full" id="plPeriod"><button data-period="monthly" class="${!yearly?'on':''}">Monthly</button><button data-period="yearly" class="${yearly?'on':''}">Yearly · save 33%</button></div>
+  <div class="pl-cards">${['max','pro','free'].map(card).join('')}</div>
+  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button><button data-billing="manage">Manage subscription</button>':''}<a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
+  <p class="pl-legal">Teji is a practice simulator. All money in Teji is virtual and no real trades are placed. Subscriptions renew automatically until you cancel in Google Play. Prices include taxes.</p>
+  ${pv}`,true);
+}
+function billingAction(a){
+  if(!NATIVE_BILLING&&a!=='battery'){toast('Subscriptions are available in the Teji Android app','info');return;}
+  try{
+    if(a==='restore'){window.TejiNative.restore();toast('Checking your Google Play purchases…','info');}
+    else if(a==='manage'){window.TejiNative.manage(PLAN==='free'?'':PRODUCT[PLAN]);}
+    else if(a==='battery'){closeSheet();window.TejiNative.openBatterySettings();}
+  }catch(e){toast('Google Play is not available right now','err');}
+}
+function buyPlan(k){
+  try{window.TejiNative.buy(PRODUCT[k],planPeriod);}catch(e){toast('Google Play is not available right now','err');}
+}
+window.tejiBilling=ev=>{
+  try{ if(typeof ev==='string') ev=JSON.parse(ev); }catch(e){return;}
+  if(!ev) return;
+  if(ev.type==='offers'){if(sheetKind==='plans')openPlans();return;}
+  if(ev.type==='plan'){const before=PLAN;refreshPlan();enforcePlan();syncNative();updateUI(true);
+    if(PLAN_RANK[PLAN]>PLAN_RANK[before]){toast(`Welcome to Teji ${PLAN_NAME[PLAN]}. Everything in your plan is now unlocked.`);if(sheetKind==='plans')closeSheet();}
+    else if(sheetKind==='plans') openPlans();
+    if(ev.restored&&PLAN===before) toast(PLAN==='free'?'No active Teji subscription found on this Google account':`Your ${PLAN_NAME[PLAN]} plan is active`,'info');
+    return;}
+  if(ev.type==='pending'){toast('Your payment is pending. Teji unlocks as soon as Google Play confirms it.','info');return;}
+  if(ev.type==='error'&&ev.msg){toast(ev.msg,'err');}
+};
 
 /* ================= sheets ================= */
 let sheetKind=null, ot=null, modP=null, modO=null;
@@ -1752,6 +1935,7 @@ function defaultSLT(){
 }
 function entryRef(){return ot.type==='MARKET'?price(ot.sym):(ot.px||price(ot.sym));}
 function openOrder(sym,side,opts={}){
+  {const i0=getInst(sym);if(i0&&isFO(i0)&&!can('fo')&&!S.positions.some(p=>p.sym===sym)){paywall('fo');return;}}
   const inst=getInst(sym), l=price(sym), dir=side==='BUY'?1:-1;
   const ex=S.positions.find(p=>p.sym===sym&&(!opts.product||p.product===opts.product));
   const closing=!!ex&&Math.sign(ex.qty)!==dir;
@@ -1765,10 +1949,10 @@ function renderOT(){
   openSheet('order',`
   <div class="ot-head ${ot.side}"><div><div class="ot-sym">${esc(ot.sym)}</div><div class="hint">LTP <b id="otLtp" style="color:var(--text)"></b> · ${CX?'USDT pair · fee 0.1%':F?'Lot '+inst.lot:'NSE equity'}</div></div>
   <div class="seg side-seg"><button data-side="BUY" class="b ${ot.side==='BUY'?'on':''}">Buy</button><button data-side="SELL" class="s ${ot.side==='SELL'?'on':''}">Sell</button></div></div>
-  <div class="field"><span class="flabel">PRODUCT</span><div class="seg full" id="otProd">${CX?`<button data-prod="CNC" class="${ot.product!=='MIS'?'on':''}">Spot</button><button data-prod="MIS" class="${ot.product==='MIS'?'on':''}">Futures · up to 100×</button>`:`<button data-prod="MIS" class="${ot.product==='MIS'?'on':''}">Intraday · MIS</button><button data-prod="${F?'NRML':'CNC'}" class="${ot.product!=='MIS'?'on':''}">${F?'Carry · NRML':'Delivery · CNC'}</button>`}</div></div>
+  <div class="field"><span class="flabel">PRODUCT</span><div class="seg full" id="otProd">${CX?`<button data-prod="CNC" class="${ot.product!=='MIS'?'on':''}">Spot</button><button data-prod="MIS" class="${ot.product==='MIS'?'on':''}">Futures · up to ${levCap(inst)}×</button>`:`<button data-prod="MIS" class="${ot.product==='MIS'?'on':''}">Intraday · MIS</button><button data-prod="${F?'NRML':'CNC'}" class="${ot.product!=='MIS'?'on':''}">${F?'Carry · NRML':'Delivery · CNC'}</button>`}</div></div>
   ${levAllowed(inst,ot.product)?`<div class="field lev" id="levBox"><div class="lev-h"><span class="flabel">LEVERAGE</span><b id="levVal" class="num"></b></div>
-    <input type="range" id="levR" min="1" max="${maxLev(inst)}" step="1" value="${ot.lev}" aria-label="Leverage">
-    <div class="lev-pre">${levPresets(inst).map(v=>`<button data-lev="${v}" class="${v===ot.lev?'on':''}">${v}×</button>`).join('')}</div>
+    <input type="range" id="levR" min="1" max="${levCap(inst)}" step="1" value="${Math.min(ot.lev,levCap(inst))}" aria-label="Leverage">
+    <div class="lev-pre">${levPresets(inst).map(v=>`<button data-lev="${v}" class="${v===ot.lev?'on':''}${v>levCap(inst)?' locked':''}">${v}×</button>`).join('')}</div>
     <span class="hint" id="levNote"></span></div>`:''}
   <div class="field"><span class="flabel">ORDER TYPE</span><div class="seg full" id="otType"><button data-otype="MARKET" class="${ot.type==='MARKET'?'on':''}">Market</button><button data-otype="LIMIT" class="${ot.type==='LIMIT'?'on':''}">Limit</button><button data-otype="SLM" class="${ot.type==='SLM'?'on':''}">SL-M</button></div></div>
   <div class="row2">
@@ -1778,6 +1962,7 @@ function renderOT(){
   <button class="linkb" id="otRisk1">Size quantity to risk 1% of equity</button>
   <div class="tg-row"><label class="sw"><input type="checkbox" id="otSlOn" ${ot.slOn?'checked':''}> Stop loss</label><div><input class="inp" id="otSl" inputmode="decimal" value="${fpx(ot.sl)}" ${ot.slOn?'':'disabled'}><span class="hint" id="otSlNote"></span></div></div>
   <div class="tg-row"><label class="sw"><input type="checkbox" id="otTgtOn" ${ot.tgtOn?'checked':''}> Target</label><div><input class="inp" id="otTgt" inputmode="decimal" value="${fpx(ot.tgt)}" ${ot.tgtOn?'':'disabled'}><span class="hint" id="otTgtNote"></span></div></div>
+  ${NATIVE&&!can('bg')&&(ot.slOn||ot.tgtOn)?`<p class="note">On the Free plan, stop loss and target work while Teji is open. <button class="linkb" data-plans="bg" style="display:inline;padding:0">Pro keeps them running in the background.</button></p>`:''}
   <div class="sum" id="otSum"></div>
   <div id="otWarn" style="display:flex;flex-direction:column;gap:8px"></div>
   <details class="check"><summary>Pre-trade checklist</summary>
@@ -1794,7 +1979,7 @@ function readOT(){
   const inst=getInst(ot.sym), F=isFO(inst);
   ot.units=inst.kind==='crypto'?Math.max(0,floorTo(parseFloat($('#otQty').value)||0,inst.qs)):Math.max(0,parseInt($('#otQty').value,10)||0);
   const px=parseFloat($('#otPx').value); if(ot.type!=='MARKET'&&px>0) ot.px=px;
-  if($('#levR')) ot.lev=Math.max(1,Math.min(maxLev(inst),parseInt($('#levR').value,10)||1));
+  if($('#levR')) ot.lev=Math.max(1,Math.min(levCap(inst),parseInt($('#levR').value,10)||1));
   ot.slOn=$('#otSlOn').checked; ot.tgtOn=$('#otTgtOn').checked;
   const sl=parseFloat($('#otSl').value), tg=parseFloat($('#otTgt').value);
   ot.sl=isFinite(sl)?sl:null; ot.tgt=isFinite(tg)?tg:null;
@@ -1809,7 +1994,7 @@ function updateOT(){
   const warns=[]; let blocked=false;
   if(LV&&$('#levVal')){
     const lv=$('#levVal'); lv.textContent=LV+'×'; lv.className='num '+(LV<=5?'up':LV<=20?'lv-mid':'dn');
-    const pc=Math.min(100,(LV-1)/(maxLev(inst)-1||1)*100); $('#levR').style.setProperty('--p',pc+'%');
+    const pc=Math.min(100,(LV-1)/(levCap(inst)-1||1)*100); $('#levR').style.setProperty('--p',pc+'%');
     $$('#levBox .lev-pre button').forEach(b=>b.classList.toggle('on',+b.dataset.lev===LV));
     $('#levNote').textContent=liq!=null?`A ${(Math.abs(e-liq)/e*100).toFixed(1)}% move against you liquidates this position.`:'At 1× a long position cannot be liquidated.';
   }
@@ -1846,6 +2031,9 @@ function placeOT(){
   const {qty}=readOT(); updateOT(); if($('#otGo').disabled) return;
   const o={id:S.seq++,t:sim.now,sym:ot.sym,product:ot.product,side:ot.side,qty,type:ot.type,price:ot.type==='LIMIT'?ot.px:null,trig:ot.type==='SLM'?ot.px:null,sl:ot.slOn?rt(ot.sl):null,tgt:ot.tgtOn?rt(ot.tgt):null,lev:levAllowed(getInst(ot.sym),ot.product)?ot.lev:null};
   const l=price(o.sym), dir=o.side==='BUY'?1:-1;
+  const pos0=S.positions.find(x=>x.sym===o.sym&&x.product===o.product), reducing=!!pos0&&Math.sign(pos0.qty)!==dir&&o.qty<=Math.abs(pos0.qty);
+  if(!reducing&&ordersLeft()<=0){paywall('orders');return;}
+  if(!reducing) countOrder();
   if(LIVE&&mktState!=='OPEN'){
     if(o.type==='MARKET'){toast('The market is closed. Use a Limit or SL-M order to queue it for the next session.','err');return;}
     S.orders.push(o);toast(`Market closed. ${o.type==='LIMIT'?'Limit':'SL-M'} order queued for the next session.`,'info');save();closeSheet();updateUI(true);return;
@@ -1948,7 +2136,7 @@ function openSearch(){
 }
 function openSearchList(){const el=$('#srchList');if(!el)return;el.dataset.q='';const held=[...new Set([...S.positions.map(p=>p.sym),...PREF.watch,...IDX])].filter(x=>getInst(x));el.innerHTML=srRows(held.map(x=>({sym:x,name:getInst(x).name,exch:CRYPTO?'Binance':'NSE'})));}
 function openInd(){
-  openSheet('ind',`${shHead('Indicators')}<div>${IND.map(x=>`<label class="ind-row"><span><b><span class="swatch" style="background:${x.c}"></span>${x.n}</b><small>${x.d}</small></span><input type="checkbox" data-ind="${x.k}" ${ch.ind[x.k]?'checked':''}></label>`).join('')}</div><p class="note">More indicators rarely mean better decisions. Two or three are enough: one for trend (EMA), one for momentum (RSI), plus volume.</p>`);
+  openSheet('ind',`${shHead('Indicators')}<div>${IND.map(x=>`<label class="ind-row"><span><b><span class="swatch" style="background:${x.c}"></span>${x.n}${can('ind',x.k)?'':'<i class="lk-chip">PRO</i>'}</b><small>${x.d}</small></span><input type="checkbox" data-ind="${x.k}" ${ch.ind[x.k]?'checked':''}></label>`).join('')}</div><p class="note">More indicators rarely mean better decisions. Two or three are enough: one for trend (EMA), one for momentum (RSI), plus volume.</p>`);
 }
 function openReset(){
   let cap=S.start;
@@ -2020,7 +2208,7 @@ function openLesson(id){
 }
 function doTry(id){
   const tr=LESSONS.find(l=>l.id===id).tr; closeSheet();
-  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf)ch.tf=PREF.tf=tr.set.tf;if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();}
+  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf)ch.tf=PREF.tf=tr.set.tf;if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();if(enforcePlan())setTimeout(()=>openPlans('lesson'),450);}
   if(tr.go==='chart') go('chart');
   else if(tr.go==='options') go('options');
   else if(tr.go==='order'){go('chart');openOrder(ch.sym,'BUY');}
@@ -2035,10 +2223,15 @@ document.addEventListener('click',e=>{
   if('close' in D){closeSheet();return;}
   if('tour' in D){startTour();return;}
   if('funds' in D){openFunds();return;}
-  if(D.part){if(D.part===PART)return;save();try{localStorage.setItem('teji.part',D.part);}catch(e){}location.hash=D.part;setTimeout(()=>location.reload(),60);return;}
+  if(D.part){if(D.part===PART)return;switchPart(D.part);return;}
   if(D.bk){bookTab=D.bk;bookSig='';updateBook();return;}
   if(D.addamt){$('#fundAmt').value=D.addamt;$$('#fundChips button').forEach(b=>b.classList.toggle('on',b===t));return;}
   if(D.go){closeSheet();go(D.go);if(D.go==='learn')renderLearn();return;}
+  if('plans' in D){openPlans(D.plans);return;}
+  if(D.buy){buyPlan(D.buy);return;}
+  if(D.period){planPeriod=D.period;openPlans();return;}
+  if(D.billing){billingAction(D.billing);return;}
+  if(D.preview){try{localStorage.setItem('teji.planPreview',D.preview===realPlan()?'':D.preview);}catch(e){}refreshPlan();enforcePlan();syncNative();updateUI(true);openPlans();toast(`Previewing Teji ${PLAN_NAME[PLAN]}`,'info');return;}
   if(D.unwatch){PREF.watch=PREF.watch.filter(x=>x!==D.unwatch);save();renderMarkets(true);return;}
   if(D.watch){toggleWatch(D.watch,D.name,+D.px||0);return;}
   if(D.chart){if(!getInst(D.chart)){if(!LIVE){toast('Opening new symbols needs live data (Teji app or laptop version)','err');return;}addInst(D.chart,{name:D.name,price:+D.px||0});}const box=$('#wRes');if(box&&!box.hidden){box.hidden=true;$('#wSearch').value='';}closeSheet();setChartSym(D.chart);return;}
@@ -2046,8 +2239,8 @@ document.addEventListener('click',e=>{
   if(D.trade){openOrder(ch.sym,D.trade);return;}
   if(D.speed){sim.speed=+D.speed;speedSeg();save();toast(`Market speed ${sim.speed}×${sim.speed>1?': 1 real minute = '+(sim.speed>=60?(sim.speed/60)+(sim.speed>60?' hours':' hour'):sim.speed+' minutes'):''}`,'info');return;}
   if(D.tf){ch.tf=PREF.tf=D.tf;ch.offset=-4;save();syncChartControls();dirty();return;}
-  if(D.ctype){ch.type=PREF.ctype=D.ctype;save();syncChartControls();dirty();return;}
-  if(D.dtool){closeSheet();ch.tool=D.dtool;ch.draft=null;ch.hover=null;ch.sel=null;syncChartControls();dirty();return;}
+  if(D.ctype){if(D.ctype==='ha'&&!can('ha')){paywall('ha');return;}ch.type=PREF.ctype=D.ctype;save();syncChartControls();dirty();return;}
+  if(D.dtool){if(!can('draw',D.dtool)){paywall('draw');return;}closeSheet();ch.tool=D.dtool;ch.draft=null;ch.hover=null;ch.sel=null;syncChartControls();dirty();return;}
   if(D.dcolor){const d=selD();if(d){pushUndo();d.c=D.dcolor;save();dirty();renderDrawBar();}return;}
   if(D.dact){drawAction(D.dact);return;}
   if(D.und){PREF.und=D.und;save();renderOC(true);return;}
@@ -2069,7 +2262,7 @@ document.addEventListener('click',e=>{
     return;}
   if(D.side&&ot){readOT();ot.side=D.side;defaultSLT();renderOT();return;}
   if(D.prod&&ot){readOT();ot.product=D.prod;ot.lev=defaultLev(getInst(ot.sym),ot.product);renderOT();return;}
-  if(D.lev&&ot){$('#levR').value=D.lev;ot.lev=+D.lev;updateOT();return;}
+  if(D.lev&&ot){if(+D.lev>levCap(getInst(ot.sym))){paywall('lev');return;}$('#levR').value=D.lev;ot.lev=+D.lev;updateOT();return;}
   if(D.otype&&ot){readOT();ot.type=D.otype;if(D.otype!=='MARKET'){const l=price(ot.sym),dir=ot.side==='BUY'?1:-1,inst=getInst(ot.sym);const off=inst.kind==='opt'?0.05:0.003;ot.px=rt(D.otype==='LIMIT'?l*(1-dir*off):l*(1+dir*off));}defaultSLT();renderOT();return;}
   if(D.q&&ot){const el=$('#otQty'),i=getInst(ot.sym);if(i.kind==='crypto'){el.value=fq(Math.max(i.qs,floorTo((parseFloat(el.value)||0)+ +D.q*i.qs,i.qs)));}else el.value=Math.max(1,(parseInt(el.value,10)||0)+ +D.q);updateOT();return;}
   if(D.cap){$$('#capC button').forEach(b=>b.classList.toggle('on',b===t));return;}
@@ -2085,6 +2278,7 @@ document.addEventListener('click',e=>{
     case 'fundGo': addFunds(); break;
     case 'omSave': saveOMod(); break;
     case 'indBtn': openInd(); break;
+    case 'planBtn': openPlans(''); break;
     case 'clearDraw': if(!dList().length){toast('No drawings on this chart','info');break;} pushUndo(); PREF.drawings[ch.sym]=[]; ch.sel=null; ch.draft=null; save(); dirty(); renderDrawBar(); toast('All drawings removed. Tap undo to bring them back.','info'); break;
     case 'drawBtn': if(ch.tool!=='cursor') cancelTool(); else openDrawPalette(); break;
     case 'toolCancel': cancelTool(); break;
@@ -2113,13 +2307,14 @@ document.addEventListener('input',e=>{
   if(id==='fundAmt') $$('#fundChips button').forEach(b=>b.classList.remove('on'));
   if(id==='keepTool'){PREF.keepTool=e.target.checked;save();}
   if(id==='magChk'){PREF.magnet=e.target.checked;save();syncChartControls();}
-  if(e.target.dataset.ind){ch.ind[e.target.dataset.ind]=e.target.checked;PREF.ind=ch.ind;save();dirty();}
+  if(e.target.dataset.ind){if(e.target.checked&&!can('ind',e.target.dataset.ind)){e.target.checked=false;paywall('ind');return;}ch.ind[e.target.dataset.ind]=e.target.checked;PREF.ind=ch.ind;save();dirty();}
 });
 document.addEventListener('change',e=>{if(e.target.id==='otSlOn'||e.target.id==='otTgtOn'){$('#otSl').disabled=!$('#otSlOn').checked;$('#otTgt').disabled=!$('#otTgtOn').checked;updateOT();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();});
 
 /* ================= boot ================= */
 ch.ind=PREF.ind;
+enforcePlan();
 if(LIVE){await Promise.race([pollQuotes(),new Promise(r=>setTimeout(r,5000))]);setInterval(pollQuotes,2000);startStream();setInterval(()=>{if(cur==='chart'){const i=getInst(ch.sym);loadCandles(i.kind==='opt'?i.und:ch.sym,ch.tf,true);}},30000);}
 $$('#partSeg button').forEach(b=>b.classList.toggle('on',b.dataset.part===PART));
 if(CRYPTO){const ob=$('.tabs [data-go="options"]');if(ob)ob.remove();$('.tabs').style.gridTemplateColumns='repeat(4,1fr)';$('#pcLabel').textContent='Crypto portfolio · USDT';document.title='Teji Crypto Paper Trading';}

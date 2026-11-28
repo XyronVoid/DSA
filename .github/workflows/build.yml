@@ -27,8 +27,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee build-log.txt
+          ./gradlew assembleDebug bundleRelease --no-daemon --console=plain 2>&1 | tee build-log.txt
           cp app/build/outputs/apk/debug/app-debug.apk Teji.apk
+          cp app/build/outputs/bundle/release/app-release.aab Teji-release-unsigned.aab
 
       - name: Save build log if the build failed
         if: failure()
@@ -44,7 +45,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Teji-APK
-          path: Teji.apk
+          path: |
+            Teji.apk
+            Teji-release-unsigned.aab
 
       - name: Publish APK as release (direct download link)
         env:
@@ -61,9 +64,11 @@ jobs:
           git config user.name "teji-build"
           git config user.email "teji-build@users.noreply.github.com"
           cp Teji.apk /tmp/Teji.apk
+          cp Teji-release-unsigned.aab /tmp/Teji-release-unsigned.aab
           git checkout --orphan teji-apk-tmp
           git rm -rf . -q
           cp /tmp/Teji.apk Teji.apk
-          git add Teji.apk
+          cp /tmp/Teji-release-unsigned.aab Teji-release-unsigned.aab
+          git add Teji.apk Teji-release-unsigned.aab
           git commit -m "Teji APK from ${{ github.sha }}"
           git push -f origin HEAD:teji-apk
