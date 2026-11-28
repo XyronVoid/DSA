@@ -126,6 +126,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun isSystemDark(): Boolean =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val dark = (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        web.evaluateJavascript("window.tejiSystemTheme&&window.tejiSystemTheme($dark)", null)
+    }
+
     private fun sendToPage(ev: JSONObject) {
         runOnUiThread {
             if (!isFinishing) web.evaluateJavascript("window.tejiBilling&&window.tejiBilling(${JSONObject.quote(ev.toString())})", null)
@@ -205,6 +214,10 @@ class MainActivity : Activity() {
                 askBackgroundPermissions()
             }
         }
+
+        /** Light or dark follows the phone's own setting. */
+        @JavascriptInterface
+        fun systemDark(): Boolean = isSystemDark()
 
         @JavascriptInterface
         fun splash() {

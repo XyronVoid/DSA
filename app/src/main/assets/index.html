@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Teji Paper Trading</title>
-<script>(function(){var r=document.documentElement,t=null;try{t=localStorage.getItem('teji.theme');}catch(e){}
-if(t!=='dark'&&t!=='light'){var h=r.getAttribute('data-theme');t=(h==='dark'||h==='light')?h:((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');}
-r.setAttribute('data-skin',t);})();</script>
+<script>(function(){var r=document.documentElement,d=false;
+try{if(window.TejiNative&&window.TejiNative.systemDark){d=!!window.TejiNative.systemDark();}
+else{var h=r.getAttribute('data-theme');d=h==='dark'?true:h==='light'?false:!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);}}catch(e){}
+try{localStorage.removeItem('teji.theme');}catch(e){}
+r.setAttribute('data-skin',d?'dark':'light');})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -333,6 +335,33 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .tabs button.locked::after{content:'PRO+';position:absolute;top:2px;right:8px;font:800 7.5px var(--mono);background:#F4A72A;color:#1A1204;padding:1px 3px;border-radius:3px}
 .tabs button{position:relative}
 [data-ctype="ha"].locked{opacity:.55}
+.icon-btn.spin svg{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.pl-grid{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;table-layout:fixed}
+.pl-grid th,.pl-grid td{padding:9px 2px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line)}
+.pl-grid tr:last-child td{border-bottom:0}
+.pl-grid .pg-l{text-align:left;width:38%;padding-left:2px;color:var(--text);font-weight:600;line-height:1.25}
+.pl-grid th{vertical-align:bottom;padding-top:12px;position:relative}
+.pl-grid th.pick,.pl-grid td[data-pick]{cursor:pointer}
+.pl-grid .sel{background:rgba(244,167,42,.12)}
+.pl-grid th.sel{border-radius:12px 12px 0 0;box-shadow:inset 0 2px 0 #F4A72A}
+.pl-grid tr:last-child td.sel{border-radius:0 0 12px 12px}
+.pg-name{display:block;font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:-.01em}
+.pg-price{display:block;font-family:var(--display);font-weight:800;font-size:17px;margin-top:2px}
+.pg-per{display:block;font-size:11px;color:var(--muted)}
+.pg-cur,.pg-best{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font:800 8.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:2px 5px;border-radius:4px;white-space:nowrap}
+.pg-best{background:#F4A72A;color:#1A1204}
+.pg-cur{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.pg-y,.pg-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-weight:900;font-size:12px}
+.pg-y{background:var(--up);color:#03150E}
+.pg-n{background:var(--panel2);color:var(--down);border:1px solid var(--line)}
+.pl-grid b{font-weight:800;font-size:13px}
+.nudge{display:flex;flex-direction:column;gap:10px;padding:4px 2px 2px}
+.nd-t{font-family:var(--display);font-weight:800;font-size:21px;letter-spacing:-.02em}
+.nd-s{color:var(--muted);font-size:14px}
+.nd-l{display:flex;flex-direction:column;gap:7px;margin:2px 0 4px}
+.nd-l li{list-style:none;display:flex;gap:8px;font-size:14px}
+.nd-l li::before{content:'✓';display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;background:var(--up);color:#03150E;font-weight:900;font-size:11px}
 .pl-why{padding:11px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--warn-bd);font-size:13.5px;line-height:1.45}
 .pl-cards{display:flex;flex-direction:column;gap:10px}
 .pl-card{border:1.5px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
@@ -476,7 +505,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
     </div>
     <div class="top-r">
       <button class="icon-btn" id="planBtn" aria-label="Plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg></button>
-      <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark mode"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="icon-btn" id="reloadBtn" aria-label="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
       <button class="eq-chip" data-funds aria-label="Add funds"><span class="lbl">Cash</span><b id="cashVal">₹0</b><span class="plus">+</span></button>
     </div>
   </header>
@@ -858,21 +887,26 @@ function offers(){try{if(NATIVE_BILLING&&window.TejiNative.offers)return JSON.pa
 function offerFor(plan,period){return (offers().items||[]).find(x=>x.product===PRODUCT[plan]&&x.base===period)||null;}
 function trialTxt(iso){const m=/P(?:(\d+)W)?(?:(\d+)D)?/.exec(iso||'');if(!m)return '';const d=(+(m[1]||0))*7+(+(m[2]||0));if(/P\d+M/.test(iso||'')){const mm=+/P(\d+)M/.exec(iso)[1];return mm===1?'1 month free':mm+' months free';}return d?d+'-day free trial':'';}
 const PLAN_WHY={
-  ind:'RSI, MACD, Bollinger Bands, VWAP and SMA 200 are part of Pro.',
-  ha:'Heikin Ashi candles are part of Pro.',
-  draw:'Free includes the trend line, horizontal line and rectangle. Pro unlocks all 24 drawing tools.',
-  orders:`You have used today's ${FREE_ORDERS} free orders. Exiting positions is always free. Pro gives you unlimited orders.`,
-  lev:'Free allows up to 5× on crypto futures. Pro goes up to 25× and Pro+ up to 100×.',
-  fo:'Futures and Options trading, with the option chain, is part of Pro+.',
-  cap:'Your plan has reached its virtual capital limit. Pro and Pro+ raise it.',
-  bg:'Pro keeps your stop losses, targets and pending orders running when Teji is closed.',
-  lesson:'This lesson uses tools from Pro. The free version of the lesson still works with EMA and the basic drawing tools.',
+  ind:'RSI, MACD and more need Pro.',
+  ha:'Heikin Ashi candles need Pro.',
+  draw:'This drawing tool needs Pro.',
+  orders:`Today's ${FREE_ORDERS} free orders are used. Exits stay free.`,
+  lev:'More leverage needs Pro (25×) or Pro+ (100×).',
+  fo:'F&O trading needs Pro+.',
+  cap:'Raise your capital limit with Pro or Pro+.',
+  bg:'Pro keeps SL and target running when the app is closed.',
+  lesson:'This lesson uses Pro tools.',
 };
-const PLAN_FEATS={
-  free:['Live stock and crypto charts','10 orders a day, exits always free','EMA, volume and 3 drawing tools','Crypto futures up to 5×','Every lesson in Learn'],
-  pro:['Unlimited orders','All indicators and Heikin Ashi candles','All 24 TradingView-style drawing tools','Stop loss and target keep working when Teji is closed','Crypto futures up to 25×','Virtual capital up to ₹1 Cr or $100k'],
-  max:['Everything in Pro','Futures and Options with the option chain','Crypto futures up to 100×','Virtual capital up to ₹10 Cr or $1M'],
-};
+function planRows(){return [
+  ['Live charts and lessons',[1,1,1]],
+  ['Orders a day',['10','∞','∞']],
+  ['All indicators',[0,1,1]],
+  ['All 24 drawing tools',[0,1,1]],
+  ['SL and target when app is closed',[0,1,1]],
+  ['F&O trading',[0,0,1]],
+  ['Crypto leverage',['5×','25×','100×']],
+  ['Virtual capital',CRYPTO?['$20k','$100k','$1M']:['₹20L','₹1Cr','₹10Cr']],
+];}
 function paywall(why){openPlans(why);}
 
 /* ================= account engine ================= */
@@ -1761,6 +1795,20 @@ function drawCurve(){
 }
 
 /* ================= theme & funds ================= */
+function systemTheme(dark){
+  const t=dark?'dark':'light'; if(PREF.theme===t) return;
+  PREF.theme=t; save(); applyTheme(); if(sheetKind==='book'){bookSig='';}
+  $('#pfBody').dataset.sig=''; $('#ocBody').dataset.sig=''; $('#watch').dataset.built=''; updateUI(true);
+}
+window.tejiSystemTheme=d=>systemTheme(!!d);
+function checkSystemTheme(){try{if(window.TejiNative&&window.TejiNative.systemDark)systemTheme(!!window.TejiNative.systemDark());}catch(e){}}
+try{if(!(window.TejiNative&&window.TejiNative.systemDark)&&window.matchMedia&&!document.documentElement.getAttribute('data-theme')){matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>systemTheme(e.matches));}}catch(e){}
+function reloadApp(){
+  const b=$('#reloadBtn'); if(b) b.classList.add('spin');
+  save(); try{sessionStorage.setItem('teji.quick','1');}catch(e){}
+  try{if(window.TejiNative&&window.TejiNative.splash)window.TejiNative.splash();}catch(e){}
+  setTimeout(()=>location.reload(),120);
+}
 function applyTheme(){
   const dark=PREF.theme==='dark'; document.documentElement.dataset.skin=dark?'dark':'light';
   const cs=getComputedStyle(document.documentElement), v=n=>cs.getPropertyValue(n).trim();
@@ -1779,7 +1827,8 @@ function switchPart(part){
   setTimeout(()=>{location.hash=part;location.reload();},230);
 }
 let splashOn=true;
-const SPLASH_MIN=(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)?300:1750;
+let SPLASH_QUICK=false; try{SPLASH_QUICK=sessionStorage.getItem('teji.quick')==='1';sessionStorage.removeItem('teji.quick');}catch(e){}
+const SPLASH_MIN=(SPLASH_QUICK||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))?300:1750;
 function hideSplash(){
   if(!splashOn) return;
   if(window.__tejiSplashT0==null){setTimeout(hideSplash,60);return;}
@@ -1798,7 +1847,7 @@ const TOUR=[
  {scr:'markets',el:'#partSeg',t:'Stocks or crypto',d:'Switch between NSE stocks and 24×7 crypto. Each part has its own virtual wallet.'},
  {scr:'markets',el:'.pcard',t:'Your portfolio',d:'Balance, total and today\'s profit or loss. Tap Add funds to top up your virtual money.'},
  {scr:'markets',el:'.eq-chip',t:'Cash and add funds',d:'Your available cash. Tap the + to add more virtual money at any time.'},
- {scr:'markets',el:'#themeBtn',t:'Light or dark',d:'Switch the whole app between light and dark mode.'},
+ {scr:'markets',el:'#reloadBtn',t:'Reload',d:'Prices or charts look stuck? Tap to reload. Light or dark mode follows your phone.'},
  {scr:'markets',el:'#planBtn',t:'Plans',d:'Free covers the basics. Pro and Pro+ unlock every indicator, drawing tool, F&O and higher leverage. Tap the crown to compare.'},
  {scr:'markets',el:'#watch',t:'Watchlist',d:'Live prices. Tap any stock or coin to open its chart.'},
  {scr:'chart',el:'#tfSeg',t:'Timeframes',d:'Change the candle size from 1 minute to 1 day.'},
@@ -1874,29 +1923,47 @@ function enforcePlan(){
   planSig=''; renderPlanUI();
   return changed;
 }
-function priceFor(plan,period){const o=offerFor(plan,period);return {price:o?o.price:FALLBACK_PRICE[plan][period],trial:o?trialTxt(o.trial):(NATIVE_BILLING?'':'7-day free trial on Google Play'),live:!!o};}
+function priceFor(plan,period){const o=offerFor(plan,period);return {price:o?o.price.replace(/\.00$/,''):FALLBACK_PRICE[plan][period],trial:o?trialTxt(o.trial):(NATIVE_BILLING?'':'7-day free trial'),live:!!o};}
+let planPick='';
 function openPlans(why){
-  if(why!==undefined) planWhy=why||'';
-  const yearly=planPeriod==='yearly', per=yearly?'/year':'/month';
-  const card=k=>{
-    const curr=PLAN===k, pr=k==='free'?{price:'₹0',trial:''}:priceFor(k,planPeriod);
-    let cta;
-    if(curr) cta=`<button class="btn ghost big" disabled>Your current plan</button>`;
-    else if(k==='free') cta=prank()>0?`<button class="btn ghost big" data-billing="manage">Cancel in Google Play to go back to Free</button>`:'';
-    else if(!NATIVE_BILLING) cta=`<button class="btn acc big" disabled>Subscribe in the Teji Android app</button>`;
-    else cta=`<button class="btn acc big" data-buy="${k}">${pr.trial&&prank()===0?'Start '+pr.trial.replace(' on Google Play',''):(PLAN_RANK[k]>prank()?'Upgrade to ':'Switch to ')+PLAN_NAME[k]}</button>`;
-    const monthlyEq=k!=='free'&&yearly?`<small>${k==='pro'?'about ₹67 a month':'about ₹125 a month'}</small>`:k==='free'?'<small>forever</small>':`<small>billed monthly</small>`;
-    return `<div class="pl-card ${k==='max'?'hot':''}"><div class="pl-top"><div class="pl-name">${PLAN_NAME[k]}${curr?'<span class="pl-tag cur">Current</span>':k==='max'?'<span class="pl-tag">Best value</span>':''}</div><div class="pl-price"><b>${pr.price}</b>${k==='free'?'':`<span class="mut" style="font-size:12px">${per}</span>`}${monthlyEq}</div></div>
-      <ul class="pl-feat">${PLAN_FEATS[k].map(f=>`<li>${f}</li>`).join('')}</ul>${pr.trial&&!curr&&k!=='free'?`<div class="pl-trial">${pr.trial}</div>`:''}${cta}</div>`;
-  };
-  const pv=previewAllowed()?`<div class="pl-prev"><span>Preview the app as</span><div class="seg" style="flex:1">${['free','pro','max'].map(k=>`<button data-preview="${k}" class="${(planPreview()||realPlan())===k?'on':''}">${PLAN_NAME[k]}</button>`).join('')}</div></div>`:'';
+  if(why!==undefined){planWhy=why||'';planPick='';}
+  const yearly=planPeriod==='yearly', per=yearly?'/yr':'/mo';
+  if(!planPick||planPick==='free') planPick=(planWhy==='fo'||planWhy==='lev'||prank()>=1)?'max':'pro';
+  const ks=['free','pro','max'], pr={free:{price:'₹0',trial:''},pro:priceFor('pro',planPeriod),max:priceFor('max',planPeriod)};
+  const cell=v=>v===1?'<i class="pg-y" aria-label="Included">✓</i>':v===0?'<i class="pg-n" aria-label="Not included">✕</i>':`<b>${v}</b>`;
+  const head=ks.map(k=>`<th class="${k===planPick?'sel':''} ${k==='free'?'':'pick'}" ${k==='free'?'':`data-pick="${k}"`}><span class="pg-name">${PLAN_NAME[k]}</span><span class="pg-price">${pr[k].price}</span><span class="pg-per">${k==='free'?'forever':per}</span>${PLAN===k?'<span class="pg-cur">Yours</span>':k==='max'&&PLAN!=='max'?'<span class="pg-best">Best</span>':''}</th>`).join('');
+  const rows=planRows().map(([lbl,vals])=>`<tr><td class="pg-l">${lbl}</td>${vals.map((v,i)=>`<td class="${ks[i]===planPick?'sel':''}" ${ks[i]==='free'?'':`data-pick="${ks[i]}"`}>${cell(v)}</td>`).join('')}</tr>`).join('');
+  const k=planPick, p=pr[k], cur=PLAN===k;
+  let cta;
+  if(cur) cta=`<button class="btn ghost big" disabled>${PLAN_NAME[k]} is your plan</button>`;
+  else if(!NATIVE_BILLING) cta=`<button class="btn acc big" disabled>Subscribe in the Teji Android app</button>`;
+  else cta=`<button class="btn acc big" data-buy="${k}">${p.trial&&prank()===0?'Try '+PLAN_NAME[k]+' free for 7 days':(PLAN_RANK[k]>prank()?'Upgrade to ':'Switch to ')+PLAN_NAME[k]}</button>`;
+  const terms=cur?'':`<p class="pl-legal">${p.trial&&prank()===0?`Free for 7 days, then ${p.price}${per}. `:`${p.price}${per}. `}Renews automatically. Cancel anytime in Google Play.</p>`;
+  const pv=previewAllowed()?`<div class="pl-prev"><span>Preview as</span><div class="seg" style="flex:1">${ks.map(x=>`<button data-preview="${x}" class="${(planPreview()||realPlan())===x?'on':''}">${PLAN_NAME[x]}</button>`).join('')}</div></div>`:'';
   openSheet('plans',`${shHead('Teji plans')}
   ${planWhy&&PLAN_WHY[planWhy]?`<div class="pl-why">${PLAN_WHY[planWhy]}</div>`:''}
-  <div class="seg full" id="plPeriod"><button data-period="monthly" class="${!yearly?'on':''}">Monthly</button><button data-period="yearly" class="${yearly?'on':''}">Yearly · save 33%</button></div>
-  <div class="pl-cards">${['max','pro','free'].map(card).join('')}</div>
-  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button><button data-billing="manage">Manage subscription</button>':''}<a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
-  <p class="pl-legal">Teji is a practice simulator. All money in Teji is virtual and no real trades are placed. Subscriptions renew automatically until you cancel in Google Play. Prices include taxes.</p>
+  <div class="seg full"><button data-period="monthly" class="${!yearly?'on':''}">Monthly</button><button data-period="yearly" class="${yearly?'on':''}">Yearly · save 33%</button></div>
+  <table class="pl-grid"><thead><tr><th class="pg-l"></th>${head}</tr></thead><tbody>${rows}</tbody></table>
+  ${cta}${terms}
+  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button>':''}<a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
   ${pv}`,true);
+}
+/* small upgrade pop-ups for Free users, at most one a day */
+function nudgeOK(kind){
+  if(prank()>0||sheetKind||document.hidden) return false;
+  try{if(localStorage.getItem('teji.tour.done')!=='1')return false;
+    const k='teji.nudge.'+kind, last=+localStorage.getItem(k)||0;
+    if(Date.now()-last<20*3600*1000) return false;
+    localStorage.setItem(k,String(Date.now()));}catch(e){return false;}
+  return true;
+}
+function nudge(kind){
+  if(!nudgeOK(kind)) return;
+  const pr=priceFor('pro','monthly');
+  const body=kind==='orders'
+    ?`<div class="nd-t">${ordersLeft()} free orders left today</div><p class="nd-s">Go unlimited with Pro. Exits are always free.</p>`
+    :`<div class="nd-t">Trade like a pro</div><ul class="nd-l"><li>Unlimited orders</li><li>All indicators and 24 drawing tools</li><li>SL and target work when the app is closed</li></ul>`;
+  openSheet('nudge',`<div class="nudge">${body}<button class="btn acc big" data-plans="">${pr.trial?'Try Pro free for 7 days':'See plans'}</button><button class="btn ghost" data-close>Not now</button></div>`);
 }
 function billingAction(a){
   if(!NATIVE_BILLING&&a!=='battery'){toast('Subscriptions are available in the Teji Android app','info');return;}
@@ -2033,7 +2100,7 @@ function placeOT(){
   const l=price(o.sym), dir=o.side==='BUY'?1:-1;
   const pos0=S.positions.find(x=>x.sym===o.sym&&x.product===o.product), reducing=!!pos0&&Math.sign(pos0.qty)!==dir&&o.qty<=Math.abs(pos0.qty);
   if(!reducing&&ordersLeft()<=0){paywall('orders');return;}
-  if(!reducing) countOrder();
+  if(!reducing){countOrder();if(prank()===0&&ordersLeft()===3)setTimeout(()=>nudge('orders'),1600);}
   if(LIVE&&mktState!=='OPEN'){
     if(o.type==='MARKET'){toast('The market is closed. Use a Limit or SL-M order to queue it for the next session.','err');return;}
     S.orders.push(o);toast(`Market closed. ${o.type==='LIMIT'?'Limit':'SL-M'} order queued for the next session.`,'info');save();closeSheet();updateUI(true);return;
@@ -2218,7 +2285,7 @@ function doTry(id){
 
 /* ================= events ================= */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button,[data-close]'); if(!t) return;
+  const t=e.target.closest('button,[data-close],[data-pick]'); if(!t) return;
   const D=t.dataset;
   if('close' in D){closeSheet();return;}
   if('tour' in D){startTour();return;}
@@ -2230,6 +2297,7 @@ document.addEventListener('click',e=>{
   if('plans' in D){openPlans(D.plans);return;}
   if(D.buy){buyPlan(D.buy);return;}
   if(D.period){planPeriod=D.period;openPlans();return;}
+  if(D.pick){planPick=D.pick;openPlans();return;}
   if(D.billing){billingAction(D.billing);return;}
   if(D.preview){try{localStorage.setItem('teji.planPreview',D.preview===realPlan()?'':D.preview);}catch(e){}refreshPlan();enforcePlan();syncNative();updateUI(true);openPlans();toast(`Previewing Teji ${PLAN_NAME[PLAN]}`,'info');return;}
   if(D.unwatch){PREF.watch=PREF.watch.filter(x=>x!==D.unwatch);save();renderMarkets(true);return;}
@@ -2274,7 +2342,7 @@ document.addEventListener('click',e=>{
     case 'tBack': if(tourI>0){tourI--;showTour();} break;
     case 'tSkip': endTour(); break;
     case 'fab': openBook(); break;
-    case 'themeBtn': PREF.theme=PREF.theme==='dark'?'light':'dark'; try{localStorage.setItem('teji.theme',PREF.theme);}catch(e){} save(); applyTheme(); if(sheetKind==='book'){bookSig='';} $('#pfBody').dataset.sig=''; $('#ocBody').dataset.sig=''; $('#watch').dataset.built=''; updateUI(true); break;
+    case 'reloadBtn': reloadApp(); break;
     case 'fundGo': addFunds(); break;
     case 'omSave': saveOMod(); break;
     case 'indBtn': openInd(); break;
@@ -2313,12 +2381,15 @@ document.addEventListener('change',e=>{if(e.target.id==='otSlOn'||e.target.id===
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();});
 
 /* ================= boot ================= */
+try{if(!localStorage.getItem('teji.firstUse'))localStorage.setItem('teji.firstUse',String(Date.now()));}catch(e){}
+setTimeout(()=>{let f=Date.now();try{f=+localStorage.getItem('teji.firstUse')||f;}catch(e){}if(Date.now()-f>20*3600*1000)nudge('daily');},7000);
 ch.ind=PREF.ind;
 enforcePlan();
 if(LIVE){await Promise.race([pollQuotes(),new Promise(r=>setTimeout(r,5000))]);setInterval(pollQuotes,2000);startStream();setInterval(()=>{if(cur==='chart'){const i=getInst(ch.sym);loadCandles(i.kind==='opt'?i.und:ch.sym,ch.tf,true);}},30000);}
 $$('#partSeg button').forEach(b=>b.classList.toggle('on',b.dataset.part===PART));
 if(CRYPTO){const ob=$('.tabs [data-go="options"]');if(ob)ob.remove();$('.tabs').style.gridTemplateColumns='repeat(4,1fr)';$('#pcLabel').textContent='Crypto portfolio · USDT';document.title='Teji Crypto Paper Trading';}
 document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) checkSystemTheme();
   if(document.visibilityState!=='visible') return;
   applyNativeEvents();
   if(LIVE){pollQuotes(); if(cur==='chart'){const i=getInst(ch.sym); if(i) loadCandles(i.kind==='opt'?i.und:ch.sym,ch.tf,true);} if(CRYPTO&&(!ws||ws.readyState>1)){wsRetry=0;startStream();}}
