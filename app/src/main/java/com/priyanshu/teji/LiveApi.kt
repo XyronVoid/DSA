@@ -31,9 +31,9 @@ class LiveApi {
     private val defaultCrypto = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "LTCUSDT", "AVAXUSDT", "LINKUSDT")
     private val yahooTf = mapOf(
         "1m" to Pair("1m", "5d"), "5m" to Pair("5m", "1mo"), "15m" to Pair("15m", "1mo"),
-        "1H" to Pair("60m", "6mo"), "1D" to Pair("1d", "2y")
+        "1H" to Pair("60m", "6mo"), "4H" to Pair("60m", "6mo"), "1D" to Pair("1d", "2y")
     )
-    private val binanceTf = mapOf("1m" to "1m", "5m" to "5m", "15m" to "15m", "1H" to "1h", "1D" to "1d")
+    private val binanceTf = mapOf("1m" to "1m", "5m" to "5m", "15m" to "15m", "1H" to "1h", "4H" to "4h", "1D" to "1d")
     private val stockRe = Regex("^[A-Z0-9&\\-]{1,25}$")
     private val cryptoRe = Regex("^[A-Z0-9]{2,20}USDT$")
 

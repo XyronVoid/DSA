@@ -336,6 +336,10 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .tabs button.locked::after{content:'PRO+';position:absolute;top:2px;right:8px;font:800 7.5px var(--mono);background:#F4A72A;color:#1A1204;padding:1px 3px;border-radius:3px}
 .tabs button{position:relative}
 [data-ctype="ha"].locked{opacity:.55}
+.iv-btn{gap:4px;font-family:var(--mono);font-weight:700}
+.iv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.iv-grid button{padding:13px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);font-weight:700;font-size:14px;color:var(--text)}
+.iv-grid button.on{border-color:#F4A72A;background:rgba(244,167,42,.12)}
 #ptr{position:fixed;left:50%;top:0;z-index:60;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.25);display:grid;place-items:center;color:var(--muted);opacity:0;pointer-events:none;transform:translateY(-60px)}
 #ptr svg{width:20px;height:20px}
 #ptr.ready{color:#F4A72A;border-color:rgba(244,167,42,.5)}
@@ -552,6 +556,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
       </div>
       <div class="ch-tools">
         <div class="seg" id="tfSeg"></div>
+        <button class="tbtn iv-btn" id="ivBtn" aria-label="Candle size"><span id="ivLbl">5m</span><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         <div class="seg" id="typeSeg">
           <button data-ctype="candle" aria-label="Candles"><svg viewBox="0 0 16 16"><path d="M5 2v12M11 1v13" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="5" width="4" height="6" rx="1" fill="currentColor"/><rect x="9" y="3" width="4" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
           <button data-ctype="line" aria-label="Line"><svg viewBox="0 0 16 16"><path d="M1 12l4-5 3 3 4-6 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
@@ -787,7 +792,10 @@ function qstep(sym){const i=getInst(sym);return i.kind==='crypto'?i.qs:lotOf(sym
 const floorTo=(v,st)=>+(Math.floor(v/st+1e-9)*st).toFixed(8);
 
 /* ================= candle series ================= */
-const TFM={'1m':1,'5m':5,'15m':15,'1H':60,'1D':DAYMIN};
+const TFM=CRYPTO?{'1m':1,'5m':5,'15m':15,'1H':60,'4H':240,'1D':DAYMIN}:{'1m':1,'5m':5,'15m':15,'1H':60,'1D':DAYMIN};
+/* Groww-style ranges: how much time to show, each with a sensible candle size */
+const RANGES=CRYPTO?{'1D':{ms:864e5,tf:'15m'},'1W':{ms:6048e5,tf:'1H'},'1M':{ms:2592e6,tf:'4H'},'3M':{ms:7862e6,tf:'1D'},'1Y':{ms:31536e6,tf:'1D'}}
+                   :{'1D':{ms:0,tf:'5m'},'1W':{ms:6048e5,tf:'15m'},'1M':{ms:2592e6,tf:'1H'},'3M':{ms:7862e6,tf:'1D'},'1Y':{ms:31536e6,tf:'1D'}};
 const tfMs=tf=>tf==='1D'?DAY:TFM[tf]*60000;
 const SER={};
 function volBase(inst,tf){return (inst.kind==='fut'?9000:4e6/Math.sqrt(inst.price))*Math.pow(TFM[tf],0.85)*0.06;}
@@ -1072,7 +1080,7 @@ let ws=null, wsLive=false, wsLast=0, wsHost=0, wsKl='', wsRetry=0, lastTouch=0, 
 function wantStreams(){const L=feedLists();return new Set([...L.hot,...L.cold].map(x=>x.toLowerCase()+'@aggTrade'));}
 function syncStreams(){if(!ws||ws.readyState!==1)return;const want=wantStreams(),add=[...want].filter(x=>!wsSubs.has(x)),rem=[...wsSubs].filter(x=>!want.has(x));if(add.length)ws.send(JSON.stringify({method:'SUBSCRIBE',params:add,id:Date.now()}));if(rem.length)ws.send(JSON.stringify({method:'UNSUBSCRIBE',params:rem,id:Date.now()+1}));wsSubs=want;}
 const WS_HOSTS=['wss://data-stream.binance.vision/stream?streams=','wss://stream.binance.com:9443/stream?streams='];
-const BTF={'1m':'1m','5m':'5m','15m':'15m','1H':'1h','1D':'1d'};
+const BTF={'1m':'1m','5m':'5m','15m':'15m','1H':'1h','4H':'4h','1D':'1d'};
 function klStream(){const i=getInst(ch.sym);return i&&i.kind==='crypto'?ch.sym.toLowerCase()+'@kline_'+BTF[ch.tf]:'';}
 function startStream(){
   if(!(LIVE&&CRYPTO)||!('WebSocket' in window)) return;
@@ -1237,12 +1245,22 @@ function renderMarkets(force){
 }
 
 /* ---------- chart ---------- */
-const ch={sym:PREF.sym,tf:PREF.tf,type:PREF.ctype,barW:9,offset:-4,tool:'cursor',cross:null,draft:null,drag:null,hits:[],geo:null};
+if(!RANGES[PREF.range]){PREF.range='1D';PREF.tf=RANGES['1D'].tf;}
+if(!TFM[PREF.tf]) PREF.tf=RANGES[PREF.range].tf;
+const ch={sym:PREF.sym,tf:PREF.tf,range:PREF.range,fit:true,type:PREF.ctype,barW:9,offset:-4,tool:'cursor',cross:null,draft:null,drag:null,hits:[],geo:null};
 if(!getInst(ch.sym)) ch.sym=CRYPTO?'BTCUSDT':'NIFTY';
 const CV=$('#cv'), G=CV.getContext('2d');
 let dirtyF=true; const dirty=()=>{dirtyF=true;};
 function sizeCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}return {w:r.width,h:r.height,d};}
 function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r)));const n=r/p;return (n<1.5?1:n<3?2:n<7?5:10)*p;}
+function axisLabel(t,prevT,stepMs){
+  const d=new Date(t), dm=d.getDate()+' '+MON[d.getMonth()];
+  if(stepMs>=20*864e5) return MON[d.getMonth()]+(d.getMonth()===0?" '"+String(d.getFullYear()).slice(2):'');
+  if(stepMs>=864e5*0.9) return dm;
+  const p=prevT==null?null:new Date(prevT);
+  if(!p||p.getDate()!==d.getDate()) return dm;
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
 function fmtT(t,tf,full){const d=new Date(t);const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');const dm=d.getDate()+' '+MON[d.getMonth()];if(full) return tf==='1D'?dm+" '"+String(d.getFullYear()).slice(2):dm+' '+hm;return tf==='1D'?dm:(d.getHours()===0&&d.getMinutes()===0?dm:hm);}
 function idxOfT(s,t){const n=s.length;if(!n)return 0;if(t<=s[0].t)return (t-s[0].t)/tfMs(ch.tf);if(t>=s[n-1].t)return n-1+(t-s[n-1].t)/tfMs(ch.tf);let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(s[m].t<=t)a=m;else b=m;}return a+(t-s[a].t)/(s[b].t-s[a].t);}
 function tOfIdx(s,fi){const n=s.length,ms=tfMs(ch.tf);if(fi<=0)return s[0].t+fi*ms;if(fi>=n-1)return s[n-1].t+(fi-(n-1))*ms;const a=Math.floor(fi);return s[a].t+(fi-a)*(s[a+1].t-s[a].t);}
@@ -1260,6 +1278,15 @@ function drawChart(){
   if(n<2){g.fillStyle=C.axis;g.font='600 13px Figtree, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(LIVE?'Loading live candles…':'No data',W/2,H/2);$('#legend').innerHTML='';lastLegend='';return;}
   const AX=66, TH=22, subs=[]; if(ch.ind.rsi)subs.push('rsi'); if(ch.ind.macd)subs.push('macd');
   const subH=subs.length?Math.round(clamp(H*0.17,64,118)):0;
+  if(ch.fit){
+    const R=RANGES[ch.range]||RANGES['1D'], lastT=s[n-1].t;
+    let start;
+    if(R.ms) start=lastT-R.ms;
+    else {const d0=new Date(lastT); d0.setHours(0,0,0,0); start=d0.getTime();}   // stocks 1D: the latest session
+    let cnt=0; for(let i=n-1;i>=0&&s[i].t>=start;i--) cnt++;
+    cnt=Math.max(cnt,Math.min(n,12));
+    ch.barW=clamp((W-AX)/(cnt+2.5),0.8,48); ch.offset=-2; ch.fit=false;
+  }
   const mainH=H-TH-subH*subs.length, PW=W-AX, bw=ch.barW, vis=PW/bw;
   ch.offset=clamp(ch.offset,-Math.floor(vis*0.7),n-8);
   const right=n-1-ch.offset, xOf=i=>PW-(right-i)*bw-bw/2;
@@ -1281,7 +1308,8 @@ function drawChart(){
   for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){const y=Math.round(yOf(p))+0.5;if(y<4||y>mainH-4)continue;g.strokeStyle=C.grid;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillStyle=C.axis;g.fillText(p.toLocaleString('en-IN',{minimumFractionDigits:dc,maximumFractionDigits:dc}),PW+7,y);}
   // time grid
   const every=Math.max(1,Math.ceil(84/bw)); g.textAlign='center';
-  for(let i=i0;i<=i1;i++){ if(i%every) continue; const x=Math.round(xOf(i))+0.5; if(x<20||x>PW-20) continue; g.strokeStyle=C.grid; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H-TH); g.stroke(); g.fillStyle=C.axis; g.fillText(fmtT(s[i].t,ch.tf),x,H-TH/2); }
+  const stepMs=every*tfMs(ch.tf); let prevLbl=null;
+  for(let i=i0;i<=i1;i++){ if(i%every) continue; const x=Math.round(xOf(i))+0.5; if(x<20||x>PW-20){prevLbl=s[i].t;continue;} g.strokeStyle=C.grid; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H-TH); g.stroke(); g.fillStyle=C.axis; g.fillText(axisLabel(s[i].t,prevLbl,stepMs),x,H-TH/2); prevLbl=s[i].t; }
   // borders
   g.strokeStyle=C.line; g.beginPath(); g.moveTo(PW+0.5,0); g.lineTo(PW+0.5,H); g.moveTo(0,H-TH+0.5); g.lineTo(W,H-TH+0.5); g.stroke();
   g.save(); g.beginPath(); g.rect(0,0,PW,mainH); g.clip();
@@ -1393,7 +1421,8 @@ function renderChartPos(force){
   ps.forEach(p=>{const u=upnl(p);setNum('cpp-'+p.id,sinr(u),'num '+cls(u));});
 }
 function syncChartControls(){
-  $('#tfSeg').innerHTML=Object.keys(TFM).map(t=>`<button data-tf="${t}" class="${ch.tf===t?'on':''}">${t}</button>`).join('');
+  $('#tfSeg').innerHTML=Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${r}</button>`).join('');
+  $('#ivLbl').textContent=ch.tf;
   $$('#typeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.ctype===ch.type));
   const db=$('#drawBtn'), drawing=ch.tool!=='cursor'; db.classList.toggle('on',drawing); $('#drawLbl').textContent=drawing?DT[ch.tool].n:'Draw';
   $('#magBtn').classList.toggle('on',!!PREF.magnet); $('#hideDrawBtn').classList.toggle('on',!!PREF.hideDraw);
@@ -1404,7 +1433,7 @@ function syncChartControls(){
   renderDrawBar();
   renderChartHead(); renderChartPos(true); if(typeof resubKline==='function') resubKline();
 }
-function setChartSym(sym){ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
+function setChartSym(sym){ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.fit=true;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
 /* ---------- drawing tools (TradingView style) ---------- */
 const DCOL=['#2962FF','#F23645','#089981','#F4A72A','#9C27B0','#00BCD4','#787B86'];
 const DT={
@@ -1653,7 +1682,7 @@ CV.addEventListener('pointermove',e=>{
   const p=ptOf(e), G2=ch.geo;
   if(!ptrs.has(e.pointerId)){if(e.pointerType==='mouse'){ch.cross=p;if(ch.tool!=='cursor'&&G2&&p.x<G2.PW&&p.y<G2.mainH)ch.hover=toPt(p.x,p.y,ch.tool==='brush');dirty();}return;}
   ptrs.set(e.pointerId,p);
-  if(gest&&gest.type==='pinch'&&ptrs.size===2){const [a,b]=[...ptrs.values()];ch.barW=clamp(gest.bw*Math.hypot(a.x-b.x,a.y-b.y)/gest.d,2,48);dirty();return;}
+  if(gest&&gest.type==='pinch'&&ptrs.size===2){const [a,b]=[...ptrs.values()];ch.barW=clamp(gest.bw*Math.hypot(a.x-b.x,a.y-b.y)/gest.d,0.8,48);dirty();return;}
   if(!gest||!G2) return;
   if(Math.hypot(p.x-gest.sx,p.y-gest.sy)>6) gest.moved=true;
   const cx=clamp(p.x,0,G2.PW-1), cy=clamp(p.y,0,G2.mainH-1);
@@ -1684,7 +1713,7 @@ function endPtr(e){
 }
 CV.addEventListener('pointerup',endPtr); CV.addEventListener('pointercancel',endPtr);
 CV.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!ptrs.size){ch.cross=null;ch.hover=ch.draft&&ch.draft.pts.length?ch.hover:null;dirty();}});
-CV.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||Math.abs(e.deltaY)>=Math.abs(e.deltaX)){ch.barW=clamp(ch.barW*(e.deltaY<0?1.12:0.89),2,48);}else{ch.offset+=e.deltaX/ch.barW;}dirty();},{passive:false});
+CV.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||Math.abs(e.deltaY)>=Math.abs(e.deltaX)){ch.barW=clamp(ch.barW*(e.deltaY<0?1.12:0.89),0.8,48);}else{ch.offset+=e.deltaX/ch.barW;}dirty();},{passive:false});
 function onTap(p,type){
   const G2=ch.geo; if(!G2||p.x>G2.PW) return;
   if(ch.sel){ch.sel=null;dirty();return;}
@@ -1862,7 +1891,7 @@ const TOUR=[
  {scr:'markets',el:'#themeBtn',t:'Light or dark',d:'Teji follows your phone\'s theme. Tap here to switch it yourself. Pull down on any list to refresh.'},
  {scr:'markets',el:'#planBtn',t:'Plans',d:'Free covers the basics. Pro and Pro+ unlock every indicator, drawing tool, F&O and higher leverage. Tap the crown to compare.'},
  {scr:'markets',el:'#watch',t:'Watchlist',d:'Live prices. Tap any stock or coin to open its chart.'},
- {scr:'chart',el:'#tfSeg',t:'Timeframes',d:'Change the candle size from 1 minute to 1 day.'},
+ {scr:'chart',el:'#tfSeg',t:'Time range',d:'Show 1 day, 1 week, 1 month, 3 months or 1 year, like Groww. Tap the candle size next to it to change each candle.'},
  {scr:'chart',el:'#indBtn',t:'Indicators',d:'Add EMA, RSI, MACD, VWAP, Bollinger Bands and volume.'},
  {scr:'chart',el:'#drawBtn',t:'Drawing tools',d:'24 TradingView-style tools: trend lines, rays, channels, Fibonacci, shapes, text, long and short position, and price and date ranges. Magnet, hide, undo and clear sit next to it.'},
  {scr:'chart',el:'#cvWrap',t:'Live chart',d:'Drag to scroll, pinch to zoom, tap for the crosshair. Your entry, stop loss, target and liquidation lines appear here, and you can drag SL and TGT.'},
@@ -2287,7 +2316,7 @@ function openLesson(id){
 }
 function doTry(id){
   const tr=LESSONS.find(l=>l.id===id).tr; closeSheet();
-  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf)ch.tf=PREF.tf=tr.set.tf;if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();if(enforcePlan())setTimeout(()=>openPlans('lesson'),450);}
+  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf){ch.tf=PREF.tf=tr.set.tf;ch.fit=true;}if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();if(enforcePlan())setTimeout(()=>openPlans('lesson'),450);}
   if(tr.go==='chart') go('chart');
   else if(tr.go==='options') go('options');
   else if(tr.go==='order'){go('chart');openOrder(ch.sym,'BUY');}
@@ -2318,7 +2347,8 @@ document.addEventListener('click',e=>{
   if(D.pick){closeSheet();setChartSym(D.pick);return;}
   if(D.trade){openOrder(ch.sym,D.trade);return;}
   if(D.speed){sim.speed=+D.speed;speedSeg();save();toast(`Market speed ${sim.speed}×${sim.speed>1?': 1 real minute = '+(sim.speed>=60?(sim.speed/60)+(sim.speed>60?' hours':' hour'):sim.speed+' minutes'):''}`,'info');return;}
-  if(D.tf){ch.tf=PREF.tf=D.tf;ch.offset=-4;save();syncChartControls();dirty();return;}
+  if(D.range){ch.range=PREF.range=D.range;ch.tf=PREF.tf=RANGES[D.range].tf;ch.fit=true;save();syncChartControls();dirty();return;}
+  if(D.tf){closeSheet();ch.tf=PREF.tf=D.tf;ch.fit=true;save();syncChartControls();dirty();return;}
   if(D.ctype){if(D.ctype==='ha'&&!can('ha')){paywall('ha');return;}ch.type=PREF.ctype=D.ctype;save();syncChartControls();dirty();return;}
   if(D.dtool){if(!can('draw',D.dtool)){paywall('draw');return;}closeSheet();ch.tool=D.dtool;ch.draft=null;ch.hover=null;ch.sel=null;syncChartControls();dirty();return;}
   if(D.dcolor){const d=selD();if(d){pushUndo();d.c=D.dcolor;save();dirty();renderDrawBar();}return;}
@@ -2358,6 +2388,7 @@ document.addEventListener('click',e=>{
     case 'fundGo': addFunds(); break;
     case 'omSave': saveOMod(); break;
     case 'indBtn': openInd(); break;
+    case 'ivBtn': openSheet('iv',`${shHead('Candle size')}<p class="note">Each candle shows this much time. The ${ch.range} button picked ${RANGES[ch.range].tf} for you.</p><div class="iv-grid">${Object.keys(TFM).map(t=>`<button data-tf="${t}" class="${ch.tf===t?'on':''}">${({'1m':'1 minute','5m':'5 minutes','15m':'15 minutes','1H':'1 hour','4H':'4 hours','1D':'1 day'})[t]}</button>`).join('')}</div>`); break;
     case 'planBtn': openPlans(''); break;
     case 'clearDraw': if(!dList().length){toast('No drawings on this chart','info');break;} pushUndo(); PREF.drawings[ch.sym]=[]; ch.sel=null; ch.draft=null; save(); dirty(); renderDrawBar(); toast('All drawings removed. Tap undo to bring them back.','info'); break;
     case 'drawBtn': if(ch.tool!=='cursor') cancelTool(); else openDrawPalette(); break;
