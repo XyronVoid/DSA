@@ -340,6 +340,9 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .iv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .iv-grid button{padding:13px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);font-weight:700;font-size:14px;color:var(--text)}
 .iv-grid button.on{border-color:#F4A72A;background:rgba(244,167,42,.12)}
+.chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
+[data-chgo],[data-chgt]{cursor:pointer}
+.chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
 #ptr{position:fixed;left:50%;top:0;z-index:60;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.25);display:grid;place-items:center;color:var(--muted);opacity:0;pointer-events:none;transform:translateY(-60px)}
 #ptr svg{width:20px;height:20px}
 #ptr.ready{color:#F4A72A;border-color:rgba(244,167,42,.5)}
@@ -689,7 +692,38 @@ function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();r
 const TICK=0.05;
 const rt=p=>{if(CRYPTO){const d=decFor(p),m=Math.pow(10,d);return Math.max(1/m,Math.round(p*m)/m);}return Math.max(TICK,Math.round(p/TICK)*TICK);};
 const CHG=20, YEAR=365*86400000, DAY=86400000;
-const feeOf=(qty,px)=>CRYPTO?qty*px*0.001:CHG;
+/* Charges like a real broker. Stocks: India's discount-broker schedule (Zerodha, 2026 STT rates).
+   Crypto: exchange fees (spot 0.1%, futures 0.05% market / 0.02% limit) and the liquidation clearance fee. */
+const CH_RATES={
+  CNC:{pct:0,max:0,stt:[0.001,0.001],txn:0.0000307,stamp:0.00015},
+  MIS:{pct:0.0003,max:20,stt:[0,0.00025],txn:0.0000307,stamp:0.00003},
+  FUT:{pct:0.0003,max:20,stt:[0,0.0005],txn:0.0000183,stamp:0.00002},
+  OPT:{flat:20,stt:[0,0.0015],txn:0.0003553,stamp:0.00003},
+};
+const CH_SEBI=0.000001, CH_GST=0.18, CH_DP=15.34, CH_RMS=50;
+function chargesFor(inst,product,side,qty,px,opt){
+  opt=opt||{}; const val=Math.abs(qty*px), it=[];
+  if(!inst||!(val>0)) return {it,t:0};
+  if(inst.kind==='crypto'){
+    const fut=product==='MIS', rate=fut?(opt.maker?0.0002:0.0005):0.001;
+    it.push([fut?(opt.maker?'Trading fee (limit order, 0.02%)':'Trading fee (market order, 0.05%)'):'Trading fee (0.1%)',val*rate]);
+    if(opt.liq>0) it.push(['Liquidation fee',opt.liq]);
+  } else {
+    const seg=inst.kind==='opt'?'OPT':inst.kind==='fut'?'FUT':product==='CNC'?'CNC':'MIS', R=CH_RATES[seg], buy=side==='BUY';
+    const brok=R.flat!=null?R.flat:Math.min(R.max,val*R.pct);
+    const stt=val*(buy?R.stt[0]:R.stt[1]), txn=val*R.txn, sebi=val*CH_SEBI, stamp=buy?val*R.stamp:0, rms=opt.rms?CH_RMS:0;
+    const gst=(brok+txn+sebi+rms)*CH_GST, dp=(!buy&&seg==='CNC')?CH_DP:0;
+    it.push(['Brokerage',brok],['STT',stt],['Exchange charges',txn],['SEBI fee',sebi],['Stamp duty',stamp]);
+    if(rms) it.push(['Auto square-off charge',rms]);
+    it.push(['GST (18%)',gst]);
+    if(dp) it.push(['DP charge (selling delivery)',dp]);
+  }
+  return {it,t:it.reduce((a,x)=>a+x[1],0)};
+}
+const feeOf=(qty,px,inst,product,side)=>chargesFor(inst||{kind:CRYPTO?'crypto':'eq'},product||'MIS',side||'BUY',qty,px).t;
+function fPU(v){return v>=0.01?f2(v):(+v.toPrecision(3)).toString();}
+function addItems(dst,items,f){(items||[]).forEach(([k,v])=>{const x=dst.find(y=>y[0]===k);if(x)x[1]+=v*f;else dst.push([k,v*f]);});return dst;}
+function scaleItems(items,f){return (items||[]).map(([k,v])=>[k,v*f]);}
 const prodName=c=>CRYPTO?(c==='MIS'?'FUTURES':'SPOT'):(c||'');
 const isFO=i=>i.kind==='fut'||i.kind==='opt';
 const spotLike=i=>i.kind==='eq'||i.kind==='crypto';
@@ -951,10 +985,14 @@ function autoSquareOff(){
   if(n) toast(`Auto square-off: ${n} intraday position${n>1?'s':''} closed at 15:20 IST`,'info'); save();
 }
 function usedMargin(){return S.positions.reduce((a,p)=>a+p.margin,0);}
-function closePart(p,q,px,reason){
-  const d=Math.sign(p.qty), pnl=(px-p.avg)*q*d, rel=p.margin*q/Math.abs(p.qty);
+function closePart(p,q,px,reason,exitIt){
+  const d=Math.sign(p.qty), f=q/Math.abs(p.qty), pnl=(px-p.avg)*q*d, rel=p.margin*f;
+  let it=null;
+  if(p.chgIt){ it=addItems(scaleItems(p.chgIt,f),exitIt||[],1); p.chgIt=scaleItems(p.chgIt,1-f); p.chg=(p.chg||0)*(1-f); }
+  else if(exitIt){ it=null; }   /* older position without recorded entry charges */
+  const chg=it?it.reduce((a,x)=>a+x[1],0):null;
   S.cash+=rel+pnl; p.margin-=rel; p.qty=+(p.qty-d*q).toFixed(8); S.realized+=pnl;
-  S.trades.unshift({sym:p.sym,product:p.product,dir:d>0?'LONG':'SHORT',qty:q,entry:p.avg,exit:px,pnl,r:p.risk1?pnl/(p.risk1*q):null,reason,t:sim.now});
+  S.trades.unshift({sym:p.sym,product:p.product,dir:d>0?'LONG':'SHORT',qty:q,entry:p.avg,exit:px,pnl,chg,chgIt:it,r:p.risk1?pnl/(p.risk1*q):null,reason,t:sim.now});
   if(S.trades.length>300) S.trades.pop();
 }
 function execOrder(o,px,reason){
@@ -962,22 +1000,24 @@ function execOrder(o,px,reason){
   let p=S.positions.find(x=>x.sym===o.sym&&x.product===o.product);
   let closeQ=0, openQ=o.qty;
   if(p&&Math.sign(p.qty)!==dir){closeQ=Math.min(o.qty,Math.abs(p.qty));openQ=o.qty-closeQ;}
+  const C0=chargesFor(inst,o.product,o.side,o.qty,px,{maker:o.type==='LIMIT',rms:!CRYPTO&&(reason==='Auto square-off'||reason==='Liquidation'),liq:o.liqFee||0});
   if(openQ>0){
     if(spotLike(inst)&&o.product==='CNC'&&dir<0) return {ok:false,msg:CRYPTO?'Spot cannot be sold short. Choose Futures to short.':'Short selling is not allowed in Delivery (CNC). Choose Intraday (MIS).'};
     let freed=0; if(closeQ){const d=Math.sign(p.qty);freed=p.margin*closeQ/Math.abs(p.qty)+(px-p.avg)*closeQ*d;}
     const need=marginReq(inst,o.product,openQ,px,dir,o.lev);
-    if(need+feeOf(openQ,px)>S.cash+freed) return {ok:false,msg:`Insufficient margin: ${inr0(need)} required, ${inr0(Math.max(0,S.cash+freed))} available.`};
+    if(need+C0.t*openQ/o.qty>S.cash+freed) return {ok:false,msg:`Insufficient margin: ${inr0(need)} required, ${inr0(Math.max(0,S.cash+freed))} available.`};
   }
-  if(closeQ){closePart(p,closeQ,px,reason||'Manual'); if(p.qty===0){S.positions=S.positions.filter(x=>x!==p);p=null;}}
+  if(closeQ){closePart(p,closeQ,px,reason||'Manual',scaleItems(C0.it,closeQ/o.qty)); if(p.qty===0){S.positions=S.positions.filter(x=>x!==p);p=null;}}
   if(openQ>0){
     const need=marginReq(inst,o.product,openQ,px,dir,o.lev);
     S.cash-=need;
-    if(!p){p={id:S.seq++,sym:o.sym,product:o.product,qty:0,avg:px,margin:0,sl:null,tgt:null,risk1:null,t:sim.now,exp:inst.kind==='opt'?inst.exp:null};S.positions.push(p);}
+    if(!p){p={id:S.seq++,sym:o.sym,product:o.product,qty:0,avg:px,margin:0,sl:null,tgt:null,risk1:null,t:sim.now,exp:inst.kind==='opt'?inst.exp:null,chg:0,chgIt:[]};S.positions.push(p);}
+    if(p.chgIt){addItems(p.chgIt,C0.it,openQ/o.qty);p.chg=(p.chg||0)+C0.t*openQ/o.qty;}
     const nq=+(p.qty+dir*openQ).toFixed(8); p.avg=(p.avg*Math.abs(p.qty)+px*openQ)/Math.abs(nq); p.qty=nq; p.margin+=need;
     if(o.sl!=null) p.sl=o.sl; if(o.tgt!=null) p.tgt=o.tgt; if(levAllowed(inst,o.product)) p.lev=o.lev||defaultLev(inst,o.product);
     p.risk1=p.sl!=null?Math.abs(p.avg-p.sl):null;
   }
-  const fee=feeOf(o.qty,px); S.cash-=fee; S.charges+=fee;
+  const fee=C0.t; S.cash-=fee; S.charges+=fee; o.chg={t:fee,it:C0.it};
   if(closeQ){S.curve.push({t:sim.now,pnl:S.realized-S.charges}); if(S.curve.length>400) S.curve.splice(1,1);}
   save(); return {ok:true};
 }
@@ -993,6 +1033,7 @@ function exitPos(p,q,reason){
 }
 function liquidate(p,lq){
   const o={id:S.seq++,t:sim.now,sym:p.sym,product:p.product,side:p.qty>0?'SELL':'BUY',qty:Math.abs(p.qty),type:'MARKET'};
+  if(CRYPTO){const left=p.margin+(lq-p.avg)*p.qty; o.liqFee=Math.max(0,Math.min(left,Math.abs(p.qty)*lq*0.015));}
   const r=execOrder(o,lq,'Liquidation');
   if(r.ok){logHist(o,'Executed',lq,'Liquidated');toast(`Liquidated: ${p.sym} ${qtyTxt(p.sym,o.qty)} closed at ${f2(lq)}. Margin lost.`,'err');}
 }
@@ -1793,21 +1834,21 @@ function renderPortfolio(force){
     const PS=S.positions.filter(p=>!isHolding(p));
     const sig='pos|'+PS.map(p=>p.id+':'+p.qty+':'+p.sl+':'+p.tgt).join(',');
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
-      B.innerHTML=PS.length?`<div class="list">${PS.map(p=>`<div class="pos"><div class="r1"><div><b>${esc(p.sym)}</b> <span class="tag">${prodName(p.product)}</span> <span class="tag" style="color:${p.qty>0?C.up:C.down}">${p.qty>0?'LONG':'SHORT'}</span><div class="meta" style="margin-top:4px">${qtyTxt(p.sym,Math.abs(p.qty))} × ${f2(p.avg)} → <span id="pl-${p.id}"></span></div></div><div class="pnl" id="pp-${p.id}"></div></div><div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:'<span class="chip" style="color:var(--accent-ink)">No SL</span>'}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}${liqPrice(p)!=null?`<span class="chip" style="color:#9B6BFF;border-color:rgba(155,107,255,.45)">${effLev(p).toFixed(0)}× · Liq ${f2(liqPrice(p))}</span>`:''}<span class="chip">Margin ${inr0(p.margin)}</span></div><div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-mod="${p.id}">SL / Target</button><button class="x" data-exit="${p.id}">Exit</button></div></div>`).join('')}</div><button class="btn ghost big" id="exitAll" style="margin-top:12px;color:var(--down)">Exit all positions</button>`
+      B.innerHTML=PS.length?`<div class="list">${PS.map(p=>`<div class="pos"><div class="r1"><div><b>${esc(p.sym)}</b> <span class="tag">${prodName(p.product)}</span> <span class="tag" style="color:${p.qty>0?C.up:C.down}">${p.qty>0?'LONG':'SHORT'}</span><div class="meta" style="margin-top:4px">${qtyTxt(p.sym,Math.abs(p.qty))} × ${f2(p.avg)} → <span id="pl-${p.id}"></span></div></div><div class="pnl" id="pp-${p.id}"></div></div><div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:'<span class="chip" style="color:var(--accent-ink)">No SL</span>'}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}${liqPrice(p)!=null?`<span class="chip" style="color:#9B6BFF;border-color:rgba(155,107,255,.45)">${effLev(p).toFixed(0)}× · Liq ${f2(liqPrice(p))}</span>`:''}<span class="chip">Margin ${inr0(p.margin)}</span>${p.chg?`<span class="chip">Charges ${CUR}${f2(p.chg)}</span>`:''}</div><div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-mod="${p.id}">SL / Target</button><button class="x" data-exit="${p.id}">Exit</button></div></div>`).join('')}</div><button class="btn ghost big" id="exitAll" style="margin-top:12px;color:var(--down)">Exit all positions</button>`
       :`<div class="list"><div class="empty"><b style="color:var(--text);font-size:15px">No open positions</b><br>Intraday (MIS) and F&amp;O trades appear here. Delivery stocks are under Holdings.<br><button class="btn acc" data-go="chart" style="margin:14px auto 0">Open chart</button></div></div>`;}
     PS.forEach(p=>{const u=upnl(p);setNum('pl-'+p.id,f2(price(p.sym)));setNum('pp-'+p.id,sinr(u),'pnl '+cls(u));});
   } else if(PREF.pf==='ord'){
     const sig='ord|'+S.orders.map(o=>o.id+':'+o.qty+':'+o.price+':'+o.trig).join(',')+'|'+S.history.length;
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
-      const ordRow=(o,pending)=>`<div class="ord"><div><b>${o.side} ${esc(o.sym)}</b> <span class="tag">${prodName(o.product)}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(o.sym,o.qty)} · ${o.type==='LIMIT'?'Limit '+f2(o.price):o.type==='SLM'?'SL-M trg '+f2(o.trig):o.type==='EXPIRY'?'Expiry':'Market'}${o.fill!=null?' · filled '+f2(o.fill):''}${o.sl!=null?' · SL '+f2(o.sl):''}${o.tgt!=null?' · TGT '+f2(o.tgt):''}</div>${o.note?`<div class="mut" style="font-size:11.5px;margin-top:3px">${esc(o.note)}</div>`:''}</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="st ${pending?'Pending':o.status}">${pending?'PENDING':o.status.toUpperCase()}</span>${pending?`<span style="display:flex;gap:12px"><button data-omod="${o.id}" style="font-size:12px;font-weight:700;color:var(--accent-ink)">Modify</button><button data-cancel="${o.id}" style="font-size:12px;font-weight:700;color:var(--down)">Cancel</button></span>`:''}</div></div>`;
-      B.innerHTML=`<div class="sec-h" style="margin-bottom:8px"><h3>Pending</h3><small>Tap Modify, or drag the order line on the chart</small></div><div class="list">${S.orders.length?S.orders.map(o=>ordRow(o,true)).join(''):'<div class="empty">No pending orders</div>'}</div><div class="sec-h" style="margin:16px 0 8px"><h3>Order history</h3></div><div class="list">${S.history.length?S.history.slice(0,60).map(o=>ordRow(o,false)).join(''):'<div class="empty">No orders yet</div>'}</div>`;}
+      const ordRow=(o,pending,hi)=>`<div class="ord" ${o.chg&&!pending?`data-chgo="${hi}"`:''}><div><b>${o.side} ${esc(o.sym)}</b> <span class="tag">${prodName(o.product)}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(o.sym,o.qty)} · ${o.type==='LIMIT'?'Limit '+f2(o.price):o.type==='SLM'?'SL-M trg '+f2(o.trig):o.type==='EXPIRY'?'Expiry':'Market'}${o.fill!=null?' · filled '+f2(o.fill):''}${o.sl!=null?' · SL '+f2(o.sl):''}${o.tgt!=null?' · TGT '+f2(o.tgt):''}</div>${o.note?`<div class="mut" style="font-size:11.5px;margin-top:3px">${esc(o.note)}</div>`:''}${o.chg&&!pending?`<div class="chg-line">Charges ${CUR}${f2(o.chg.t)} · tap for details</div>`:''}</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="st ${pending?'Pending':o.status}">${pending?'PENDING':o.status.toUpperCase()}</span>${pending?`<span style="display:flex;gap:12px"><button data-omod="${o.id}" style="font-size:12px;font-weight:700;color:var(--accent-ink)">Modify</button><button data-cancel="${o.id}" style="font-size:12px;font-weight:700;color:var(--down)">Cancel</button></span>`:''}</div></div>`;
+      B.innerHTML=`<div class="sec-h" style="margin-bottom:8px"><h3>Pending</h3><small>Tap Modify, or drag the order line on the chart</small></div><div class="list">${S.orders.length?S.orders.map(o=>ordRow(o,true)).join(''):'<div class="empty">No pending orders</div>'}</div><div class="sec-h" style="margin:16px 0 8px"><h3>Order history</h3></div><div class="list">${S.history.length?S.history.slice(0,60).map((o,hi)=>ordRow(o,false,hi)).join(''):'<div class="empty">No orders yet</div>'}</div>`;}
   } else {
-    const sig='jr|'+S.trades.length;
+    const sig='jr|'+S.trades.length+'|'+(S.trades[0]&&S.trades[0].t);
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
       const tr=S.trades, w=tr.filter(t=>t.pnl>0), l=tr.filter(t=>t.pnl<=0), gw=w.reduce((a,t)=>a+t.pnl,0), gl=-l.reduce((a,t)=>a+t.pnl,0), rs=tr.filter(t=>t.r!=null);
       const st=(k,v,c='')=>`<div class="kv"><small>${k}</small><b class="${c}">${v}</b></div>`;
       B.innerHTML=`<div class="card" style="display:flex;flex-direction:column;gap:14px"><div class="stats">${st('TRADES',tr.length)}${st('WIN RATE',tr.length?(w.length/tr.length*100).toFixed(0)+'%':'–')}${st('PROFIT FACTOR',gl?(gw/gl).toFixed(2):(gw?'∞':'–'))}${st('AVG R',rs.length?(rs.reduce((a,t)=>a+t.r,0)/rs.length).toFixed(2)+'R':'–')}${st('AVG WIN',w.length?inr0(gw/w.length):'–','up')}${st('AVG LOSS',l.length?inr0(-gl/l.length):'–','dn')}${st('BEST',tr.length?sinr(Math.max(...tr.map(t=>t.pnl))):'–','up')}${st('WORST',tr.length?sinr(Math.min(...tr.map(t=>t.pnl))):'–','dn')}</div><div><div class="flabel" style="margin-bottom:6px">REALISED P&amp;L CURVE (NET OF CHARGES)</div><canvas id="curve"></canvas></div><p class="note">${tr.length<10?'The sample is still small. These statistics become meaningful after about 30 trades.':w.length/tr.length<0.4&&gl>gw?'Win rate and profit factor are both weak. Review the journal: are stops too tight, or are entries taken without a clear setup?':'Results are positive. Identify which symbols and setups produce the most R, and focus on those.'}</p></div>
-      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map(t=>`<div class="ord"><div><b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div></div><div style="text-align:right"><b class="num ${cls(t.pnl)}">${sinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
+      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map((t,ti)=>`<div class="ord" data-chgt="${ti}"><div><b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div>${t.chg!=null?`<div class="chg-line">Charges ${CUR}${f2(t.chg)} · net ${sinr(t.pnl-t.chg)}</div>`:''}</div><div style="text-align:right"><b class="num ${cls(t.pnl)}">${sinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
       requestAnimationFrame(drawCurve);}
   }
 }
@@ -1943,6 +1984,26 @@ function addFunds(){
   toast(`${inr0(amt)} added. Available cash: ${inr0(S.cash)}`); updateUI(true);
 }
 
+/* ================= charges breakdown ================= */
+function openCharges(kind,i){
+  const r=(k,v,c='')=>`<div class="r"><span>${k}</span><span class="${c}">${v}</span></div>`;
+  if(kind==='trade'){
+    const t=S.trades[i]; if(!t) return;
+    const net=t.chg!=null?t.pnl-t.chg:null;
+    openSheet('chg',`${shHead(esc(t.sym)+' trade')}
+      <div class="sum">${r('Direction',t.dir)}${r('Quantity',qtyTxt(t.sym,t.qty))}${r('Entry → exit',`${f2(t.entry)} → ${f2(t.exit)}`)}${r('Closed by',esc(t.reason))}${r('Profit before charges',sinr(t.pnl),cls(t.pnl))}</div>
+      <div class="flabel">CHARGES (BUY + SELL)</div>
+      ${t.chgIt?`<div class="sum">${t.chgIt.filter(x=>x[1]>0.0000001).map(([k,v])=>r(k,CUR+f2(v))).join('')}${r('<b>Total charges</b>',`<b>${CUR}${f2(t.chg)}</b>`,'dn')}${r('Per '+(CRYPTO?'coin':'share'),CUR+fPU(t.chg/t.qty))}</div>
+      <div class="sum">${r('<b>Net profit after charges</b>',`<b>${sinr(net)}</b>`,cls(net))}</div>`:'<p class="note">This trade was closed before Teji recorded charges for each trade.</p>'}`);
+  } else {
+    const o=S.history[i]; if(!o||!o.chg) return;
+    openSheet('chg',`${shHead(o.side+' '+esc(o.sym))}
+      <div class="sum">${r('Quantity',qtyTxt(o.sym,o.qty))}${r('Price',f2(o.fill))}${r('Order value',CUR+f2(o.qty*o.fill))}</div>
+      <div class="flabel">CHARGES ON THIS ORDER</div>
+      <div class="sum">${o.chg.it.filter(x=>x[1]>0.0000001||x[0]==='Brokerage').map(([k,v])=>r(k,CUR+f2(v))).join('')}${r('<b>Total</b>',`<b>${CUR}${f2(o.chg.t)}</b>`,'dn')}${r('Per '+(CRYPTO?'coin':'share'),CUR+fPU(o.chg.t/o.qty))}</div>`);
+  }
+}
+
 /* ================= plans UI ================= */
 let planSig='';
 function renderPlanUI(){
@@ -2042,6 +2103,16 @@ function defaultSLT(){
   ot.sl=rt(e*(1-dir*dist)); ot.tgt=rt(e+dir*2*Math.abs(e-ot.sl));
 }
 function entryRef(){return ot.type==='MARKET'?price(ot.sym):(ot.px||price(ot.sym));}
+function chgRows(inst,ot,qty,e,reducing){
+  if(!(qty>0)) return '';
+  const side=ot.side, back=side==='BUY'?'SELL':'BUY', mk=ot.type==='LIMIT';
+  const now=chargesFor(inst,ot.product,side,qty,e,{maker:mk}), out=chargesFor(inst,ot.product,back,qty,e,{maker:false});
+  const r=(k,v,c='')=>`<div class="r"><span>${k}</span><span class="${c}">${v}</span></div>`;
+  let h=r(`Charges on this order <button class="linkb chg-tg" data-chgtoggle style="display:inline;padding:0 0 0 4px">${ot.showChg?'Hide':'Details'}</button>`,`${CUR}${f2(now.t)}`);
+  if(ot.showChg) h+=`<div class="chg-box">${now.it.map(([k,v])=>r(k,CUR+f2(v))).join('')}${r('Per '+(inst.kind==='crypto'?'coin':'share'),CUR+fPU(now.t/qty))}</div>`;
+  if(!reducing) h+=r('Buy + sell, total charges (approx.)',`${CUR}${f2(now.t+out.t)}`);
+  return h;
+}
 function openOrder(sym,side,opts={}){
   {const i0=getInst(sym);if(i0&&isFO(i0)&&!can('fo')&&!S.positions.some(p=>p.sym===sym)){paywall('fo');return;}}
   const inst=getInst(sym), l=price(sym), dir=side==='BUY'?1:-1;
@@ -2120,7 +2191,7 @@ function updateOT(){
   const ex=S.positions.find(p=>p.sym===ot.sym&&p.product===ot.product), reducing=ex&&Math.sign(ex.qty)!==dir;
   if(LV&&!reducing&&liq!=null&&ot.slOn&&ot.sl!=null&&(dir>0?ot.sl<=liq:ot.sl>=liq)){warns.push(['err',`Your stop loss (${f2(ot.sl)}) is beyond the liquidation price (${f2(liq)}). Lower the leverage or move the stop closer.`]);blocked=true;}
   if(LV&&!reducing&&LV>=25) warns.push(['',`High leverage (${LV}×): a ${(100/LV).toFixed(1)}% move against you wipes out the margin.`]);
-  if(!reducing&&need+feeOf(qty,e)>S.cash){warns.push(['err',`Insufficient margin: ${inr0(need)} required, ${inr0(S.cash)} available. Reduce the quantity${inst.kind==='eq'&&ot.product!=='MIS'?' or switch to Intraday (MIS)':CRYPTO&&ot.product!=='MIS'?' or switch to Futures with leverage':''}.`]);}
+  if(!reducing&&need+feeOf(qty,e,inst,ot.product,ot.side)>S.cash){warns.push(['err',`Insufficient margin: ${inr0(need)} required, ${inr0(S.cash)} available. Reduce the quantity${inst.kind==='eq'&&ot.product!=='MIS'?' or switch to Intraday (MIS)':CRYPTO&&ot.product!=='MIS'?' or switch to Futures with leverage':''}.`]);}
   if(spotLike(inst)&&ot.product==='CNC'&&dir<0&&!reducing){warns.push(['err',CRYPTO?'Spot cannot be sold short. Choose Futures to short.':'Short selling is not allowed in Delivery (CNC). Choose Intraday (MIS).']);blocked=true;}
   const rp=risk!=null?risk/eq*100:null;
   if(!ot.slOn&&!reducing) warns.push(['','Without a stop loss, your downside is open-ended. Keep a stop on every trade.']);
@@ -2129,7 +2200,7 @@ function updateOT(){
   if(ot.type==='LIMIT'&&(dir>0?ot.px>=l:ot.px<=l)) warns.push(['','This limit price is already marketable. The order will fill immediately at LTP.']);
   if(ot.type==='SLM'&&(dir>0?ot.px<=l:ot.px>=l)) warns.push(['','The trigger has already been crossed. The order will fill immediately at market.']);
   const r=(k,v,c='')=>`<div class="r"><span>${k}</span><span class="${c}">${v}</span></div>`;
-  $('#otSum').innerHTML=r('Order value',inr(qty*e))+(LV&&!reducing?r('Leverage',LV+'×'):'')+r(reducing?'Margin':'Margin required',reducing?'Released on exit':inr(need))+(LV&&!reducing&&liq!=null?r('Liquidation price',`${f2(liq)} (${(Math.abs(e-liq)/e*100).toFixed(1)}% away)`,'dn'):'')+r('Available cash',inr(S.cash))+(CRYPTO?r('Fee (0.1%)',inr(qty*e*0.001)):r('Charges (flat)','₹20'))+
+  $('#otSum').innerHTML=r('Order value',inr(qty*e))+(LV&&!reducing?r('Leverage',LV+'×'):'')+r(reducing?'Margin':'Margin required',reducing?'Released on exit':inr(need))+(LV&&!reducing&&liq!=null?r('Liquidation price',`${f2(liq)} (${(Math.abs(e-liq)/e*100).toFixed(1)}% away)`,'dn'):'')+r('Available cash',inr(S.cash))+chgRows(inst,ot,qty,e,reducing)+
     (risk!=null?r('Max loss at SL',`−${CUR}${f2(risk)} (${rp.toFixed(2)}%)`,'dn'):'')+(reward!=null?r('Profit at target',`+${CUR}${f2(reward)}`,'up'):'')+(risk&&reward?r('Risk : Reward',`1 : ${(reward/risk).toFixed(2)}`):'');
   $('#otWarn').innerHTML=warns.map(([k,m])=>`<div class="warn ${k}">${m}</div>`).join('');
   const b=$('#otGo'); b.disabled=blocked;
@@ -2284,12 +2355,12 @@ const LESSONS=[
  {id:'chartpat',t:'Breakouts, double tops and flags',tag:'Patterns',m:5,svg:'chartpat',b:`<ul><li><b>Breakout</b>: a strong candle <b>closes</b> above resistance on rising volume. Place the stop below the breakout candle's low. Waiting for the close helps avoid false breakouts.</li><li><b>Double top (M)</b>: price is rejected twice at the same high. A break of the neckline is bearish.</li><li><b>Double bottom (W)</b>: the mirror image, and bullish.</li><li><b>Bull flag</b>: a sharp rally (the pole) followed by a small downward channel. A break above the channel signals continuation.</li></ul>`,q:{q:'What is a simple way to avoid false breakouts?',o:['Wait for a candle to close beyond the level','Enter on the first tick through the level','Remove the stop loss'],a:0,w:'A wick can pierce a level and reverse. A close beyond it confirms buyers held the level.'},tr:{l:'Try the trend line tool',go:'chart',set:{tool:'t',tf:'15m'}}},
  {id:'indicators',t:'Indicators: EMA, RSI, MACD, VWAP',tag:'Indicators',m:6,svg:'indicators',b:`<ul><li><b>EMA 20 / 50</b>: price above the EMA indicates an upward bias. The 20 EMA crossing above the 50 (a golden cross) signals a momentum shift.</li><li><b>RSI 14</b>: ranges from 0 to 100. Above 70 is overbought, below 30 oversold. In strong trends RSI can stay above 70 for long periods, so it is not a sell signal by itself.</li><li><b>MACD</b>: the MACD line crossing above its signal line with a rising histogram indicates improving momentum.</li><li><b>VWAP</b>: the volume-weighted average price for the session. Price above VWAP indicates buyers are in control.</li><li><b>Bollinger Bands</b>: narrowing bands (a squeeze) often precede a large move.</li></ul><div class="box">Indicators lag price. Read price action first and use indicators for confirmation.</div>`,q:{q:'RSI is at 75 during a strong uptrend. Should you short immediately?',o:['Yes, overbought means a fall is certain','No. RSI can stay elevated in strong trends; wait for confirmation','RSI never goes above 70'],a:1,w:'Overbought does not mean price must fall. Consider a short only when structure breaks, such as a lower high.'},tr:{l:'Add RSI and MACD to the chart',go:'chart',set:{ind:{rsi:true,macd:true,ema20:true}}}},
  {id:'volume',t:'Volume: measuring conviction',tag:'Indicators',m:3,svg:'volume',b:`<p><b>Volume</b> is the number of shares traded during a candle.</p><ul><li>A breakout on high volume is more likely to be genuine.</li><li>A breakout on low volume carries a higher risk of failure.</li><li>In a healthy uptrend, volume expands on up moves and contracts on pullbacks.</li><li>An extreme volume spike often marks the exhaustion of a trend.</li></ul>`,q:{q:'Price breaks out, but volume is very low. What does that suggest?',o:['The move is certain to continue','A higher risk of a false breakout','Volume is irrelevant'],a:1,w:'Without broad participation, breakouts frequently fail and fall back into the range.'},tr:{l:'Enable volume on the chart',go:'chart',set:{ind:{vol:true}}}},
- {id:'orders',t:'Order types: Market, Limit, SL-M',tag:'Execution',m:5,svg:'orders',b:`<ul><li><b>Market</b>: executes immediately at the current price.</li><li><b>Limit</b>: executes only at your price or better. Buy limits sit below LTP; sell limits above.</li><li><b>SL-M</b>: becomes a market order once the trigger price is touched. Used for breakout entries.</li><li><b>Stop loss and target</b>: attach them to an order and the position exits automatically when either is hit.</li><li><b>MIS</b> (Intraday): lower margin, roughly 5× leverage. Real brokers square these positions off at about 15:20 IST, and Teji's live mode does the same.</li><li><b>CNC</b> (Delivery): requires full payment; short selling is not allowed. These stocks appear under Portfolio → Holdings.</li><li><b>NRML</b>: carry-forward product for futures and options.</li></ul><p class="mut">Teji charges a flat ₹20 per executed order so the cost of overtrading is visible.</p>`,q:{q:'The price is 1,500 and you want to buy at 1,480. Which order type?',o:['Market','Buy limit at 1,480','SL-M buy at 1,480'],a:1,w:'A limit order fills only at 1,480 or lower.'},tr:{l:'Open the order ticket',go:'order'}},
+ {id:'orders',t:'Order types: Market, Limit, SL-M',tag:'Execution',m:5,svg:'orders',b:`<ul><li><b>Market</b>: executes immediately at the current price.</li><li><b>Limit</b>: executes only at your price or better. Buy limits sit below LTP; sell limits above.</li><li><b>SL-M</b>: becomes a market order once the trigger price is touched. Used for breakout entries.</li><li><b>Stop loss and target</b>: attach them to an order and the position exits automatically when either is hit.</li><li><b>MIS</b> (Intraday): lower margin, roughly 5× leverage. Real brokers square these positions off at about 15:20 IST, and Teji's live mode does the same.</li><li><b>CNC</b> (Delivery): requires full payment; short selling is not allowed. These stocks appear under Portfolio → Holdings.</li><li><b>NRML</b>: carry-forward product for futures and options.</li></ul><p class="mut">Teji charges what a real discount broker would: brokerage, STT, exchange charges, SEBI fee, stamp duty and GST. Tap any order in Orders, or any trade in Journal, to see the full breakdown.</p>`,q:{q:'The price is 1,500 and you want to buy at 1,480. Which order type?',o:['Market','Buy limit at 1,480','SL-M buy at 1,480'],a:1,w:'A limit order fills only at 1,480 or lower.'},tr:{l:'Open the order ticket',go:'order'}},
  {id:'setup',t:'Taking a trade: a 6-step checklist',tag:'Strategy',m:6,svg:'risk',b:`<ol><li><b>Trend</b>: what is the direction on the 1H chart?</li><li><b>Level</b>: is price near support, resistance or a key EMA?</li><li><b>Trigger</b>: is there a pattern, breakout or decisive candle close?</li><li><b>Stop loss</b>: where is the idea proven wrong? Place it just beyond that level.</li><li><b>Target</b>: the next opposing level, with at least 2:1 reward to risk.</li><li><b>Size</b>: quantity = rupee risk ÷ (entry − stop).</li></ol><div class="box">Example: RELIANCE prints a hammer at 1,480 support. Entry 1,486, stop 1,474 (₹12 risk per share), target 1,510 (₹24, or 2:1). With ₹10 lakh capital, 1% risk is ₹10,000, so the quantity is 833 shares.</div><p>Once the order is placed, follow the plan. Never move a stop further away from your entry.</p>`,q:{q:'Where should a stop loss go?',o:['Just beyond the level where the trade idea is invalidated','Always ₹1 below entry','A stop loss is not necessary'],a:0,w:'A stop is a logical point, not an arbitrary number. A stop below support means: if support breaks, the idea was wrong.'},tr:{l:'Practise in the order ticket',go:'order'}},
  {id:'risk',t:'Risk management: the 1% rule',tag:'Strategy',m:5,svg:'',b:`<ul><li><b>The 1% rule</b>: risk no more than 1–2% of capital on a single trade. Ten consecutive losses then cost about 10%.</li><li><b>With 2:1 reward to risk</b>, a 40% win rate is profitable: over 10 trades, 4 × 2R − 6 × 1R = <b>+2R</b>.</li><li><b>Position size</b> = (capital × risk %) ÷ (entry − stop).</li><li><b>Daily loss limit</b>: set one, for example 3%. When it is hit, stop trading for the day.</li><li><b>Leverage</b> amplifies losses as much as gains. At 5× intraday leverage, losses accrue five times faster.</li></ul><div class="box">Use the position size calculator below, or the "risk 1%" link in the order ticket.</div>`,q:{q:'Capital ₹5,00,000, risk 1%, entry 200, stop 195. What quantity?',o:['1,000','500','2,500'],a:0,w:'Risk = ₹5,000. Risk per share = ₹5. Quantity = 5,000 ÷ 5 = 1,000.'},tr:{l:'Open the calculator',go:'calc'}},
  {id:'options',t:'Options basics: calls, puts, strikes',tag:'F&O',m:6,svg:'options',b:`<ul><li><b>Call (CE)</b>: gains when the underlying rises. <b>Put (PE)</b>: gains when it falls.</li><li><b>Strike</b>: the contract's reference price. <b>Premium</b>: the price the buyer pays for the option.</li><li><b>Lot size</b>: options trade in lots. NIFTY is 65 and BANKNIFTY is 30, the NSE sizes since January 2026. NSE revises lot sizes periodically.</li><li><b>ATM</b>: strike near the spot. <b>ITM</b>: has intrinsic value. <b>OTM</b>: time value only.</li><li><b>Buyers</b> risk only the premium and have open-ended upside, but time decay works against them.</li><li><b>Sellers</b> collect premium, carry larger risk and post higher margin.</li><li>At expiry, OTM options are worth zero. NIFTY has weekly expiries every Tuesday; BANKNIFTY expires monthly on the last Tuesday.</li></ul>`,q:{q:'NIFTY is at 25,800. What is the 26,000 CE?',o:['In the money','Out of the money','At the money'],a:1,w:'A call is in the money only when spot is above the strike. 25,800 is below 26,000, so it is out of the money.'},tr:{l:'Open the option chain',go:'options'}},
  {id:'greeks',t:'Greeks: Delta, Theta, IV',tag:'F&O',m:5,svg:'greeks',b:`<ul><li><b>Delta (Δ)</b>: how much the premium moves for a ₹1 move in the underlying. ATM options have a delta near 0.5. The chain shows delta under each LTP.</li><li><b>Theta</b>: daily time decay. It accelerates as expiry approaches, which is why option buyers need the move to happen quickly.</li><li><b>IV (implied volatility)</b>: how much movement the market expects. Higher IV means more expensive premiums. IV typically collapses after results or major events.</li></ul><div class="box">Experiment (simulated mode): buy an OTM option, set speed to 300×, and watch the premium decay while NIFTY moves sideways.</div>`,q:{q:'All else equal, what happens to an OTM option premium as expiry approaches?',o:['It rises','It falls quickly (theta decay)','It stays the same'],a:1,w:'An OTM option holds only time value, and that value moves toward zero as time runs out.'},tr:{l:'See delta in the option chain',go:'options'}},
- {id:'crypto',t:'Crypto basics: spot, futures, 24×7',tag:'Crypto',m:4,svg:'',b:`<ul><li><b>24×7 market</b>: crypto never closes, so prices move on weekends and at night. Plan when you will and will not trade.</li><li><b>USDT pairs</b>: BTC/USDT is priced in Tether, a dollar-pegged stablecoin. Teji's crypto part uses a separate $10,000 virtual wallet.</li><li><b>Spot</b>: you buy the actual coin with full payment. You can only sell what you own.</li><li><b>Futures</b>: pick leverage from 1× to 100× with the slider in the order ticket, and go long or short. At 10× you post 10% margin, and a 10% move against you liquidates the position. The ticket and chart show the exact liquidation price, so keep your stop loss well before it.</li><li><b>Fees</b>: Teji charges 0.1% of trade value on each order, similar to major exchanges.</li><li><b>Volatility</b>: Bitcoin often moves 2–5% in a day and smaller coins far more. Size positions smaller than you would for stocks.</li></ul><div class="box">In India, crypto gains are taxed at 30% with 1% TDS on transfers. Check current rules before trading real money.</div>`,q:{q:'With 10× futures leverage, roughly what move against you wipes out your margin?',o:['1%','10%','50%'],a:1,w:'At 10× leverage your margin is 10% of the position, so a 10% adverse move consumes all of it.'},tr:{l:'Practise on the chart',go:'chart'}},
+ {id:'crypto',t:'Crypto basics: spot, futures, 24×7',tag:'Crypto',m:4,svg:'',b:`<ul><li><b>24×7 market</b>: crypto never closes, so prices move on weekends and at night. Plan when you will and will not trade.</li><li><b>USDT pairs</b>: BTC/USDT is priced in Tether, a dollar-pegged stablecoin. Teji's crypto part uses a separate $10,000 virtual wallet.</li><li><b>Spot</b>: you buy the actual coin with full payment. You can only sell what you own.</li><li><b>Futures</b>: pick leverage from 1× to 100× with the slider in the order ticket, and go long or short. At 10× you post 10% margin, and a 10% move against you liquidates the position. The ticket and chart show the exact liquidation price, so keep your stop loss well before it.</li><li><b>Fees</b>: like real exchanges, Teji charges 0.1% on spot and 0.05% on futures market orders (0.02% for limit orders). If a futures position is liquidated, the margin left over is taken as a liquidation fee.</li><li><b>Volatility</b>: Bitcoin often moves 2–5% in a day and smaller coins far more. Size positions smaller than you would for stocks.</li></ul><div class="box">In India, crypto gains are taxed at 30% with 1% TDS on transfers. Check current rules before trading real money.</div>`,q:{q:'With 10× futures leverage, roughly what move against you wipes out your margin?',o:['1%','10%','50%'],a:1,w:'At 10× leverage your margin is 10% of the position, so a 10% adverse move consumes all of it.'},tr:{l:'Practise on the chart',go:'chart'}},
  {id:'psych',t:'Trading psychology and journaling',tag:'Mindset',m:4,svg:'',b:`<ul><li><b>FOMO</b>: chasing a move after it has run. If it is not in your plan, let it go; another setup will come.</li><li><b>Revenge trading</b>: sizing up immediately after a loss. It is one of the fastest ways to damage an account.</li><li><b>Overtrading</b>: two or three quality setups a day are enough. Watch how the ₹20 charges accumulate.</li><li><b>Respect your stop</b>: taking small losses is a skill.</li><li><b>Journal</b>: Portfolio → Journal shows win rate, average R and profit factor. After 30 or more trades, review which setups actually work.</li></ul><div class="box">Before trading real money, aim for two to three months of consistently positive paper results.</div>`,q:{q:'After three consecutive losses, what is the best response?',o:['Double the quantity to recover','Take a break and review the journal','Remove the stop on the next trade'],a:1,w:'After a loss, emotion drives decisions. A break and a review help you see the pattern.'},tr:{l:'Open the journal',go:'journal'}},
 ];
 function renderLearn(){
@@ -2326,7 +2397,7 @@ function doTry(id){
 
 /* ================= events ================= */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('button,[data-close],[data-pick]'); if(!t) return;
+  const t=e.target.closest('button,[data-close],[data-pick],[data-chgo],[data-chgt]'); if(!t) return;
   const D=t.dataset;
   if('close' in D){closeSheet();return;}
   if('tour' in D){startTour();return;}
@@ -2339,6 +2410,9 @@ document.addEventListener('click',e=>{
   if(D.buy){buyPlan(D.buy);return;}
   if(D.period){planPeriod=D.period;openPlans();return;}
   if(D.pick){planPick=D.pick;openPlans();return;}
+  if(D.chgo!=null&&!t.matches('button')){openCharges('order',+D.chgo);return;}
+  if(D.chgt!=null&&!t.matches('button')){openCharges('trade',+D.chgt);return;}
+  if('chgtoggle' in D&&ot){ot.showChg=!ot.showChg;updateOT();return;}
   if(D.billing){billingAction(D.billing);return;}
   if(D.preview){try{localStorage.setItem('teji.planPreview',D.preview===realPlan()?'':D.preview);}catch(e){}refreshPlan();enforcePlan();syncNative();updateUI(true);openPlans();toast(`Previewing Teji ${PLAN_NAME[PLAN]}`,'info');return;}
   if(D.unwatch){PREF.watch=PREF.watch.filter(x=>x!==D.unwatch);save();renderMarkets(true);return;}
