@@ -366,6 +366,9 @@ html[data-skin="dark"] .sav{background:hsl(var(--h) 42% 21%);color:hsl(var(--h) 
 #symBtn{display:grid!important;grid-template-columns:auto auto;column-gap:10px;align-items:center;justify-content:start}
 #chAv{grid-row:1 / span 2;display:inline-flex}
 #chAv .sav{margin:0;width:36px;height:36px;border-radius:11px}
+.sav.ico{position:relative;overflow:hidden;border-radius:50%;background:transparent;color:transparent}
+.sav.ico img{position:absolute;inset:0;width:100%;height:100%;display:block}
+html[data-skin="dark"] .sav.ico{box-shadow:0 0 0 1px rgba(255,255,255,.14)}
 #symBtn>#chSym,#symBtn>#chName{grid-column:2}
 #cashVal{white-space:nowrap}
 body,input,button,canvas{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 0}
@@ -1336,10 +1339,13 @@ function avTxt(sym){
   if(CRYPTO||(i&&i.kind==='crypto')||/USDT$/.test(sym)) return sym.replace(/USDT$/,'').slice(0,3);
   return sym.replace(/[^A-Z0-9]/g,'').slice(0,2)||'?';
 }
+/* real coin logos: free CC0 icon set (spothq/cryptocurrency-icons) bundled in /coins; letter badge if a coin has none */
+const COIN_ICONS=new Set('0xbtc,1inch,2give,aave,abt,act,actn,ada,add,adx,ae,aeon,aeur,agi,agrs,aion,algo,amb,amp,ampl,ankr,ant,ape,apex,appc,ardr,arg,ark,arn,arnx,ary,ast,atlas,atm,atom,audr,aury,auto,avax,aywa,bab,bal,band,bat,bay,bcbc,bcc,bcd,bch,bcio,bcn,bco,bcpt,bdl,beam,bela,bix,blcn,blk,block,blz,bnb,bnt,bnty,booty,bos,bpt,bq,brd,bsd,bsv,btc,btcd,btch,btcp,btcz,btdx,btg,btm,bts,btt,btx,burst,bze,call,cc,cdn,cdt,cenz,chain,chat,chips,chsb,chz,cix,clam,cloak,cmm,cmt,cnd,cnx,cny,cob,colx,comp,coqui,cred,crpt,crv,crw,cs,ctr,ctxc,cvc,d,dai,dash,dat,data,dbc,dcn,dcr,deez,dent,dew,dgb,dgd,dlt,dnt,dock,doge,dot,drgn,drop,dta,dth,dtr,ebst,eca,edg,edo,edoge,ela,elec,elf,elix,ella,emb,emc,emc2,eng,enj,entrp,eon,eop,eos,eqli,equa,etc,eth,ethos,etn,etp,eur,evx,exmo,exp,fair,fct,fida,fil,fjc,fldc,flo,flux,fsn,ftc,fuel,fun,game,gas,gbp,gbx,gbyte,generic,gin,glxt,gmr,gmt,gno,gnt,gold,grc,grin,grs,grt,gsc,gto,gup,gusd,gvt,gxs,gzr,hight,hns,hodl,hot,hpb,hsr,ht,html,huc,husd,hush,icn,icp,icx,ignis,ilk,ink,ins,ion,iop,iost,iotx,iq,itc,jnt,jpy,kcs,kin,klown,kmd,knc,krb,ksm,lbc,lend,leo,link,lkk,loom,lpt,lrc,lsk,ltc,lun,maid,mana,matic,max,mcap,mco,mda,mds,med,meetone,mft,miota,mith,mkr,mln,mnx,mnz,moac,mod,mona,msr,mth,mtl,music,mzc,nano,nas,nav,ncash,ndz,nebl,neo,neos,neu,nexo,ngc,nio,nkn,nlc2,nlg,nmc,nmr,npxs,ntbc,nuls,nxs,nxt,oax,ok,omg,omni,one,ong,ont,oot,ost,ox,oxt,oxy,part,pasc,pasl,pax,paxg,pay,payx,pink,pirl,pivx,plr,poa,poe,polis,poly,pot,powr,ppc,ppp,ppt,pre,prl,pungo,pura,qash,qiwi,qlc,qnt,qrl,qsp,qtum,r,rads,rap,ray,rcn,rdd,rdn,ren,rep,repv2,req,rhoc,ric,rise,rlc,rpx,rub,rvn,ryo,safe,safemoon,sai,salt,san,sand,sbd,sberbank,sc,ser,shift,sib,sin,skl,sky,slr,sls,smart,sngls,snm,snt,snx,soc,sol,spacehbit,spank,sphtx,srn,stak,start,steem,storj,storm,stox,stq,strat,stx,sub,sumo,sushi,sys,taas,tau,tbx,tel,ten,tern,tgch,theta,tix,tkn,tks,tnb,tnc,tnt,tomo,tpay,trig,trtl,trx,tusd,tzc,ubq,uma,uni,unity,usd,usdc,usdt,utk,veri,vet,via,vib,vibe,vivo,vrc,vrsc,vtc,vtho,wabi,wan,waves,wax,wbtc,wgr,wicc,wings,wpr,wtc,x,xas,xbc,xbp,xby,xcp,xdn,xem,xin,xlm,xmcc,xmg,xmo,xmr,xmy,xp,xpa,xpm,xpr,xrp,xsg,xtz,xuc,xvc,xvg,xzc,yfi,yoyow,zcl,zec,zel,zen,zest,zil,zilla,zrx'.split(','));
+function coinIcon(sym){const m=/^([A-Z0-9]+)USDT$/.exec(sym||'');if(!m)return '';const b=m[1].toLowerCase();return COIN_ICONS.has(b)?`/coins/${b}.svg`:'';}
 function sav(sym,sm){
-  const base=(INST[sym]&&INST[sym].kind==='opt'&&INST[sym].und)||sym, t=avTxt(sym); let h=7;
+  const base=(INST[sym]&&INST[sym].kind==='opt'&&INST[sym].und)||sym, t=avTxt(sym), ic=coinIcon(base); let h=7;
   for(const c of base) h=(h*31+c.charCodeAt(0))%360;
-  return `<span class="sav${sm?' sm':''}${t.length>2?' x3':''}" style="--h:${h}" aria-hidden="true">${esc(t)}</span>`;
+  return `<span class="sav${sm?' sm':''}${t.length>2?' x3':''}${ic?' ico':''}" style="--h:${h}" aria-hidden="true">${esc(t)}${ic?`<img src="${ic}" alt="" decoding="async" onerror="this.parentNode.classList.remove('ico');this.remove()">`:''}</span>`;
 }
 function srRows(list){return list.map(r=>{const w=PREF.watch.includes(r.sym)||IDX.includes(r.sym), px=(INST[r.sym]&&INST[r.sym].price)||r.price||0;
   return `<div class="sr-row"><button class="sr-main" data-chart="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}"><span class="sr-l">${sav(r.sym)}<b>${esc(r.sym)}</b><small>${esc(r.name||'')}${r.exch?' · '+esc(r.exch):''}</small></span>${px?`<span class="num">${f2(px)}</span>`:''}</button>${IDX.includes(r.sym)?'':`<button class="sr-add ${w?'on':''}" data-watch="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}" aria-label="${w?'Remove from':'Add to'} watchlist">${w?'✓':'+'}</button>`}</div>`;}).join('');}
