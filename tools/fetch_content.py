@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Downloads Teji's built-in content at build time (run by GitHub Actions):
 
-  * fonts/      the app's fonts (Bricolage Grotesque, Figtree, JetBrains Mono) so text looks right offline
+  * fonts/      the app's fonts (Bricolage Grotesque, Figtree, Inter) so text looks right offline
   * replay/     12 months of real 1-minute candles for six coins, used by Bar Replay
 
 Every download is optional: if a site is unreachable the build still succeeds without that content.
@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 
 UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
 FONT_CSS = ("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800"
-            "&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap")
+            "&family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap")
 COINS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"]
 MONTHS = 12
 

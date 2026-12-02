@@ -12,7 +12,7 @@ else{var h=r.getAttribute('data-theme');d=h==='dark'?true:h==='light'?false:!!(w
 r.setAttribute('data-skin',d?'dark':'light');})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   /* Layout: phone-first trading app. Header, one active screen, bottom tab bar with a raised Chart button. Light skin by default, dark skin on toggle. */
@@ -23,7 +23,7 @@ r.setAttribute('data-skin',d?'dark':'light');})();</script>
   --hero:#121826; --hero-fg:#F4F6FA; --hero-mut:rgba(244,246,250,.62);
   --display:'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
   --body:'Figtree', 'Segoe UI', system-ui, sans-serif;
-  --mono:'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --mono:'Inter', 'Figtree', system-ui, sans-serif;
   color-scheme:light;
 }
 :root[data-skin="dark"]{
@@ -367,6 +367,8 @@ html[data-skin="dark"] .sav{background:hsl(var(--h) 42% 21%);color:hsl(var(--h) 
 #chAv{grid-row:1 / span 2;display:inline-flex}
 #chAv .sav{margin:0;width:36px;height:36px;border-radius:11px}
 #symBtn>#chSym,#symBtn>#chName{grid-column:2}
+#cashVal{white-space:nowrap}
+body,input,button,canvas{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"zero" 0}
 .chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
 [data-chgo],[data-chgt]{cursor:pointer}
 .chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
@@ -1379,7 +1381,7 @@ function fmtT(t,tf,full){const d=new Date(t);const hm=String(d.getHours()).padSt
 function idxOfT(s,t){const n=s.length;if(!n)return 0;if(t<=s[0].t)return (t-s[0].t)/tfMs(ch.tf);if(t>=s[n-1].t)return n-1+(t-s[n-1].t)/tfMs(ch.tf);let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(s[m].t<=t)a=m;else b=m;}return a+(t-s[a].t)/(s[b].t-s[a].t);}
 function tOfIdx(s,fi){const n=s.length,ms=tfMs(ch.tf);if(fi<=0)return s[0].t+fi*ms;if(fi>=n-1)return s[n-1].t+(fi-(n-1))*ms;const a=Math.floor(fi);return s[a].t+(fi-a)*(s[a+1].t-s[a].t);}
 function pillText(g,x,y,text,bg,fg,align){
-  g.font='600 10.5px JetBrains Mono, monospace';const w=g.measureText(text).width+10;const X=align==='right'?x-w:x;
+  g.font='600 10.5px Inter, Figtree, sans-serif';const w=g.measureText(text).width+10;const X=align==='right'?x-w:x;
   g.fillStyle=bg;roundRect(g,X,y-9,w,18,4);g.fill();g.fillStyle=fg;g.textAlign='left';g.textBaseline='middle';g.fillText(text,X+5,y+0.5);return w;
 }
 function roundRect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
@@ -1419,7 +1421,7 @@ function drawChart(){
   ch.geo={PW,mainH,xOf,yOf,pOf,right,bw,n,s,raw,i0,i1,ov,R,M,H,TH};
   // price grid
   const step=niceStep((hi-lo)/Math.max(3,Math.floor(mainH/52))), dc=decs(step);
-  g.lineWidth=1; g.font='500 10.5px JetBrains Mono, monospace'; g.textBaseline='middle'; g.textAlign='left';
+  g.lineWidth=1; g.font='500 10.5px Inter, Figtree, sans-serif'; g.textBaseline='middle'; g.textAlign='left';
   for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){const y=Math.round(yOf(p))+0.5;if(y<4||y>mainH-4)continue;g.strokeStyle=C.grid;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillStyle=C.axis;g.fillText(p.toLocaleString(LOC,{minimumFractionDigits:dc,maximumFractionDigits:dc}),PW+7,y);}
   // time grid
   const every=Math.max(1,Math.ceil(84/bw)); g.textAlign='center';
@@ -1476,8 +1478,8 @@ function drawChart(){
     if(y>0&&y<mainH){g.strokeStyle=col;g.globalAlpha=.7;g.setLineDash([2,3]);g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.setLineDash([]);g.globalAlpha=1;
       const last=raw[n-1], rem=Math.max(0,(last.t+tfMs(ch.tf)-sim.now)/1000);
       const rs=ch.tf==='1D'?Math.floor(rem/3600)+'h':String(Math.floor(rem/60)).padStart(2,'0')+':'+String(Math.floor(rem%60)).padStart(2,'0');
-      g.fillStyle=col;roundRect(g,PW+2,y-10,AX-4,rem>0?32:20,4);g.fill();g.fillStyle='#06100B';g.font='700 10.5px JetBrains Mono, monospace';g.textAlign='left';g.textBaseline='middle';g.fillText(f2(ltp).replace(/,/g,''),PW+6,y);
-      if(rem>0){g.font='500 9.5px JetBrains Mono, monospace';g.fillText(rs,PW+6,y+13);} }
+      g.fillStyle=col;roundRect(g,PW+2,y-10,AX-4,rem>0?32:20,4);g.fill();g.fillStyle='#06100B';g.font='700 10.5px Inter, Figtree, sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText(f2(ltp).replace(/,/g,''),PW+6,y);
+      if(rem>0){g.font='500 9.5px Inter, Figtree, sans-serif';g.fillText(rs,PW+6,y+13);} }
   }
   // sub panes
   subs.forEach((k,j)=>{
@@ -1485,12 +1487,12 @@ function drawChart(){
     g.save();g.beginPath();g.rect(0,y0,PW,subH);g.clip();
     if(k==='rsi'){const yv=v=>y0+6+(100-v)/100*(subH-12);g.fillStyle='rgba(180,140,255,.06)';g.fillRect(0,yv(70),PW,yv(30)-yv(70));g.setLineDash([3,3]);g.strokeStyle='rgba(139,152,173,.35)';[70,30].forEach(v=>{g.beginPath();g.moveTo(0,yv(v)+0.5);g.lineTo(PW,yv(v)+0.5);g.stroke();});g.setLineDash([]);
       g.strokeStyle=C.violet;g.lineWidth=1.5;g.beginPath();let st=false;for(let i=i0;i<=i1;i++){if(R[i]==null)continue;const x=xOf(i),y=yv(R[i]);st?g.lineTo(x,y):(g.moveTo(x,y),st=true);}g.stroke();g.lineWidth=1;g.restore();
-      g.fillStyle=C.axis;g.font='500 10px JetBrains Mono, monospace';g.textAlign='left';g.fillText('70',PW+7,yv(70));g.fillText('30',PW+7,yv(30));
+      g.fillStyle=C.axis;g.font='500 10px Inter, Figtree, sans-serif';g.textAlign='left';g.fillText('70',PW+7,yv(70));g.fillText('30',PW+7,yv(30));
       const lv=R[i1];g.fillStyle=C.violet;g.fillText('RSI 14  '+(lv!=null?lv.toFixed(1):''),8,y0+12);}
     else{let mx=1e-9;for(let i=i0;i<=i1;i++){[M.m[i],M.s[i],M.h[i]].forEach(v=>{if(v!=null)mx=Math.max(mx,Math.abs(v));});}const mid=(y0+y1)/2,yv=v=>mid-v/mx*(subH/2-8);
       for(let i=i0;i<=i1;i++){const v=M.h[i];if(v==null)continue;g.fillStyle=v>=0?'rgba(31,196,141,.5)':'rgba(240,82,91,.5)';const y=yv(v);g.fillRect(xOf(i)-bw*0.3,Math.min(y,mid),Math.max(1,bw*0.6),Math.abs(y-mid));}
       const ln=(arr,col)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let st=false;for(let i=i0;i<=i1;i++){if(arr[i]==null)continue;const x=xOf(i),y=yv(arr[i]);st?g.lineTo(x,y):(g.moveTo(x,y),st=true);}g.stroke();g.lineWidth=1;};
-      ln(M.m,C.blue);ln(M.s,C.accent);g.restore();g.fillStyle=C.blue;g.font='500 10px JetBrains Mono, monospace';g.textAlign='left';g.fillText('MACD 12 26 9',8,y0+12);}
+      ln(M.m,C.blue);ln(M.s,C.accent);g.restore();g.fillStyle=C.blue;g.font='500 10px Inter, Figtree, sans-serif';g.textAlign='left';g.fillText('MACD 12 26 9',8,y0+12);}
   });
   // crosshair
   let li=i1;
@@ -1499,7 +1501,7 @@ function drawChart(){
     const cx=Math.round(xOf(i))+0.5; g.strokeStyle=C.cross;g.setLineDash([4,4]);g.beginPath();g.moveTo(cx,0);g.lineTo(cx,H-TH);
     if(y<H-TH){g.moveTo(0,Math.round(y)+0.5);g.lineTo(PW,Math.round(y)+0.5);}g.stroke();g.setLineDash([]);
     if(y<mainH) pillText(g,PW+2,y,fpx(pOf(y)),'#2B3A55','#F4F6FA');
-    g.font='600 10.5px JetBrains Mono, monospace';const tl=fmtT(s[i].t,ch.tf,true),tw=g.measureText(tl).width+12;g.fillStyle='#2B3A55';roundRect(g,clamp(cx-tw/2,0,PW-tw),H-TH+2,tw,TH-4,4);g.fill();g.fillStyle='#F4F6FA';g.textAlign='center';g.textBaseline='middle';g.fillText(tl,clamp(cx,tw/2,PW-tw/2),H-TH/2);
+    g.font='600 10.5px Inter, Figtree, sans-serif';const tl=fmtT(s[i].t,ch.tf,true),tw=g.measureText(tl).width+12;g.fillStyle='#2B3A55';roundRect(g,clamp(cx-tw/2,0,PW-tw),H-TH+2,tw,TH-4,4);g.fill();g.fillStyle='#F4F6FA';g.textAlign='center';g.textBaseline='middle';g.fillText(tl,clamp(cx,tw/2,PW-tw/2),H-TH/2);
   }
   setLegend(li);
   $('#goLive').hidden=ch.offset<=4;
@@ -1610,7 +1612,7 @@ function posPts(type,E){
   return [E,{t:tR,p:E.p+dir*2*span},{t:tR,p:E.p-dir*span}];
 }
 const hexA=(c,a)=>c+Math.round(a*255).toString(16).padStart(2,'0');
-function cpill(g,x,y,text,bg,fg){g.font='600 10.5px JetBrains Mono, monospace';const w=g.measureText(text).width+12;if(ch.geo)x=clamp(x,w/2+4,ch.geo.PW-w/2-4);g.fillStyle=bg;roundRect(g,x-w/2,y-9,w,18,4);g.fill();g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,x,y+0.5);}
+function cpill(g,x,y,text,bg,fg){g.font='600 10.5px Inter, Figtree, sans-serif';const w=g.measureText(text).width+12;if(ch.geo)x=clamp(x,w/2+4,ch.geo.PW-w/2-4);g.fillStyle=bg;roundRect(g,x-w/2,y-9,w,18,4);g.fill();g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.fillText(text,x,y+0.5);}
 function durTxt(ms){ms=Math.abs(ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/3600000),m=Math.round(ms%3600000/60000);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`;}
 function renderD(g,d,pts,sel,draft){
   const G2=ch.geo, PW=G2.PW, MH=G2.mainH, S2=pts.map(scr), col=d.c||DCOL[0], w=d.w||2, [A,B,Cc]=S2;
@@ -1619,7 +1621,7 @@ function renderD(g,d,pts,sel,draft){
   const line=(a,b)=>{g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();};
   const ext=(a,b,back,fwd)=>{const dx=b.x-a.x,dy=b.y-a.y,L=4000/(Math.hypot(dx,dy)||1);line(back?{x:a.x-dx*L,y:a.y-dy*L}:a,fwd?{x:b.x+dx*L,y:b.y+dy*L}:b);};
   const head=(a,b)=>{const an=Math.atan2(b.y-a.y,b.x-a.x),h=8+w*2;g.save();g.setLineDash([]);g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-h*Math.cos(an-0.45),b.y-h*Math.sin(an-0.45));g.lineTo(b.x-h*Math.cos(an+0.45),b.y-h*Math.sin(an+0.45));g.closePath();g.fill();g.restore();};
-  const lvLabel=(txt,x,y,c)=>{g.save();g.fillStyle=c;g.font='600 10px JetBrains Mono, monospace';g.textAlign='left';g.textBaseline='bottom';g.fillText(txt,x+4,y-2);g.restore();};
+  const lvLabel=(txt,x,y,c)=>{g.save();g.fillStyle=c;g.font='600 10px Inter, Figtree, sans-serif';g.textAlign='left';g.textBaseline='bottom';g.fillText(txt,x+4,y-2);g.restore();};
   switch(d.type){
     case 'trend': if(B) line(A,B); break;
     case 'ray': if(B) ext(A,B,false,true); break;
@@ -1646,7 +1648,7 @@ function renderD(g,d,pts,sel,draft){
     case 'tri': if(B){g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); if(Cc) g.lineTo(Cc.x,Cc.y); g.closePath(); if(Cc){g.fillStyle=hexA(col,.12); g.fill();} g.stroke();} break;
     case 'brush': if(S2.length>1){g.beginPath(); S2.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)); g.stroke();} break;
     case 'text': g.setLineDash([]); g.font=`700 ${12+w}px Figtree, sans-serif`; g.textAlign='left'; g.textBaseline='bottom'; (d.text||'Text').split('\n').forEach((ln,i,arr)=>g.fillText(ln,A.x,A.y-(arr.length-1-i)*(15+w))); break;
-    case 'plabel': {const t=fpx(pts[0].p); g.setLineDash([]); g.font='700 11px JetBrains Mono, monospace'; const tw=g.measureText(t).width+14;
+    case 'plabel': {const t=fpx(pts[0].p); g.setLineDash([]); g.font='700 11px Inter, Figtree, sans-serif'; const tw=g.measureText(t).width+14;
       g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(A.x+8,A.y-12); g.lineTo(A.x+8,A.y-30); g.lineTo(A.x+8+tw,A.y-30); g.lineTo(A.x+8+tw,A.y-12); g.closePath(); g.fill();
       g.fillStyle='#fff'; g.textAlign='left'; g.textBaseline='middle'; g.fillText(t,A.x+15,A.y-21);} break;
     case 'aup': g.setLineDash([]); g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(A.x-10,A.y+12); g.lineTo(A.x-4,A.y+12); g.lineTo(A.x-4,A.y+26); g.lineTo(A.x+4,A.y+26); g.lineTo(A.x+4,A.y+12); g.lineTo(A.x+10,A.y+12); g.closePath(); g.fill(); break;
@@ -1885,7 +1887,7 @@ function drawPayoff(){
   for(const [col,cond] of [['rgba(31,196,141,.18)',v=>v>0],['rgba(240,82,91,.16)',v=>v<0]]){g.fillStyle=col;g.beginPath();g.moveTo(X(xs[0]),y0);xs.forEach((x,j)=>g.lineTo(X(x),cond(ys[j])?Y(ys[j]):y0));g.lineTo(X(xs[N]),y0);g.closePath();g.fill();}
   g.strokeStyle=C.text;g.lineWidth=2;g.beginPath();xs.forEach((x,j)=>j?g.lineTo(X(x),Y(ys[j])):g.moveTo(X(x),Y(ys[j])));g.stroke();g.lineWidth=1;
   const sx=X(S0);g.strokeStyle=C.accent;g.setLineDash([4,4]);g.beginPath();g.moveTo(sx,pad);g.lineTo(sx,H-pad-12);g.stroke();g.setLineDash([]);
-  g.font='600 10.5px JetBrains Mono, monospace';g.fillStyle=C.accent;g.textAlign='center';g.textBaseline='alphabetic';g.fillText('Spot '+f0(S0),clamp(sx,40,W-40),H-4);
+  g.font='600 10.5px Inter, Figtree, sans-serif';g.fillStyle=C.accent;g.textAlign='center';g.textBaseline='alphabetic';g.fillText('Spot '+f0(S0),clamp(sx,40,W-40),H-4);
   g.fillStyle=C.axis;g.textAlign='left';g.fillText(f0(lo),pad,H-4);g.textAlign='right';g.fillText(f0(hi),W-pad,H-4);
   const bes=[];for(let j=1;j<=N;j++){if((ys[j-1]<0)!==(ys[j]<0)){const x=xs[j-1]+(xs[j]-xs[j-1])*(0-ys[j-1])/(ys[j]-ys[j-1]);bes.push(x);}}
   $('#payoffNote').innerHTML=`Within this range: max profit <b class="up">${sinr(Math.max(...ys))}</b>, max loss <b class="dn">${sinr(Math.min(...ys))}</b>.${bes.length?` Breakeven: <b>${bes.map(f0).join(', ')}</b>.`:''} This is P&amp;L at expiry. Exiting today uses the current premium instead.`;
@@ -1945,7 +1947,7 @@ function drawCurve(){
   const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,col+'40');grd.addColorStop(1,col+'00');
   g.beginPath();pts.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.strokeStyle=col;g.lineWidth=2;g.stroke();g.lineTo(X(pts.length-1),H);g.lineTo(X(0),H);g.closePath();g.fillStyle=grd;g.fill();
   g.fillStyle=col;g.beginPath();g.arc(X(pts.length-1),Y(end),4,0,7);g.fill();
-  g.font='600 10.5px JetBrains Mono, monospace';g.textAlign='left';g.textBaseline='middle';g.fillText(sinr(end).replace('.00',''),W-74,Y(end));
+  g.font='600 10.5px Inter, Figtree, sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText(sinr(end).replace('.00',''),W-74,Y(end));
   g.fillStyle=C.axis;g.fillText('Break-even',W-74,Y(0)+(Math.abs(Y(0)-Y(end))<14?14:0));
 }
 
