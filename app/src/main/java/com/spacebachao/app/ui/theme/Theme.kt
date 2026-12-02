@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Brand palette taken from the Space Bachao logo: deep navy, cyan → violet gradient, soft glows. */
+/** Brand palette taken from the Storage Compressor logo: deep navy, cyan → violet gradient, soft glows. */
 @Immutable
 data class Palette(
     val background: Color,

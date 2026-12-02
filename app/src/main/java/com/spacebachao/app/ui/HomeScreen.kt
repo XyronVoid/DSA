@@ -71,7 +71,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.spacebachao.app.AppViewModel
-import com.spacebachao.app.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.Tier
+import com.spacebachao.app.wholeGb
 import com.spacebachao.app.UiState
 import com.spacebachao.app.data.Kind
 import com.spacebachao.app.data.MediaFile
@@ -196,8 +197,8 @@ fun HomeScreen(
                 },
         ) {
             item(key = "h_title", span = { GridItemSpan(maxLineSpan) }) {
-                LargeTitle("Space Bachao", brand = true) {
-                    ProPill(state.isPro, onClick = { vm.openPro() })
+                LargeTitle("Storage Compressor", brand = true) {
+                    ProPill(state.tier, onClick = { vm.openPro() })
                     GlassIconButton(
                         Icons.Outlined.Delete,
                         "Bin",
@@ -219,9 +220,9 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     ProgressCard(state)
-                    if (!state.isPro) {
+                    if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
-                        FreePlanCard(state, onUpgrade = { vm.openPro() })
+                        PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -309,7 +310,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ProPill(isPro: Boolean, onClick: () -> Unit) {
+private fun ProPill(tier: Tier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -324,7 +325,11 @@ private fun ProPill(isPro: Boolean, onClick: () -> Unit) {
         Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.gold, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(5.dp))
         Text(
-            if (isPro) "PRO" else "Get Pro",
+            when (tier) {
+                Tier.FREE -> "Get Pro"
+                Tier.PRO -> "PRO"
+                Tier.PRO_PLUS -> "PRO+"
+            },
             color = p.gold,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
@@ -438,21 +443,23 @@ private fun ProgressCard(state: UiState) {
 }
 
 @Composable
-private fun FreePlanCard(state: UiState, onUpgrade: () -> Unit) {
+private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
     val p = LocalPalette.current
-    val fraction = state.freeUsed.toFloat() / FREE_LIMIT_BYTES
+    val limit = state.tier.limitBytes ?: return
+    val fraction = state.quotaUsed.toFloat() / limit
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Free plan", style = MaterialTheme.typography.titleMedium, color = p.label)
+                Text("${state.tier.label} plan", style = MaterialTheme.typography.titleMedium, color = p.label)
                 Text(
-                    "${state.freeUsed.readableSize()} of ${FREE_LIMIT_BYTES.readableSize()} used",
+                    "${state.quotaUsed.readableSize()} of ${limit.wholeGb()} used" +
+                        if (state.tier == Tier.PRO) " this month" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.secondary,
                 )
             }
             Text(
-                "Upgrade",
+                if (state.tier == Tier.FREE) "Upgrade" else "Get Pro+",
                 style = MaterialTheme.typography.titleMedium,
                 color = p.gold,
                 modifier = Modifier
@@ -639,7 +646,7 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
             state.selectedFiles.any { it.kind == Kind.IMAGE }
         Text(
             when {
-                state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the SpaceBachao folder."
+                state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
                 days > 0 -> "The smaller file replaces the original. The original is kept in the Bin for $days days."
                 else -> "The smaller file replaces the original. Bin is off, so it can't be restored."
             } + if (heicPhotos && state.mode == Mode.REPLACE) {

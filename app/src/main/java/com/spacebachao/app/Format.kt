@@ -25,3 +25,6 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
     else String.format(Locale.US, "%d:%02d", m, s)
 }
+
+/** Whole gigabytes, e.g. "50 GB" (for plan limits). */
+fun Long.wholeGb(): String = "${this / (1024L * 1024 * 1024)} GB"

@@ -1,6 +1,7 @@
 package com.spacebachao.app.data
 
 import android.content.Context
+import java.time.YearMonth
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -25,10 +26,31 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("heic", true)
         set(value) = sp.edit().putBoolean("heic", value).apply()
 
-    /** Last known Pro state, so Pro keeps working if Play is briefly unreachable. */
-    var proCached: Boolean
-        get() = sp.getBoolean("proCached", false)
-        set(value) = sp.edit().putBoolean("proCached", value).apply()
+    /** Last known paid plan, so it keeps working if Play is briefly unreachable. */
+    var paidTier: Tier
+        get() = runCatching { Tier.valueOf(sp.getString("paidTier", null) ?: Tier.FREE.name) }.getOrDefault(Tier.FREE)
+        set(value) = sp.edit().putString("paidTier", value.name).apply()
+
+    /** Developer build only: which plan the app behaves like. */
+    var previewTier: Tier
+        get() = runCatching { Tier.valueOf(sp.getString("previewTier", null) ?: Tier.PRO_PLUS.name) }
+            .getOrDefault(Tier.PRO_PLUS)
+        set(value) = sp.edit().putString("previewTier", value.name).apply()
+
+    /** Coupons redeemed on this phone. */
+    fun coupons(): List<CouponGrant> = (sp.getStringSet("coupons", emptySet()) ?: emptySet()).mapNotNull { line ->
+        val parts = line.split('|')
+        if (parts.size != 3) return@mapNotNull null
+        val tier = runCatching { Tier.valueOf(parts[1]) }.getOrNull() ?: return@mapNotNull null
+        val until = parts[2].toLongOrNull() ?: return@mapNotNull null
+        CouponGrant(parts[0], tier, until)
+    }
+
+    fun addCoupon(grant: CouponGrant) {
+        val set = HashSet(sp.getStringSet("coupons", emptySet()) ?: emptySet())
+        set.add("${grant.hash}|${grant.tier.name}|${grant.until}")
+        sp.edit().putStringSet("coupons", set).apply()
+    }
 
     /** Total bytes saved since install. */
     var totalSaved: Long
@@ -73,4 +95,26 @@ class Prefs(context: Context) {
     var freeUsed: Long
         get() = sp.getLong("freeUsed", 0L)
         set(value) = sp.edit().putLong("freeUsed", value).apply()
+
+    /** Original size of files compressed on Pro in the current calendar month (limit: 50 GB). */
+    var monthUsed: Long
+        get() = if (sp.getString("monthKey", null) == thisMonth()) sp.getLong("monthUsed", 0L) else 0L
+        set(value) = sp.edit().putString("monthKey", thisMonth()).putLong("monthUsed", value).apply()
+
+    /** Usage counted against this plan's limit. */
+    fun usedFor(tier: Tier): Long = when (tier) {
+        Tier.FREE -> freeUsed
+        Tier.PRO -> monthUsed
+        Tier.PRO_PLUS -> 0L
+    }
+
+    fun addUsed(tier: Tier, bytes: Long) {
+        when (tier) {
+            Tier.FREE -> freeUsed = (freeUsed + bytes).coerceAtLeast(0)
+            Tier.PRO -> monthUsed = (monthUsed + bytes).coerceAtLeast(0)
+            Tier.PRO_PLUS -> Unit
+        }
+    }
+
+    private fun thisMonth(): String = YearMonth.now().toString()
 }

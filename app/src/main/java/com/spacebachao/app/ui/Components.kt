@@ -162,7 +162,7 @@ fun PermissionScreen(onGrant: () -> Unit) {
         Text("Free up space.\nKeep every memory.", style = MaterialTheme.typography.displaySmall, color = p.label)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Space Bachao shrinks your photos, videos and scanned PDFs right on your phone. " +
+            "Storage Compressor shrinks your photos, videos and scanned PDFs right on your phone. " +
                 "They look the same, they just take less space.",
             style = MaterialTheme.typography.bodyLarge,
             color = p.secondary,

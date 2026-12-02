@@ -44,6 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.spacebachao.app.data.Tier
+import com.spacebachao.app.data.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
+import com.spacebachao.app.wholeGb
 import com.spacebachao.app.JobState
 import com.spacebachao.app.data.ItemStatus
 import com.spacebachao.app.data.Kind
@@ -219,17 +223,27 @@ private fun ResultView(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.goldDeep)
                         Spacer(Modifier.width(10.dp))
-                        Text("Your free 5 GB is used up", style = MaterialTheme.typography.titleMedium, color = p.label)
+                        Text(
+                            if (job.limitTier == Tier.FREE) "Your free ${FREE_LIMIT_BYTES.wholeGb()} is used up"
+                            else "This month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()} is used up",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = p.label,
+                        )
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "The remaining files were not touched. Subscribe to Pro to compress unlimited files.",
+                        if (job.limitTier == Tier.FREE) {
+                            "The remaining files were not touched. Pro gives you " +
+                                "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Pro+ has no limit."
+                        } else {
+                            "The remaining files were not touched. Pro+ has no limit, or Pro starts again next month."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = p.secondary,
                     )
                     Spacer(Modifier.height(12.dp))
                     GlossyButton(
-                        "Get Pro",
+                        "See plans",
                         onGetPro,
                         Modifier.fillMaxWidth(),
                         colors = listOf(p.gold, p.goldDeep),

@@ -12,8 +12,13 @@ import android.os.StatFs
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.spacebachao.app.billing.Coupons
+import com.spacebachao.app.billing.Owned
 import com.spacebachao.app.billing.ProBilling
 import com.spacebachao.app.billing.ProPlan
+import com.spacebachao.app.data.CouponGrant
+import com.spacebachao.app.data.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.data.BinEntry
 import com.spacebachao.app.data.BinManager
 import com.spacebachao.app.data.FileOps
@@ -26,6 +31,7 @@ import com.spacebachao.app.data.Prefs
 import com.spacebachao.app.data.Quality
 import com.spacebachao.app.data.ResultItem
 import com.spacebachao.app.data.SkipException
+import com.spacebachao.app.data.Tier
 import com.spacebachao.app.engine.ImageCompressor
 import com.spacebachao.app.engine.PdfCompressor
 import com.spacebachao.app.engine.VideoCompressor
@@ -44,10 +50,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Free plan: files up to this total (original size, all types together) can be compressed. */
-const val FREE_LIMIT_BYTES = 5L * 1024 * 1024 * 1024
-const val FREE_BIN_DAYS = 7
-
 data class JobState(
     val running: Boolean = true,
     val total: Int = 0,
@@ -62,16 +64,25 @@ data class JobState(
     val mode: Mode = Mode.REPLACE,
     val binUsed: Boolean = false,
     val totals: Map<Kind, Int> = emptyMap(),
-    /** Stopped because the free 5 GB ran out. */
+    /** Stopped because the plan's limit ran out. */
     val limitReached: Boolean = false,
+    /** The plan whose limit ran out. */
+    val limitTier: Tier = Tier.FREE,
 ) {
     val doneCount: Int get() = results.size
     val leftCount: Int get() = (total - results.size).coerceAtLeast(0)
     fun doneOf(kind: Kind): Int = results.count { it.kind == kind }
 }
 
-/** reason = null when the user opened the Pro screen themselves. */
-data class Paywall(val reason: String?, val freeItems: List<MediaFile> = emptyList())
+/**
+ * Plans screen. reason = null when the user opened it themselves.
+ * freeItems = files that still fit in the current plan. highlight = plan column to preselect.
+ */
+data class Paywall(
+    val reason: String?,
+    val freeItems: List<MediaFile> = emptyList(),
+    val highlight: Tier? = null,
+)
 
 data class UiState(
     val hasPermission: Boolean = false,
@@ -84,7 +95,7 @@ data class UiState(
     val tab: Kind = Kind.IMAGE,
     val mode: Mode = Mode.REPLACE,
     val quality: Quality = Quality.BALANCED,
-    val binDays: Int = FREE_BIN_DAYS,
+    val binDays: Int = Tier.FREE.maxBinDays,
     val binEntries: List<BinEntry> = emptyList(),
     val storageFree: Long = 0,
     val storageTotal: Long = 0,
@@ -94,12 +105,19 @@ data class UiState(
     /** Files compressed earlier, per type (shown as "done"). */
     val doneCount: Map<Kind, Int> = emptyMap(),
     val totalSaved: Long = 0,
-    val isPro: Boolean = false,
-    /** Test build: Pro is unlocked for the developer. */
+    /** Plan in use right now (paid, coupon, or the developer preview). */
+    val tier: Tier = Tier.FREE,
+    /** Plan paid for through Google Play. */
+    val paidTier: Tier = Tier.FREE,
+    /** Best active coupon, if any. */
+    val coupon: CouponGrant? = null,
+    /** Test build: the developer can preview every plan. */
     val devBuild: Boolean = false,
     val plans: List<ProPlan> = emptyList(),
     /** Original size of files compressed on the free plan so far. */
     val freeUsed: Long = 0,
+    /** Original size of files compressed on Pro this month. */
+    val monthUsed: Long = 0,
     val paywall: Paywall? = null,
     val job: JobState? = null,
     val writeRequest: List<Uri>? = null,
@@ -117,13 +135,29 @@ data class UiState(
     val binSize: Long
         get() = binEntries.sumOf { it.originalSize }
 
+    val isPro: Boolean
+        get() = tier != Tier.FREE
+
     /** Settings the user can actually use on their plan. */
     val effectiveQuality: Quality
-        get() = if (!isPro && quality.proOnly) Quality.BALANCED else quality
+        get() = if (tier.atLeast(quality.minTier)) quality else Quality.BALANCED
     val effectiveBinDays: Int
-        get() = if (!isPro && binDays > FREE_BIN_DAYS) FREE_BIN_DAYS else binDays
-    val freeLeft: Long
-        get() = (FREE_LIMIT_BYTES - freeUsed).coerceAtLeast(0)
+        get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
+
+    /** Used against the current plan's limit (Free: in total, Pro: this month). */
+    val quotaUsed: Long
+        get() = when (tier) {
+            Tier.FREE -> freeUsed
+            Tier.PRO -> monthUsed
+            Tier.PRO_PLUS -> 0L
+        }
+
+    /** null = unlimited. */
+    val quotaLeft: Long?
+        get() = tier.limitBytes?.let { (it - quotaUsed).coerceAtLeast(0) }
+
+    /** Plan prices from Google Play (null when Play hasn't loaded them). */
+    fun planFor(tier: Tier, yearly: Boolean): ProPlan? = plans.firstOrNull { it.tier == tier && it.yearly == yearly }
 
     fun listFor(kind: Kind): List<MediaFile> = when (kind) {
         Kind.IMAGE -> images
@@ -148,10 +182,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             mode = prefs.mode,
             quality = prefs.quality,
             binDays = prefs.binDays,
-            isPro = BuildConfig.DEV_PRO || prefs.proCached,
+            paidTier = prefs.paidTier,
             devBuild = BuildConfig.DEV_PRO,
             totalSaved = prefs.totalSaved,
             freeUsed = prefs.freeUsed,
+            monthUsed = prefs.monthUsed,
             heic = prefs.heic,
             heicSupported = ImageCompressor.heicSupported,
         )
@@ -170,28 +205,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val binId: String?,
         val gained: Long,
         val originalSize: Long,
-        val countedFree: Boolean,
+        /** Plan whose limit this file was counted against. */
+        val countedTier: Tier,
     )
 
     private val pendingReplaces = mutableListOf<PendingReplace>()
 
-    private val billing = ProBilling(app) { isPro, plans ->
-        if (isPro != null) prefs.proCached = isPro
+    /** Current Google Play subscription (token is needed to upgrade or downgrade it). */
+    private var owned: Owned? = null
+
+    private val billing = ProBilling(app) { newOwned, plans ->
+        val before = _state.value.paidTier
+        if (newOwned != null) {
+            owned = newOwned
+            prefs.paidTier = newOwned.tier
+        }
         _state.update {
             it.copy(
-                isPro = BuildConfig.DEV_PRO || (isPro ?: it.isPro),
+                paidTier = newOwned?.tier ?: it.paidTier,
                 plans = plans ?: it.plans,
             )
         }
-        if (isPro == true && _state.value.paywall != null) {
-            _state.update { it.copy(paywall = null, message = "Welcome to Pro! Everything is unlocked.") }
+        updateTier()
+        val now = newOwned?.tier
+        if (now != null && now > before && _state.value.paywall != null) {
+            _state.update { it.copy(paywall = null, message = "Welcome to ${now.label}! Thank you for supporting.") }
+        }
+    }
+
+    /** Works out the plan in use: paid plan or coupon, whichever is higher. */
+    private fun updateTier() {
+        val nowMs = System.currentTimeMillis()
+        val coupon = prefs.coupons().filter { it.until > nowMs }.maxByOrNull { it.tier }
+        _state.update { s ->
+            val tier = if (BuildConfig.DEV_PRO) prefs.previewTier else maxOf(s.paidTier, coupon?.tier ?: Tier.FREE)
+            s.copy(tier = tier, coupon = coupon, freeUsed = prefs.freeUsed, monthUsed = prefs.monthUsed)
         }
     }
 
     init {
+        updateTier()
         viewModelScope.launch(Dispatchers.IO) {
             ctx.cacheDir.listFiles()?.forEach { if (it.name.startsWith("work_")) it.delete() }
-            bin.purgeExpired(_state.value.effectiveBinDays.takeIf { it > 0 } ?: FREE_BIN_DAYS)
+            bin.purgeExpired(_state.value.effectiveBinDays.takeIf { it > 0 } ?: Tier.FREE.maxBinDays)
             refreshBinAndStorage()
         }
         billing.connect()
@@ -201,6 +257,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Permission + loading ----------
 
     fun onResume() {
+        updateTier()
         billing.connect()
         if (_state.value.job?.running == true) return
         checkPermissionAndLoad()
@@ -281,8 +338,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setQuality(quality: Quality) {
-        if (quality.proOnly && !_state.value.isPro) {
-            openPro()
+        if (!_state.value.tier.atLeast(quality.minTier)) {
+            openPro("${quality.label} is part of ${quality.minTier.label}.", quality.minTier)
             return
         }
         prefs.quality = quality
@@ -290,8 +347,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setBinDays(days: Int) {
-        if (days > FREE_BIN_DAYS && !_state.value.isPro) {
-            openPro()
+        if (days > _state.value.tier.maxBinDays) {
+            val need = Tier.entries.first { it.maxBinDays >= days }
+            openPro("Keeping originals for $days days is part of ${need.label}.", need)
             return
         }
         prefs.binDays = days
@@ -309,13 +367,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Pro ----------
 
-    fun openPro() = _state.update { it.copy(paywall = Paywall(reason = null)) }
+    fun openPro(reason: String? = null, highlight: Tier? = null) =
+        _state.update { it.copy(paywall = Paywall(reason = reason, highlight = highlight)) }
 
     fun dismissPaywall() = _state.update { it.copy(paywall = null) }
 
     fun subscribe(activity: Activity, plan: ProPlan?) {
-        if (_state.value.isPro) return
-        if (plan == null || !billing.buy(activity, plan)) {
+        if (plan == null || !billing.buy(activity, plan, owned)) {
             billing.connect()
             toast("Subscriptions work when the app is installed from Google Play.")
         }
@@ -324,10 +382,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun restorePurchase() {
         billing.connect()
         billing.refresh()
+        updateTier()
         toast("Checking your purchases…")
     }
 
-    /** From the paywall: compress only the files that still fit in the free 5 GB. */
+    /** Developer build only: see the app as a Free, Pro or Pro+ user. */
+    fun setPreviewTier(tier: Tier) {
+        if (!BuildConfig.DEV_PRO) return
+        prefs.previewTier = tier
+        updateTier()
+    }
+
+    /** onDone(null) = applied, otherwise the error to show. */
+    fun redeemCoupon(input: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val match = withContext(Dispatchers.Default) { Coupons.find(input) }
+            if (match == null) {
+                onDone("This code isn't valid. Check it and try again.")
+                return@launch
+            }
+            val nowMs = System.currentTimeMillis()
+            val existing = prefs.coupons().firstOrNull { it.hash == match.hash }
+            val grant = existing ?: CouponGrant(
+                hash = match.hash,
+                tier = match.tier,
+                until = if (match.days <= 0) Long.MAX_VALUE else nowMs + match.days * 24L * 60 * 60 * 1000,
+            ).also { prefs.addCoupon(it) }
+            if (grant.until <= nowMs) {
+                onDone("This code has already been used up on this phone.")
+                return@launch
+            }
+            if (BuildConfig.DEV_PRO) prefs.previewTier = grant.tier
+            updateTier()
+            onDone(null)
+            val end = if (grant.until == Long.MAX_VALUE) "with no end date" else "until ${dateText(grant.until)}"
+            _state.update { it.copy(paywall = null, message = "Coupon applied: ${grant.tier.label} $end") }
+        }
+    }
+
+    /** From the paywall: compress only the files that still fit in the plan's limit. */
     fun continueFree() {
         val items = _state.value.paywall?.freeItems.orEmpty()
         _state.update { it.copy(paywall = null) }
@@ -386,28 +479,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             toast("Up to $MAX_BATCH files at a time. The rest next time.")
         }
 
-        if (!s.isPro) {
-            val left = s.freeLeft
-            val total = items.sumOf { it.size }
-            if (total > left) {
-                // Keep the files that still fit in the free 5 GB
-                var budget = left
-                val fit = ArrayList<MediaFile>()
-                for (f in items) {
-                    if (f.size <= budget) {
-                        fit += f
-                        budget -= f.size
-                    }
+        val left = s.quotaLeft
+        val total = items.sumOf { it.size }
+        if (left != null && total > left) {
+            // Keep the files that still fit in the plan's limit
+            var budget = left
+            val fit = ArrayList<MediaFile>()
+            for (f in items) {
+                if (f.size <= budget) {
+                    fit += f
+                    budget -= f.size
                 }
-                val reason = if (left == 0L) {
-                    "You've used your free 5 GB. Subscribe to Pro to compress unlimited files."
-                } else {
-                    "The free plan compresses up to 5 GB of files. You have ${left.readableSize()} left " +
-                        "and selected ${total.readableSize()}."
-                }
-                _state.update { it.copy(paywall = Paywall(reason, fit)) }
-                return
             }
+            val reason = when {
+                s.tier == Tier.FREE && left == 0L ->
+                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro gives you " +
+                        "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Pro+ has no limit."
+                s.tier == Tier.FREE ->
+                    "The free plan compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. You have " +
+                        "${left.readableSize()} left and selected ${total.readableSize()}."
+                left == 0L ->
+                    "You've used this month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()}. Pro+ has no limit, " +
+                        "or Pro starts again next month."
+                else ->
+                    "Pro compresses up to ${PRO_MONTH_LIMIT_BYTES.wholeGb()} a month. You have " +
+                        "${left.readableSize()} left and selected ${total.readableSize()}."
+            }
+            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO_PLUS)) }
+            return
         }
         launchCompress(items)
     }
@@ -420,7 +519,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .filter { it.kind != Kind.PDF && !(it.kind == Kind.IMAGE && heicOn && FileOps.heicAllowedIn(it.relativePath)) }
             .map { it.uri }
         if (s.mode == Mode.REPLACE && Build.VERSION.SDK_INT >= 30 && mediaUris.isNotEmpty()) {
-            // Android shows one system popup: "Allow Space Bachao to modify these files?"
+            // Android shows one system popup: "Allow Storage Compressor to modify these files?"
             pendingAction = PendingAction.Compress(items)
             _state.update { it.copy(writeRequest = mediaUris) }
         } else {
@@ -448,7 +547,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onDeleteRequestLaunched() = _state.update { it.copy(deleteRequest = null) }
 
-    /** User answered "Allow Space Bachao to delete these originals?" */
+    /** User answered "Allow Storage Compressor to delete these originals?" */
     fun onDeleteRequestResult(granted: Boolean) {
         _state.update { it.copy(deleteRequest = null) }
         val list = synchronized(pendingReplaces) { pendingReplaces.toList().also { pendingReplaces.clear() } }
@@ -475,6 +574,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         },
                         totalSaved = prefs.totalSaved,
                         freeUsed = prefs.freeUsed,
+                        monthUsed = prefs.monthUsed,
                     )
                 }
             }
@@ -494,7 +594,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.unmark(pr.key)
         prefs.unmark(pr.newKey)
         prefs.totalSaved = (prefs.totalSaved - pr.gained).coerceAtLeast(0)
-        if (pr.countedFree) prefs.freeUsed = (prefs.freeUsed - pr.originalSize).coerceAtLeast(0)
+        prefs.addUsed(pr.countedTier, -pr.originalSize)
     }
 
     private fun runCompress(items: List<MediaFile>) {
@@ -503,7 +603,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val quality = s.effectiveQuality
         val useBin = mode == Mode.REPLACE && s.effectiveBinDays > 0
         val hasLocation = s.hasLocation
-        val isPro = s.isPro
+        val tier = s.tier
+        val limit = tier.limitBytes
         val useHeic = s.heic && s.heicSupported
         val totals = items.groupingBy { it.kind }.eachCount()
 
@@ -519,7 +620,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for ((i, item) in items.withIndex()) {
                     ensureActive()
-                    if (!isPro && prefs.freeUsed + item.size > FREE_LIMIT_BYTES) {
+                    if (limit != null && prefs.usedFor(tier) + item.size > limit) {
                         limitHit = true
                         break
                     }
@@ -534,7 +635,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     val r = try {
-                        processOne(item, mode, quality, useBin, hasLocation, useHeic, isPro) { p ->
+                        processOne(item, mode, quality, useBin, hasLocation, useHeic, tier) { p ->
                             _state.update { st -> st.copy(job = st.job?.copy(currentProgress = p.coerceIn(0f, 1f))) }
                         }
                     } catch (e: CancellationException) {
@@ -552,17 +653,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val gained = r.before - r.after
                         saved += gained
                         prefs.totalSaved = prefs.totalSaved + gained
-                        if (!isPro) prefs.freeUsed = prefs.freeUsed + item.size
+                        prefs.addUsed(tier, item.size)
                     }
                     val snapshot = results.toList()
                     val savedNow = saved
                     val lifetime = prefs.totalSaved
                     val used = prefs.freeUsed
+                    val usedMonth = prefs.monthUsed
                     _state.update { st ->
                         st.copy(
                             job = st.job?.copy(savedSoFar = savedNow, results = snapshot),
                             totalSaved = lifetime,
                             freeUsed = used,
+                            monthUsed = usedMonth,
                         )
                     }
                 }
@@ -578,6 +681,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             savedSoFar = savedNow,
                             results = snapshot,
                             limitReached = limitHit,
+                            limitTier = tier,
                         ),
                         selected = emptySet(),
                         pdfs = st.pdfs.filter { it.key !in batchKeys },
@@ -585,7 +689,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val toDelete = synchronized(pendingReplaces) { pendingReplaces.map { it.originalUri } }
                 if (toDelete.isNotEmpty()) {
-                    // One system popup: "Allow Space Bachao to delete these photos?"
+                    // One system popup: "Allow Storage Compressor to delete these photos?"
                     _state.update { it.copy(deleteRequest = toDelete) }
                 }
                 refresh()
@@ -600,7 +704,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         useBin: Boolean,
         hasLocation: Boolean,
         useHeic: Boolean,
-        isPro: Boolean,
+        tier: Tier,
         onProgress: (Float) -> Unit,
     ): ResultItem {
         val resolver = ctx.contentResolver
@@ -660,7 +764,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(NonCancellable) {
                 when {
                     mode == Mode.REPLACE && madeHeic -> {
-                        replaceWithHeic(item, readUri, heicTmp, useBin, isPro)
+                        replaceWithHeic(item, readUri, heicTmp, useBin, tier)
                     }
                     mode == Mode.REPLACE -> {
                         replaceOriginal(item, readUri, tmp, useBin)
@@ -701,7 +805,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * 2. new .heic file in the same folder, with the original dates
      * 3. original is deleted after the job, with one system confirmation (Android 11+)
      */
-    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean, isPro: Boolean) {
+    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean, tier: Tier) {
         val resolver = ctx.contentResolver
         val backup = if (useBin) bin.backup(item, readUri) else null
         val newUri = try {
@@ -748,7 +852,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 binId = backup?.id,
                 gained = item.size - heic.length(),
                 originalSize = item.size,
-                countedFree = !isPro,
+                countedTier = tier,
             )
         }
     }
@@ -841,5 +945,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val MAX_BATCH = 500
+
+        fun dateText(ms: Long): String =
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(ms))
     }
 }

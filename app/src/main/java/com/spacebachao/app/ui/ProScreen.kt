@@ -1,14 +1,19 @@
 package com.spacebachao.app.ui
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,214 +24,508 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.spacebachao.app.AppViewModel
-import com.spacebachao.app.FREE_LIMIT_BYTES
 import com.spacebachao.app.Paywall
 import com.spacebachao.app.UiState
-import com.spacebachao.app.billing.ProPlan
-import com.spacebachao.app.readableSize
+import com.spacebachao.app.data.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
+import com.spacebachao.app.data.Quality
+import com.spacebachao.app.data.Tier
 import com.spacebachao.app.ui.theme.LocalPalette
+import com.spacebachao.app.wholeGb
+import java.text.NumberFormat
+import java.util.Currency
+import java.util.Locale
+import kotlin.math.roundToInt
 
+const val PRIVACY_URL = "https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md"
+
+fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+fun openPlaySubscriptions(context: Context) =
+    openUrl(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+
+/** Plans screen: Free / Pro / Pro+ side by side, monthly or yearly. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
-    val activity = LocalContext.current as? Activity
-    val plans = state.plans
-    // Yearly selected by default if it exists
-    var picked by remember(plans) { mutableIntStateOf(plans.indexOfFirst { it.period == "P1Y" }.coerceAtLeast(0)) }
+    val context = LocalContext.current
+    val activity = context as? Activity
+    var yearly by rememberSaveable { mutableStateOf(false) }
+    var picked by remember(paywall.highlight) { mutableStateOf(paywall.highlight ?: Tier.PRO_PLUS) }
+    var couponOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
             .fillMaxSize()
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AppLogo(34.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Plans", style = MaterialTheme.typography.headlineMedium, color = p.label, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Filled.Close, "Close", { vm.dismissPaywall() })
         }
-        Spacer(Modifier.height(6.dp))
-        Box(
-            Modifier
-                .size(84.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(p.gold, p.goldDeep))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.onGold, modifier = Modifier.size(46.dp))
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(
-            if (state.isPro) "You're Pro" else "Space Bachao Pro",
-            style = MaterialTheme.typography.displaySmall,
-            color = p.label,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            paywall.reason ?: "Compress unlimited photos, videos and PDFs.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = p.secondary,
-        )
-        Spacer(Modifier.height(20.dp))
-
-        GlassCard(strong = true) {
-            Text("PRO", style = MaterialTheme.typography.labelLarge, color = p.goldDeep)
-            Bullet("Unlimited files, any size", p.goldDeep)
-            Bullet("High quality and Max saving modes", p.goldDeep)
-            Bullet("Keep originals in the Bin for 15 or 30 days", p.goldDeep)
-            Bullet("All future features, no ads", p.goldDeep)
-        }
         Spacer(Modifier.height(10.dp))
-        GlassCard {
-            Text("FREE", style = MaterialTheme.typography.labelLarge, color = p.secondary)
-            Text(
-                "Compress up to ${FREE_LIMIT_BYTES.readableSize()} of files (photos, videos and PDFs together). " +
-                    "Used: ${state.freeUsed.readableSize()}.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.label,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
+        Text(
+            paywall.reason ?: "Free up more space, keep every memory. Cancel anytime.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (paywall.reason != null) p.label else p.secondary,
+        )
+        Spacer(Modifier.height(16.dp))
+
+        IOSSegmented(
+            options = listOf("Monthly", "Yearly · save ${savePercent(state)}%"),
+            selected = if (yearly) 1 else 0,
+            onSelect = { yearly = it == 1 },
+        )
+        Spacer(Modifier.height(14.dp))
+
+        PlanTable(state, yearly, picked) { picked = it }
         Spacer(Modifier.height(18.dp))
 
-        if (state.isPro) {
-            GlossyButton(
-                if (state.devBuild) "Developer build · Pro unlocked" else "Thanks for supporting!",
-                { vm.dismissPaywall() },
+        Cta(state, picked, yearly) { plan -> activity?.let { vm.subscribe(it, plan) } }
+
+        if (paywall.freeItems.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            GlassButton(
+                "Compress ${paywall.freeItems.size} files that fit in your plan",
+                { vm.continueFree() },
                 Modifier.fillMaxWidth(),
             )
-        } else {
-            if (plans.isEmpty()) {
-                Text(
-                    "Plans load from Google Play. Install the app from the Play Store to subscribe.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.secondary,
-                )
-                Spacer(Modifier.height(10.dp))
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    plans.forEachIndexed { i, plan ->
-                        PlanCard(plan, selected = i == picked, best = plan.period == "P1Y" && plans.size > 1) {
-                            picked = i
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-            val plan = plans.getOrNull(picked)
-            GlossyButton(
-                when {
-                    plan == null -> "Subscribe"
-                    plan.trialLabel != null -> "Start ${plan.trialLabel}"
-                    else -> "Subscribe · ${plan.price}/${plan.periodLabel}"
-                },
-                { activity?.let { vm.subscribe(it, plan) } },
-                Modifier.fillMaxWidth(),
-                colors = listOf(p.gold, p.goldDeep),
-                textColor = p.onGold,
-            )
-            if (paywall.reason != null && paywall.freeItems.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                GlassButton(
-                    "Compress ${paywall.freeItems.size} files that fit for free",
-                    { vm.continueFree() },
-                    Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
+        }
+
+        state.coupon?.let { c ->
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Restore purchase",
-                style = MaterialTheme.typography.titleMedium,
-                color = p.accent,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { vm.restorePurchase() }
-                    .padding(10.dp),
-            )
-            Text(
-                "Subscription renews automatically until cancelled. Cancel anytime in Google Play › " +
-                    "Payments & subscriptions. Your files never leave your phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.secondary,
+                "Coupon active · ${c.tier.label} " +
+                    if (c.until == Long.MAX_VALUE) "with no end date" else "until ${AppViewModel.dateText(c.until)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.green,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Subscriptions renew automatically until cancelled. Cancel anytime in Google Play › " +
+                "Payments & subscriptions. Your files never leave your phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.tertiary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LinkText("Restore purchases", Modifier.weight(1f)) { vm.restorePurchase() }
+            LinkText("Have a coupon code?", Modifier.weight(1f)) { couponOpen = true }
+            LinkText("Privacy policy", Modifier.weight(1f)) { openUrl(context, PRIVACY_URL) }
+        }
+
+        if (state.devBuild) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Preview as", style = MaterialTheme.typography.bodyMedium, color = p.secondary)
+                Spacer(Modifier.width(12.dp))
+                IOSSegmented(
+                    options = Tier.entries.map { it.label },
+                    selected = state.tier.ordinal,
+                    onSelect = { vm.setPreviewTier(Tier.entries[it]) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (couponOpen) CouponDialog(vm) { couponOpen = false }
+}
+
+// ---------- Comparison table ----------
+
+private sealed interface Cell {
+    data object Yes : Cell
+    data object No : Cell
+    data class Txt(val text: String) : Cell
+}
+
+private class Feature(val label: String, val cells: List<Cell>)
+
+private fun features(): List<Feature> {
+    fun each(f: (Tier) -> Cell) = Tier.entries.map(f)
+    fun has(t: Tier, q: Quality) = if (t.atLeast(q.minTier)) Cell.Yes else Cell.No
+    return listOf(
+        Feature("Photos, videos and PDFs", each { Cell.Yes }),
+        Feature(
+            "Space you can compress",
+            each {
+                when (it) {
+                    Tier.FREE -> Cell.Txt(FREE_LIMIT_BYTES.wholeGb())
+                    Tier.PRO -> Cell.Txt("${PRO_MONTH_LIMIT_BYTES.wholeGb()}/mo")
+                    Tier.PRO_PLUS -> Cell.Txt("∞")
+                }
+            },
+        ),
+        Feature("High quality mode", each { has(it, Quality.HIGH) }),
+        Feature("Max saving mode", each { has(it, Quality.MAX_SAVING) }),
+        Feature("Originals kept in the Bin", each { Cell.Txt("${it.maxBinDays} days") }),
+        Feature("Dates and locations kept", each { Cell.Yes }),
+        Feature("Files never leave your phone", each { Cell.Yes }),
+    )
+}
+
+private const val LABEL_WEIGHT = 1.5f
+
+@Composable
+private fun PlanTable(state: UiState, yearly: Boolean, picked: Tier, onPick: (Tier) -> Unit) {
+    val p = LocalPalette.current
+    val rows = remember { features() }
+    val highlight = p.gradB.copy(alpha = 0.16f)
+    val top = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    val bottom = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(p, RoundedCornerShape(24.dp))
+            .padding(horizontal = 6.dp)
+            .padding(top = 8.dp, bottom = 8.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            Spacer(Modifier.weight(LABEL_WEIGHT))
+            Tier.entries.forEach { t ->
+                val price = priceOf(state, t, yearly)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(if (t == picked) Modifier.clip(top).background(highlight) else Modifier)
+                        .clickable { onPick(t) }
+                        .padding(top = 6.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val badge = when {
+                        t == state.tier -> "YOURS"
+                        t == Tier.PRO_PLUS -> "BEST"
+                        else -> null
+                    }
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        if (badge != null) Badge(badge, mine = t == state.tier)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(t.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.label)
+                    Text(
+                        price.amount,
+                        style = if (price.amount.length > 4) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = p.label,
+                        maxLines = 1,
+                    )
+                    Text(price.per, style = MaterialTheme.typography.labelMedium, color = p.secondary)
+                    price.perMonth?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = p.accent, maxLines = 1)
+                    }
+                }
+            }
+        }
+        rows.forEachIndexed { i, f ->
+            Hairline()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    f.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.label,
+                    modifier = Modifier
+                        .weight(LABEL_WEIGHT)
+                        .padding(horizontal = 8.dp, vertical = 13.dp),
+                )
+                Tier.entries.forEach { t ->
+                    val shape = if (i == rows.lastIndex) bottom else RectangleShape
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(if (t == picked) Modifier.clip(shape).background(highlight) else Modifier)
+                            .clickable { onPick(t) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CellView(f.cells[t.ordinal])
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun PlanCard(plan: ProPlan, selected: Boolean, best: Boolean, onClick: () -> Unit) {
+private fun Badge(text: String, mine: Boolean) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .glass(p, shape, strong = true)
-            .border(if (selected) 2.dp else 0.dp, if (selected) p.goldDeep else Color.Transparent, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = if (mine) p.onGold else Color.White,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (mine) Brush.horizontalGradient(listOf(p.gold, p.goldDeep)) else Brush.horizontalGradient(p.brand))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun CellView(cell: Cell) {
+    val p = LocalPalette.current
+    when (cell) {
+        Cell.Yes -> Box(
             Modifier
-                .size(22.dp)
+                .size(24.dp)
                 .clip(CircleShape)
-                .background(if (selected) p.goldDeep else p.track),
+                .background(p.green),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(p.onGold))
+            Icon(Icons.Filled.Check, contentDescription = "Included", tint = p.background, modifier = Modifier.size(16.dp))
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(plan.title, style = MaterialTheme.typography.titleMedium, color = p.label)
-                if (best) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "BEST VALUE",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = p.onGold,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(p.gold)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            plan.trialLabel?.let {
-                Text("$it, then ${plan.price}/${plan.periodLabel}", style = MaterialTheme.typography.bodySmall, color = p.secondary)
-            }
+        Cell.No -> Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(p.red.copy(alpha = 0.10f))
+                .border(1.dp, p.red.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = "Not included", tint = p.red, modifier = Modifier.size(14.dp))
         }
-        Text(
-            "${plan.price}/${plan.periodLabel}",
-            style = MaterialTheme.typography.titleMedium,
+        is Cell.Txt -> Text(
+            cell.text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
             color = p.label,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
         )
     }
+}
+
+// ---------- Prices ----------
+
+private class Price(val amount: String, val per: String, val perMonth: String?)
+
+/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees. */
+private fun fallbackRupees(t: Tier, yearly: Boolean): Long = when (t) {
+    Tier.FREE -> 0
+    Tier.PRO -> if (yearly) 799 else 99
+    Tier.PRO_PLUS -> if (yearly) 1599 else 199
+}
+
+private fun money(micros: Long, currency: String): String {
+    val f = NumberFormat.getCurrencyInstance(Locale.getDefault())
+    runCatching { f.currency = Currency.getInstance(currency) }
+    f.maximumFractionDigits = 0
+    f.minimumFractionDigits = 0
+    return f.format((micros / 1_000_000.0).roundToInt())
+}
+
+private fun priceOf(state: UiState, t: Tier, yearly: Boolean): Price {
+    val currency = state.plans.firstOrNull()?.currency ?: "INR"
+    if (t == Tier.FREE) return Price(money(0, currency), "forever", null)
+    val plan = state.planFor(t, yearly)
+    val micros = plan?.priceMicros ?: (fallbackRupees(t, yearly) * 1_000_000)
+    val cur = plan?.currency ?: "INR"
+    return Price(
+        amount = money(micros, cur),
+        per = if (yearly) "/yr" else "/mo",
+        perMonth = if (yearly) "${money(micros / 12, cur)}/mo" else null,
+    )
+}
+
+private fun savePercent(state: UiState): Int {
+    val m = state.planFor(Tier.PRO_PLUS, false)
+    val y = state.planFor(Tier.PRO_PLUS, true)
+    val monthly = m?.priceMicros ?: (fallbackRupees(Tier.PRO_PLUS, false) * 1_000_000)
+    val year = y?.priceMicros ?: (fallbackRupees(Tier.PRO_PLUS, true) * 1_000_000)
+    if (monthly <= 0) return 0
+    return ((1 - year.toDouble() / (monthly * 12)) * 100).roundToInt().coerceAtLeast(0)
+}
+
+// ---------- Button ----------
+
+@Composable
+private fun Cta(state: UiState, picked: Tier, yearly: Boolean, onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val current = state.tier
+    when {
+        picked == current -> DimButton("${current.label} is your plan")
+        picked == Tier.FREE -> if (state.paidTier != Tier.FREE) {
+            GlassButton("Manage subscription in Google Play", { openPlaySubscriptions(context) }, Modifier.fillMaxWidth())
+        } else {
+            DimButton("Free is always included")
+        }
+        else -> {
+            val plan = state.planFor(picked, yearly)
+            val price = priceOf(state, picked, yearly)
+            val trial = plan?.trialLabel?.takeIf { state.paidTier == Tier.FREE }
+            val label = when {
+                trial != null -> "Start $trial"
+                picked < state.paidTier -> "Switch to ${picked.label} · ${price.amount}${price.per}"
+                else -> "Get ${picked.label} · ${price.amount}${price.per}"
+            }
+            GlossyButton(label, { onBuy(plan) }, Modifier.fillMaxWidth())
+            if (trial != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Then ${price.amount}${price.per}. Cancel before the trial ends and you pay nothing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DimButton(text: String) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(CircleShape)
+            .background(p.card)
+            .border(1.dp, p.border, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.secondary)
+    }
+}
+
+@Composable
+private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.Underline),
+        color = p.label,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    )
+}
+
+// ---------- Coupon ----------
+
+@Composable
+fun CouponDialog(vm: AppViewModel, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val apply = {
+        if (!checking && code.isNotBlank()) {
+            checking = true
+            vm.redeemCoupon(code) { err ->
+                checking = false
+                if (err == null) onDismiss() else error = err
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.card2,
+        title = { Text("Have a coupon code?", color = p.label) },
+        text = {
+            Column {
+                Text("Enter the code you received.", style = MaterialTheme.typography.bodyMedium, color = p.secondary)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = {
+                        code = it.uppercase().take(24)
+                        error = null
+                    },
+                    singleLine = true,
+                    placeholder = { Text("SC-XXXX-XXXX-XXXX", color = p.tertiary) },
+                    isError = error != null,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Done,
+                    ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = p.label,
+                        unfocusedTextColor = p.label,
+                        focusedBorderColor = p.gradB,
+                        unfocusedBorderColor = p.border,
+                        cursorColor = p.accent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = p.red)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { apply() }, enabled = !checking && code.isNotBlank()) {
+                Text(if (checking) "Checking…" else "Apply", color = p.accent, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = p.secondary) }
+        },
+    )
 }

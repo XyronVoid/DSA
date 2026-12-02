@@ -16,7 +16,10 @@ import java.io.OutputStream
 
 object FileOps {
     private const val BUFFER = 256 * 1024
-    const val FOLDER = "SpaceBachao"
+    const val FOLDER = "StorageCompressor"
+
+    /** Folder used by versions before the rename. */
+    private const val OLD_FOLDER = "SpaceBachao"
 
     fun copyUriToFile(resolver: ContentResolver, uri: Uri, dest: File) {
         val input = resolver.openInputStream(uri) ?: throw IOException("Could not open the file")
@@ -54,7 +57,7 @@ object FileOps {
         false
     }
 
-    /** Creates a new file in Pictures/SpaceBachao, Movies/SpaceBachao or Download/SpaceBachao. */
+    /** Creates a new file in Pictures/StorageCompressor, Movies/StorageCompressor or Download/StorageCompressor. */
     fun insertNew(
         resolver: ContentResolver,
         kind: Kind,
@@ -132,6 +135,7 @@ object FileOps {
     fun heicAllowedIn(relativePath: String?): Boolean {
         val r = relativePath ?: return false
         if (r.startsWith("${Environment.DIRECTORY_PICTURES}/$FOLDER")) return false
+        if (r.startsWith("${Environment.DIRECTORY_PICTURES}/$OLD_FOLDER")) return false
         return r.startsWith("${Environment.DIRECTORY_DCIM}/") || r.startsWith("${Environment.DIRECTORY_PICTURES}/")
     }
 

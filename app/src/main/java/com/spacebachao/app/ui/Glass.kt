@@ -152,15 +152,15 @@ fun GradientText(text: String, style: TextStyle, modifier: Modifier = Modifier, 
     )
 }
 
-/** "Space Bachao" with "Bachao" in the brand gradient, like the logo. */
+/** "Storage Compressor" with "Compressor" in the brand gradient, like the logo. */
 @OptIn(ExperimentalTextApi::class)
 @Composable
 fun Wordmark(style: TextStyle, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     Text(
         buildAnnotatedString {
-            withStyle(SpanStyle(color = p.label)) { append("Space ") }
-            withStyle(SpanStyle(brush = Brush.linearGradient(p.brand))) { append("Bachao") }
+            withStyle(SpanStyle(color = p.label)) { append("Storage ") }
+            withStyle(SpanStyle(brush = Brush.linearGradient(p.brand))) { append("Compressor") }
         },
         style = style,
         modifier = modifier,
@@ -395,7 +395,7 @@ fun LargeTitle(
             actions()
         }
         if (brand) {
-            Wordmark(MaterialTheme.typography.displaySmall, Modifier.padding(top = 12.dp, bottom = 16.dp))
+            Wordmark(MaterialTheme.typography.headlineMedium, Modifier.padding(top = 12.dp, bottom = 16.dp))
         } else {
             Text(
                 title,

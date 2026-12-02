@@ -35,16 +35,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
 import com.spacebachao.app.AppViewModel
-import com.spacebachao.app.FREE_BIN_DAYS
+import com.spacebachao.app.BuildConfig
 import com.spacebachao.app.UiState
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.data.Quality
+import com.spacebachao.app.data.Tier
+import com.spacebachao.app.wholeGb
 import com.spacebachao.app.ui.theme.LocalPalette
 
 @Composable
 fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
     val p = LocalPalette.current
     val insets = WindowInsets.systemBars.asPaddingValues()
+    var couponOpen by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -76,15 +85,19 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (state.isPro) "Space Bachao Pro" else "Get Space Bachao Pro",
+                    when (state.tier) {
+                        Tier.FREE -> "See plans"
+                        else -> "Storage Compressor ${state.tier.label}"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = p.gold,
                 )
                 Text(
                     when {
-                        state.devBuild -> "Developer test build · Pro unlocked"
-                        state.isPro -> "Unlimited compression. Thank you!"
-                        else -> "Unlimited files, all quality modes, longer Bin"
+                        state.devBuild -> "Developer build · previewing ${state.tier.label}"
+                        state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
+                        state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Pro+ has no limit"
+                        else -> "Pro and Pro+: more space, all quality modes, longer Bin"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -103,6 +116,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 },
                 checked = state.heic && state.heicSupported,
                 locked = false,
+                lockLabel = null,
                 onClick = { if (state.heicSupported) vm.setHeic(true) },
             )
             Hairline(Modifier.padding(start = 16.dp))
@@ -111,6 +125,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 subtitle = "Works on every phone, PC and website",
                 checked = !(state.heic && state.heicSupported),
                 locked = false,
+                lockLabel = null,
                 onClick = { vm.setHeic(false) },
             )
         }
@@ -123,7 +138,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     title = q.label,
                     subtitle = q.description,
                     checked = state.effectiveQuality == q,
-                    locked = q.proOnly && !state.isPro,
+                    locked = !state.tier.atLeast(q.minTier),
+                    lockLabel = q.minTier.label,
                     onClick = { vm.setQuality(q) },
                 )
             }
@@ -137,7 +153,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     title = if (d == 0) "Off" else "$d days",
                     subtitle = if (d == 0) "Space is freed instantly, but originals can't be restored" else null,
                     checked = state.effectiveBinDays == d,
-                    locked = d > FREE_BIN_DAYS && !state.isPro,
+                    locked = d > state.tier.maxBinDays,
+                    lockLabel = Tier.entries.firstOrNull { it.maxBinDays >= d }?.label,
                     onClick = { vm.setBinDays(d) },
                 )
             }
@@ -167,25 +184,34 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             }
         }
 
-        if (!state.isPro) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Text(
-                "Restore purchase",
-                style = MaterialTheme.typography.titleMedium,
+                "Restore purchases",
+                style = MaterialTheme.typography.titleSmall,
                 color = p.accent,
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { vm.restorePurchase() }
                     .padding(10.dp),
             )
+            Text(
+                "Have a coupon code?",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { couponOpen = true }
+                    .padding(10.dp),
+            )
         }
         Text(
-            "Space Bachao 1.5",
+            "Storage Compressor ${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.bodySmall,
             color = p.tertiary,
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
     }
+    if (couponOpen) CouponDialog(vm) { couponOpen = false }
 }
 
 @Composable
@@ -210,7 +236,14 @@ private fun Group(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CheckRow(title: String, subtitle: String?, checked: Boolean, locked: Boolean, onClick: () -> Unit) {
+private fun CheckRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    locked: Boolean,
+    lockLabel: String?,
+    onClick: () -> Unit,
+) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -225,11 +258,16 @@ private fun CheckRow(title: String, subtitle: String?, checked: Boolean, locked:
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.secondary)
             }
         }
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            when {
-                locked -> Icon(Icons.Filled.Lock, contentDescription = "Pro", tint = p.goldDeep, modifier = Modifier.size(18.dp))
-                checked -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = p.accent, modifier = Modifier.size(22.dp))
+        when {
+            locked -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Lock, contentDescription = null, tint = p.goldDeep, modifier = Modifier.size(16.dp))
+                if (lockLabel != null) {
+                    Spacer(Modifier.width(4.dp))
+                    Text(lockLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = p.gold)
+                }
             }
+            checked -> Icon(Icons.Filled.Check, contentDescription = "Selected", tint = p.accent, modifier = Modifier.size(22.dp))
+            else -> Spacer(Modifier.size(22.dp))
         }
     }
 }
