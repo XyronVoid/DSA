@@ -355,6 +355,18 @@ body.fab-away .fab{transform:translateY(150px);opacity:0;pointer-events:none}
 .lv-tag.rp{color:#F4A72A}
 body.replaying #chOrders{visibility:hidden}
 body.replaying #rpBtn{color:#F4A72A;border-color:rgba(244,167,42,.5)}
+.sav{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;font:800 13.5px var(--display);letter-spacing:-.02em;line-height:1;background:hsl(var(--h) 72% 91%);color:hsl(var(--h) 62% 30%)}
+html[data-skin="dark"] .sav{background:hsl(var(--h) 42% 21%);color:hsl(var(--h) 85% 76%)}
+.sav.x3{font-size:10.5px}
+.sav.sm{width:28px;height:28px;border-radius:9px;font-size:11px;vertical-align:middle;margin-right:8px}
+.sav.sm.x3{font-size:8.5px}
+.w-l,.sr-l{display:grid!important;grid-template-columns:auto minmax(0,1fr);column-gap:11px;align-items:center}
+.w-l>.sav,.sr-l>.sav{grid-row:1 / span 2}
+.w-l>b,.w-l>small,.sr-l>b,.sr-l>small{grid-column:2;min-width:0}
+#symBtn{display:grid!important;grid-template-columns:auto auto;column-gap:10px;align-items:center;justify-content:start}
+#chAv{grid-row:1 / span 2;display:inline-flex}
+#chAv .sav{margin:0;width:36px;height:36px;border-radius:11px}
+#symBtn>#chSym,#symBtn>#chName{grid-column:2}
 .chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
 [data-chgo],[data-chgt]{cursor:pointer}
 .chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
@@ -567,7 +579,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
         <div class="srch-res" id="wRes" hidden></div>
         <div class="watch" id="watch"></div>
         <button class="card" data-go="learn" style="display:flex;justify-content:space-between;align-items:center;text-align:left;gap:12px">
-          <span><b style="font-size:15px;display:block">New to trading?</b><span class="mut" style="font-size:13px">15 short lessons, from candlesticks to options and crypto, each with a quiz.</span></span>
+          <span><b style="font-size:15px;display:block">New to trading?</b><span class="mut" style="font-size:13px">23 short illustrated lessons, from candlesticks to options and crypto, each with a quiz.</span></span>
           <span class="tag" style="background:var(--accent);color:#1A1204;border-color:var(--accent-ink)">LEARN →</span>
         </button>
         <button class="btn ghost" data-tour>New here? Take the 1-minute app tour</button>
@@ -577,7 +589,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
     <!-- CHART -->
     <section id="scr-chart" class="screen">
       <div class="ch-top">
-        <button class="sym-btn" id="symBtn"><b id="chSym">NIFTY</b><span id="chName"></span></button>
+        <button class="sym-btn" id="symBtn"><span id="chAv"></span><b id="chSym">NIFTY</b><span id="chName"></span></button>
         <div class="ch-px"><b id="chLtp">0</b><span id="chChg" class="num" style="font-size:12.5px"></span><span id="chLive" class="lv-tag"></span></div>
       </div>
       <div class="ch-tools">
@@ -1294,8 +1306,22 @@ function setNum(id,txt,klass,flash){
 let wEdit=false, srchSeq=0, srchT=0;
 async function remoteSearch(q){if(!LIVE||!q)return [];try{const r=await fetch(`/api/search?q=${encodeURIComponent(q)}&part=${PART}`,{cache:'no-store'});const d=await r.json();return d.results||[];}catch(e){return [];}}
 function localMatches(q){q=q.toLowerCase();return Object.keys(INST).filter(x=>INST[x].kind!=='opt'&&(x+' '+INST[x].name).toLowerCase().includes(q)).slice(0,12).map(x=>({sym:x,name:INST[x].name,exch:CRYPTO?'Binance':'NSE',price:INST[x].price}));}
+/* coloured badge with the symbol's initials, used as the stock / coin image */
+const AV_MAP={BTCUSDT:'₿',ETHUSDT:'Ξ',NIFTY:'N50',BANKNIFTY:'BN',FINNIFTY:'FN',SENSEX:'SX'};
+function avTxt(sym){
+  if(AV_MAP[sym]) return AV_MAP[sym];
+  const i=INST[sym];
+  if(i&&i.kind==='opt'&&i.und) return avTxt(i.und);
+  if(CRYPTO||(i&&i.kind==='crypto')||/USDT$/.test(sym)) return sym.replace(/USDT$/,'').slice(0,3);
+  return sym.replace(/[^A-Z0-9]/g,'').slice(0,2)||'?';
+}
+function sav(sym,sm){
+  const base=(INST[sym]&&INST[sym].kind==='opt'&&INST[sym].und)||sym, t=avTxt(sym); let h=7;
+  for(const c of base) h=(h*31+c.charCodeAt(0))%360;
+  return `<span class="sav${sm?' sm':''}${t.length>2?' x3':''}" style="--h:${h}" aria-hidden="true">${esc(t)}</span>`;
+}
 function srRows(list){return list.map(r=>{const w=PREF.watch.includes(r.sym)||IDX.includes(r.sym), px=(INST[r.sym]&&INST[r.sym].price)||r.price||0;
-  return `<div class="sr-row"><button class="sr-main" data-chart="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}"><span class="sr-l"><b>${esc(r.sym)}</b><small>${esc(r.name||'')}${r.exch?' · '+esc(r.exch):''}</small></span>${px?`<span class="num">${f2(px)}</span>`:''}</button>${IDX.includes(r.sym)?'':`<button class="sr-add ${w?'on':''}" data-watch="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}" aria-label="${w?'Remove from':'Add to'} watchlist">${w?'✓':'+'}</button>`}</div>`;}).join('');}
+  return `<div class="sr-row"><button class="sr-main" data-chart="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}"><span class="sr-l">${sav(r.sym)}<b>${esc(r.sym)}</b><small>${esc(r.name||'')}${r.exch?' · '+esc(r.exch):''}</small></span>${px?`<span class="num">${f2(px)}</span>`:''}</button>${IDX.includes(r.sym)?'':`<button class="sr-add ${w?'on':''}" data-watch="${esc(r.sym)}" data-name="${esc(r.name||'')}" data-px="${px}" aria-label="${w?'Remove from':'Add to'} watchlist">${w?'✓':'+'}</button>`}</div>`;}).join('');}
 async function runSearch(q,el){
   q=q.trim(); el.dataset.q=q; const my=++srchSeq;
   if(!q){el.hidden=true;el.innerHTML='';return;}
@@ -1318,8 +1344,8 @@ function renderMarkets(force){
   if(force||!W.dataset.built||W.dataset.sig!==wsig){
     W.dataset.built=1; W.dataset.sig=wsig;
     $('#idxRow').innerHTML=idx.map(s=>`<button class="idx" data-chart="${s}"><span class="nm">${CRYPTO?esc(INST[s].name.toUpperCase())+' · '+s.replace('USDT','/USDT'):LIVE?s:s+' FUT'}</span><span class="px" id="ix-${s}"></span><span class="pill" id="ic-${s}" style="align-self:flex-start"></span><svg id="is-${s}" viewBox="0 0 160 44" preserveAspectRatio="none"></svg></button>`).join('');
-    W.innerHTML=eqs.length?eqs.map(s=>wEdit?`<div class="w-row"><span class="w-l"><b>${esc(s)}</b><small>${esc(INST[s].name)}</small></span><span></span><button class="w-x" data-unwatch="${esc(s)}">Remove</button></div>`
-      :`<button class="w-row" data-chart="${esc(s)}"><span class="w-l"><b>${esc(s)}</b><small>${esc(INST[s].name)}</small></span><svg id="ws-${s}" viewBox="0 0 72 28" preserveAspectRatio="none"></svg><span class="w-r"><b id="wl-${s}"></b><span id="wc-${s}" class="pill"></span></span></button>`).join('')
+    W.innerHTML=eqs.length?eqs.map(s=>wEdit?`<div class="w-row"><span class="w-l">${sav(s)}<b>${esc(s)}</b><small>${esc(INST[s].name)}</small></span><span></span><button class="w-x" data-unwatch="${esc(s)}">Remove</button></div>`
+      :`<button class="w-row" data-chart="${esc(s)}"><span class="w-l">${sav(s)}<b>${esc(s)}</b><small>${esc(INST[s].name)}</small></span><svg id="ws-${s}" viewBox="0 0 72 28" preserveAspectRatio="none"></svg><span class="w-r"><b id="wl-${s}"></b><span id="wc-${s}" class="pill"></span></span></button>`).join('')
       :`<div class="empty">Your watchlist is empty.<br>Search above and tap + to add ${CRYPTO?'coins':'stocks'}.</div>`;
   }
   idx.forEach(s=>{const c=chgPct(s);setNum('ix-'+s,f2(price(s)));setNum('ic-'+s,pct(c),'pill '+cls(c));$('#is-'+s).innerHTML=spark(sparkData(s,70),160,44);});
@@ -1492,7 +1518,9 @@ function setLegend(i){
   if(parts.length)h+=`<div class="l2">${parts.join('')}</div>`;
   if(h!==lastLegend){$('#legend').innerHTML=h;lastLegend=h;}
 }
+let chAvSym='';
 function renderChartHead(){
+  if(chAvSym!==ch.sym){chAvSym=ch.sym;const a=$('#chAv');if(a)a.innerHTML=sav(ch.sym,true);}
   if(RP.on&&ch.sym===RP.sym){const p=rpPx(),c=(p-RP.startPx)/RP.startPx*100;$('#chSym').textContent=ch.sym;$('#chName').textContent='Bar Replay · past prices';setNum('chLtp',f2(p),cls(c));$('#chChg').textContent=`${p-RP.startPx>=0?'+':'−'}${f2(Math.abs(p-RP.startPx))} (${pct(c)}) since start`;$('#chChg').className='num '+cls(c);$('#sellPx').textContent=f2(p);$('#buyPx').textContent=f2(p);const lt=$('#chLive');if(lt&&lt.textContent!=='REPLAY'){lt.textContent='REPLAY';lt.className='lv-tag rp';}return;}
   const inst=getInst(ch.sym), p=price(ch.sym), c=chgPct(ch.sym);
   $('#chSym').textContent=ch.sym; $('#chName').textContent=inst.name+(inst.kind==='crypto'?' · USDT · 24×7':inst.kind==='fut'?` · Lot ${inst.lot}`:inst.kind==='opt'?` · Lot ${inst.lot}`:' · NSE');
@@ -1877,7 +1905,7 @@ function renderPortfolio(force){
     const sig='hold|'+H.map(p=>p.id+':'+p.qty+':'+p.sl+':'+p.tgt).join(',');
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
       B.innerHTML=H.length?`<div class="card hsum"><div class="hs-top"><div><small class="flabel">CURRENT VALUE</small><div class="hs-big num" id="hCur"></div></div><div style="text-align:right"><small class="flabel">TOTAL RETURNS</small><div class="num" id="hTot" style="font-weight:700;font-size:15px;margin-top:6px"></div></div></div><div class="grid3"><div class="kv"><small>INVESTED</small><b id="hInv"></b></div><div class="kv"><small>TODAY'S P&amp;L</small><b id="hDay"></b></div><div class="kv"><small>STOCKS</small><b>${H.length}</b></div></div></div>
-      <div class="list" style="margin-top:12px">${H.map(p=>`<div class="pos"><div class="r1"><div><b>${esc(p.sym)}</b><div class="meta" style="margin-top:4px">${CRYPTO?qtyTxt(p.sym,p.qty):f0(p.qty)+' shares'} · avg ${f2(p.avg)}</div><div class="meta" style="margin-top:2px">LTP <span id="hl-${p.id}"></span> <span id="hc-${p.id}"></span></div></div><div style="text-align:right"><div class="pnl" id="hp-${p.id}"></div><div class="meta" id="hq-${p.id}" style="margin-top:3px"></div><div class="meta" id="hv-${p.id}" style="margin-top:2px"></div></div></div>${p.sl!=null||p.tgt!=null?`<div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:''}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}</div>`:''}<div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-buymore="${esc(p.sym)}">Buy more</button><button class="x" data-sellh="${p.id}">Sell</button></div></div>`).join('')}</div>`
+      <div class="list" style="margin-top:12px">${H.map(p=>`<div class="pos"><div class="r1"><div>${sav(p.sym,true)}<b>${esc(p.sym)}</b><div class="meta" style="margin-top:4px">${CRYPTO?qtyTxt(p.sym,p.qty):f0(p.qty)+' shares'} · avg ${f2(p.avg)}</div><div class="meta" style="margin-top:2px">LTP <span id="hl-${p.id}"></span> <span id="hc-${p.id}"></span></div></div><div style="text-align:right"><div class="pnl" id="hp-${p.id}"></div><div class="meta" id="hq-${p.id}" style="margin-top:3px"></div><div class="meta" id="hv-${p.id}" style="margin-top:2px"></div></div></div>${p.sl!=null||p.tgt!=null?`<div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:''}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}</div>`:''}<div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-buymore="${esc(p.sym)}">Buy more</button><button class="x" data-sellh="${p.id}">Sell</button></div></div>`).join('')}</div>`
       :`<div class="list"><div class="empty"><b style="color:var(--text);font-size:15px">No holdings yet</b><br>Buy a stock with <b>Delivery (CNC)</b> and it will be held here.<br>Intraday and F&amp;O trades appear under Positions.<br><button class="btn acc" data-go="markets" style="margin:14px auto 0">Browse stocks</button></div></div>`;}
     let inv=0,cur2=0,day=0;
     H.forEach(p=>{const l=price(p.sym),iv=p.avg*p.qty,cv=l*p.qty,pl=cv-iv,dp=dayPnl(p),c=chgPct(p.sym);inv+=iv;cur2+=cv;day+=dp;
@@ -1887,7 +1915,7 @@ function renderPortfolio(force){
     const PS=S.positions.filter(p=>!isHolding(p));
     const sig='pos|'+PS.map(p=>p.id+':'+p.qty+':'+p.sl+':'+p.tgt).join(',');
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
-      B.innerHTML=PS.length?`<div class="list">${PS.map(p=>`<div class="pos"><div class="r1"><div><b>${esc(p.sym)}</b> <span class="tag">${prodName(p.product)}</span> <span class="tag" style="color:${p.qty>0?C.up:C.down}">${p.qty>0?'LONG':'SHORT'}</span><div class="meta" style="margin-top:4px">${qtyTxt(p.sym,Math.abs(p.qty))} × ${f2(p.avg)} → <span id="pl-${p.id}"></span></div></div><div class="pnl" id="pp-${p.id}"></div></div><div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:'<span class="chip" style="color:var(--accent-ink)">No SL</span>'}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}${liqPrice(p)!=null?`<span class="chip" style="color:#9B6BFF;border-color:rgba(155,107,255,.45)">${effLev(p).toFixed(0)}× · Liq ${f2(liqPrice(p))}</span>`:''}<span class="chip">Margin ${inr0(p.margin)}</span>${p.chg?`<span class="chip">Charges ${CUR}${f2(p.chg)}</span>`:''}</div><div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-mod="${p.id}">SL / Target</button><button class="x" data-exit="${p.id}">Exit</button></div></div>`).join('')}</div><button class="btn ghost big" id="exitAll" style="margin-top:12px;color:var(--down)">Exit all positions</button>`
+      B.innerHTML=PS.length?`<div class="list">${PS.map(p=>`<div class="pos"><div class="r1"><div>${sav(p.sym,true)}<b>${esc(p.sym)}</b> <span class="tag">${prodName(p.product)}</span> <span class="tag" style="color:${p.qty>0?C.up:C.down}">${p.qty>0?'LONG':'SHORT'}</span><div class="meta" style="margin-top:4px">${qtyTxt(p.sym,Math.abs(p.qty))} × ${f2(p.avg)} → <span id="pl-${p.id}"></span></div></div><div class="pnl" id="pp-${p.id}"></div></div><div class="chips">${p.sl!=null?`<span class="chip sl">SL ${f2(p.sl)}</span>`:'<span class="chip" style="color:var(--accent-ink)">No SL</span>'}${p.tgt!=null?`<span class="chip tg">TGT ${f2(p.tgt)}</span>`:''}${liqPrice(p)!=null?`<span class="chip" style="color:#9B6BFF;border-color:rgba(155,107,255,.45)">${effLev(p).toFixed(0)}× · Liq ${f2(liqPrice(p))}</span>`:''}<span class="chip">Margin ${inr0(p.margin)}</span>${p.chg?`<span class="chip">Charges ${CUR}${f2(p.chg)}</span>`:''}</div><div class="acts"><button data-chart="${esc(p.sym)}">Chart</button><button data-mod="${p.id}">SL / Target</button><button class="x" data-exit="${p.id}">Exit</button></div></div>`).join('')}</div><button class="btn ghost big" id="exitAll" style="margin-top:12px;color:var(--down)">Exit all positions</button>`
       :`<div class="list"><div class="empty"><b style="color:var(--text);font-size:15px">No open positions</b><br>Intraday (MIS) and F&amp;O trades appear here. Delivery stocks are under Holdings.<br><button class="btn acc" data-go="chart" style="margin:14px auto 0">Open chart</button></div></div>`;}
     PS.forEach(p=>{const u=upnl(p);setNum('pl-'+p.id,f2(price(p.sym)));setNum('pp-'+p.id,sinr(u),'pnl '+cls(u));});
   } else if(PREF.pf==='ord'){
@@ -1901,7 +1929,7 @@ function renderPortfolio(force){
       const tr=S.trades, w=tr.filter(t=>t.pnl>0), l=tr.filter(t=>t.pnl<=0), gw=w.reduce((a,t)=>a+t.pnl,0), gl=-l.reduce((a,t)=>a+t.pnl,0), rs=tr.filter(t=>t.r!=null);
       const st=(k,v,c='')=>`<div class="kv"><small>${k}</small><b class="${c}">${v}</b></div>`;
       B.innerHTML=`<div class="card" style="display:flex;flex-direction:column;gap:14px"><div class="stats">${st('TRADES',tr.length)}${st('WIN RATE',tr.length?(w.length/tr.length*100).toFixed(0)+'%':'–')}${st('PROFIT FACTOR',gl?(gw/gl).toFixed(2):(gw?'∞':'–'))}${st('AVG R',rs.length?(rs.reduce((a,t)=>a+t.r,0)/rs.length).toFixed(2)+'R':'–')}${st('AVG WIN',w.length?cinr(gw/w.length):'–','up')}${st('AVG LOSS',l.length?cinr(-gl/l.length):'–','dn')}${st('BEST',tr.length?csinr(Math.max(...tr.map(t=>t.pnl))):'–','up')}${st('WORST',tr.length?csinr(Math.min(...tr.map(t=>t.pnl))):'–','dn')}</div><div><div class="flabel" style="margin-bottom:6px">REALISED P&amp;L CURVE (NET OF CHARGES)</div><canvas id="curve"></canvas></div><p class="note">${tr.length<10?'The sample is still small. These statistics become meaningful after about 30 trades.':w.length/tr.length<0.4&&gl>gw?'Win rate and profit factor are both weak. Review the journal: are stops too tight, or are entries taken without a clear setup?':'Results are positive. Identify which symbols and setups produce the most R, and focus on those.'}</p></div>
-      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map((t,ti)=>`<div class="ord" data-chgt="${ti}"><div><b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div>${t.chg!=null?`<div class="chg-line">Charges ${cinr(t.chg)} · net ${csinr(t.pnl-t.chg)}</div>`:''}</div><div style="text-align:right;flex:none"><b class="num ${cls(t.pnl)}">${csinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
+      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map((t,ti)=>`<div class="ord" data-chgt="${ti}"><div>${sav(t.sym,true)}<b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div>${t.chg!=null?`<div class="chg-line">Charges ${cinr(t.chg)} · net ${csinr(t.pnl-t.chg)}</div>`:''}</div><div style="text-align:right;flex:none"><b class="num ${cls(t.pnl)}">${csinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
       requestAnimationFrame(drawCurve);}
   }
 }
