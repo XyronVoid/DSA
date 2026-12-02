@@ -348,6 +348,9 @@ body.fab-away .fab{transform:translateY(150px);opacity:0;pointer-events:none}
 .chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
 [data-chgo],[data-chgt]{cursor:pointer}
 .chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
+/* feel like an app: no text selection or copy pop-up on long press (input boxes still allow it) */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #ptr{position:fixed;left:50%;top:0;z-index:60;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 20px rgba(0,0,0,.25);display:grid;place-items:center;color:var(--muted);opacity:0;pointer-events:none;transform:translateY(-60px)}
 #ptr svg{width:20px;height:20px}
 #ptr.ready{color:#F4A72A;border-color:rgba(244,167,42,.5)}
@@ -2520,6 +2523,9 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='otSlOn'||e.target.id==='otTgtOn'){$('#otSl').disabled=!$('#otSlOn').checked;$('#otTgt').disabled=!$('#otTgtOn').checked;updateOT();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();});
 
+/* no long-press menu outside input boxes */
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,[contenteditable="true"]'))e.preventDefault();});
+document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea,[contenteditable="true"]'))e.preventDefault();});
 /* the floating Orders button hides while scrolling down, so it never covers a row */
 (function(){let last={};document.addEventListener('scroll',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('screen'))return;const y=el.scrollTop,k=el.id,p=last[k]||0;if(y>p+8)document.body.classList.add('fab-away');else if(y<p-8||y<40)document.body.classList.remove('fab-away');last[k]=y;},true);})();
 
