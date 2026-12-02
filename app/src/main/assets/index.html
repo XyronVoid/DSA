@@ -148,7 +148,10 @@ main{flex:1;min-height:0;position:relative}
 .oc-head{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .kv{display:flex;flex-direction:column;gap:2px}
 .kv small{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.03em}
-.kv b{font-family:var(--mono);font-size:14px;font-weight:600}
+.kv b{font-family:var(--mono);font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kv{min-width:0}
+#pfTp,#hTot{white-space:nowrap}
+.ord>div:first-child{min-width:0}
 .oc-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
 table.oc{width:100%;border-collapse:collapse;font-size:12.5px;min-width:340px}
 .oc th{font-size:10.5px;letter-spacing:.07em;color:var(--muted);font-weight:800;padding:9px 6px;border-bottom:1px solid var(--line);text-transform:uppercase;position:sticky;top:0;background:var(--panel)}
@@ -167,7 +170,7 @@ table.oc{width:100%;border-collapse:collapse;font-size:12.5px;min-width:340px}
 
 /* portfolio */
 .acct{display:flex;flex-direction:column;gap:12px}
-.acct .big{font-family:var(--display);font-size:32px;font-weight:800;letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
+.acct .big{white-space:nowrap;font-family:var(--display);font-size:clamp(22px,7vw,32px);font-weight:800;letter-spacing:-0.03em;font-variant-numeric:tabular-nums}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .pos{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
 .pos:first-child{border-top:0}
@@ -340,6 +343,8 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .iv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .iv-grid button{padding:13px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);font-weight:700;font-size:14px;color:var(--text)}
 .iv-grid button.on{border-color:#F4A72A;background:rgba(244,167,42,.12)}
+body.fab-away .fab{transform:translateY(150px);opacity:0;pointer-events:none}
+.fab{transition:transform .25s ease,opacity .25s ease}
 .chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
 [data-chgo],[data-chgt]{cursor:pointer}
 .chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
@@ -394,6 +399,11 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .pl-prev{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .part-cover{position:fixed;inset:0;z-index:150;background:#121826;display:grid;place-content:center;justify-items:center;gap:14px;opacity:0;transition:opacity .2s ease}
 .part-cover.on{opacity:1}
+html[data-skin="light"] #splash,html[data-skin="light"] .part-cover{background:#EDF0F4}
+html[data-skin="light"] .sp-word{color:#111722}
+html[data-skin="light"] .sp-tag,html[data-skin="light"] .part-cover span{color:rgba(17,23,34,.6)}
+html[data-skin="light"] .sp-line{stroke:#111722}
+html[data-skin="light"] .part-cover path[stroke="#F4F6FA"]{stroke:#111722}
 .part-cover span{font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:rgba(244,246,250,.62)}
 .sp-logo{display:flex;flex-direction:column;align-items:center;gap:12px}
 .sp-logo svg{width:116px;height:116px;overflow:visible}
@@ -559,7 +569,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
       </div>
       <div class="ch-tools">
         <div class="seg" id="tfSeg"></div>
-        <button class="tbtn iv-btn" id="ivBtn" aria-label="Candle size"><span id="ivLbl">5m</span><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+        <button class="tbtn iv-btn" id="ivBtn" aria-label="Time range"><span id="ivLbl">1 Day</span><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
         <div class="seg" id="typeSeg">
           <button data-ctype="candle" aria-label="Candles"><svg viewBox="0 0 16 16"><path d="M5 2v12M11 1v13" stroke="currentColor" stroke-width="1.3"/><rect x="3" y="5" width="4" height="6" rx="1" fill="currentColor"/><rect x="9" y="3" width="4" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
           <button data-ctype="line" aria-label="Line"><svg viewBox="0 0 16 16"><path d="M1 12l4-5 3 3 4-6 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
@@ -666,7 +676,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
 /* the splash clock starts when the splash is actually on screen */
 window.__tejiSplashT0=null;
 requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__tejiSplashT0=performance.now();}));
-try{if(window.TejiNative&&TejiNative.splash)TejiNative.splash();}catch(e){}
+try{const dk=document.documentElement.getAttribute('data-skin')!=='light';if(window.TejiNative&&TejiNative.splashTheme)TejiNative.splashTheme(dk);else if(window.TejiNative&&TejiNative.splash)TejiNative.splash();}catch(e){}
 (async()=>{
 'use strict';
 /* ================= helpers ================= */
@@ -679,6 +689,14 @@ const nf0=new Intl.NumberFormat(LOC,{maximumFractionDigits:0});
 const nfC={}, nfd=d=>nfC[d]||(nfC[d]=new Intl.NumberFormat(LOC,{minimumFractionDigits:2,maximumFractionDigits:d}));
 const f2=n=>(CRYPTO&&n!==0&&Math.abs(n)<10)?nfd(Math.max(4,decFor(n))).format(n):nf2.format(n), f0=n=>nf0.format(n);
 const inr=n=>(n<0?'−'+CUR:CUR)+f2(Math.abs(n));
+/* short form for big amounts: $325.9K, $6.08M, ₹3.25 L, ₹6.08 Cr */
+function shortAmt(a){
+  a=Math.abs(a);
+  if(CUR==='₹'){ if(a>=1e7) return (a/1e7).toFixed(a>=1e9?0:2)+' Cr'; if(a>=1e5) return (a/1e5).toFixed(2)+' L'; return null; }
+  if(a>=1e9) return (a/1e9).toFixed(2)+'B'; if(a>=1e6) return (a/1e6).toFixed(2)+'M'; if(a>=1e5) return (a/1e3).toFixed(1)+'K'; return null;
+}
+const cinr=n=>{const sh=shortAmt(n);return sh?(n<0?'−'+CUR:CUR)+sh:inr0(n);};
+const csinr=n=>{const sh=shortAmt(n);return sh?(n>=0?'+'+CUR:'−'+CUR)+sh:sinr(n);};
 const inr0=n=>(n<0?'−'+CUR:CUR)+f0(Math.abs(n));
 const sinr=n=>(n>=0?'+'+CUR:'−'+CUR)+f2(Math.abs(n));
 const decFor=p=>{p=Math.abs(p);return CRYPTO?(p>=1000?2:p>=10?3:p>=1?4:p>=0.01?5:p>=0.0001?7:9):2;};
@@ -828,6 +846,7 @@ const floorTo=(v,st)=>+(Math.floor(v/st+1e-9)*st).toFixed(8);
 /* ================= candle series ================= */
 const TFM=CRYPTO?{'1m':1,'5m':5,'15m':15,'1H':60,'4H':240,'1D':DAYMIN}:{'1m':1,'5m':5,'15m':15,'1H':60,'1D':DAYMIN};
 /* Groww-style ranges: how much time to show, each with a sensible candle size */
+const RANGE_NAME={'1D':'1 Day','1W':'1 Week','1M':'1 Month','3M':'3 Months','1Y':'1 Year'};
 const RANGES=CRYPTO?{'1D':{ms:864e5,tf:'15m'},'1W':{ms:6048e5,tf:'1H'},'1M':{ms:2592e6,tf:'4H'},'3M':{ms:7862e6,tf:'1D'},'1Y':{ms:31536e6,tf:'1D'}}
                    :{'1D':{ms:0,tf:'5m'},'1W':{ms:6048e5,tf:'15m'},'1M':{ms:2592e6,tf:'1H'},'3M':{ms:7862e6,tf:'1D'},'1Y':{ms:31536e6,tf:'1D'}};
 const tfMs=tf=>tf==='1D'?DAY:TFM[tf]*60000;
@@ -1211,6 +1230,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{
 let cur='markets';
 function go(scr){
   if(scr==='options'&&!can('fo')){paywall('fo');return;}
+  document.body.classList.remove('fab-away');
   cur=scr;
   $$('.screen').forEach(e=>e.classList.toggle('active',e.id==='scr-'+scr));
   $$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.go===scr));
@@ -1221,7 +1241,7 @@ function speedSeg(){$$('.speed-seg').forEach(s=>{s.style.display=LIVE?'none':'';
 function updateUI(force){
   const eq=equity(), tp=(eq-S.start)/S.start*100;
   renderPlanUI();
-  $('#cashVal').textContent=inr0(S.cash);
+  $('#cashVal').textContent=Math.abs(S.cash)>=1e6?cinr(S.cash):inr0(S.cash);
   if(cur==='markets'){setNum('pcEq',inr(eq));setNum('pcPct',pct(tp),'pill '+cls(tp));setNum('pcPnl',sinr(eq-S.start),cls(eq-S.start));{const td=todayPnl();setNum('pcDay',sinr(td),cls(td));}setNum('pcCash',inr0(S.cash));setNum('pcMg',inr0(usedMargin()));setNum('pcN',String(S.positions.length));}
   if(cur==='markets') renderMarkets(force);
   if(cur==='chart'){dirty();renderChartHead();renderChartPos(force);}
@@ -1286,9 +1306,10 @@ function renderMarkets(force){
 }
 
 /* ---------- chart ---------- */
-if(!RANGES[PREF.range]){PREF.range='1D';PREF.tf=RANGES['1D'].tf;}
-if(!TFM[PREF.tf]) PREF.tf=RANGES[PREF.range].tf;
-const ch={sym:PREF.sym,tf:PREF.tf,range:PREF.range,fit:true,type:PREF.ctype,barW:9,offset:-4,tool:'cursor',cross:null,draft:null,drag:null,hits:[],geo:null};
+if(PREF.range==null){PREF.range='1D';PREF.tf=RANGES['1D'].tf;}
+if(PREF.range&&!RANGES[PREF.range]) PREF.range='';
+if(!TFM[PREF.tf]) PREF.tf=PREF.range?RANGES[PREF.range].tf:'5m';
+const ch={sym:PREF.sym,tf:PREF.tf,range:PREF.range,fit:!!PREF.range,type:PREF.ctype,barW:9,offset:-4,tool:'cursor',cross:null,draft:null,drag:null,hits:[],geo:null};
 if(!getInst(ch.sym)) ch.sym=CRYPTO?'BTCUSDT':'NIFTY';
 const CV=$('#cv'), G=CV.getContext('2d');
 let dirtyF=true; const dirty=()=>{dirtyF=true;};
@@ -1319,8 +1340,9 @@ function drawChart(){
   if(n<2){g.fillStyle=C.axis;g.font='600 13px Figtree, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(LIVE?'Loading live candles…':'No data',W/2,H/2);$('#legend').innerHTML='';lastLegend='';return;}
   const AX=66, TH=22, subs=[]; if(ch.ind.rsi)subs.push('rsi'); if(ch.ind.macd)subs.push('macd');
   const subH=subs.length?Math.round(clamp(H*0.17,64,118)):0;
+  if(ch.fit&&!ch.range) ch.fit=false;
   if(ch.fit){
-    const R=RANGES[ch.range]||RANGES['1D'], lastT=s[n-1].t;
+    const R=RANGES[ch.range], lastT=s[n-1].t;
     let start;
     if(R.ms) start=lastT-R.ms;
     else {const d0=new Date(lastT); d0.setHours(0,0,0,0); start=d0.getTime();}   // stocks 1D: the latest session
@@ -1462,8 +1484,8 @@ function renderChartPos(force){
   ps.forEach(p=>{const u=upnl(p);setNum('cpp-'+p.id,sinr(u),'num '+cls(u));});
 }
 function syncChartControls(){
-  $('#tfSeg').innerHTML=Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${r}</button>`).join('');
-  $('#ivLbl').textContent=ch.tf;
+  $('#tfSeg').innerHTML=Object.keys(TFM).map(t=>`<button data-tf="${t}" class="${ch.tf===t?'on':''}">${t}</button>`).join('');
+  $('#ivLbl').textContent=ch.range?RANGE_NAME[ch.range]:'Range';
   $$('#typeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.ctype===ch.type));
   const db=$('#drawBtn'), drawing=ch.tool!=='cursor'; db.classList.toggle('on',drawing); $('#drawLbl').textContent=drawing?DT[ch.tool].n:'Draw';
   $('#magBtn').classList.toggle('on',!!PREF.magnet); $('#hideDrawBtn').classList.toggle('on',!!PREF.hideDraw);
@@ -1474,7 +1496,7 @@ function syncChartControls(){
   renderDrawBar();
   renderChartHead(); renderChartPos(true); if(typeof resubKline==='function') resubKline();
 }
-function setChartSym(sym){ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.fit=true;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
+function setChartSym(sym){ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.fit=!!ch.range;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
 /* ---------- drawing tools (TradingView style) ---------- */
 const DCOL=['#2962FF','#F23645','#089981','#F4A72A','#9C27B0','#00BCD4','#787B86'];
 const DT={
@@ -1816,7 +1838,7 @@ function renderPortfolio(force){
   const A=$('#acct');
   if(force||!A.dataset.b){A.dataset.b=1;A.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="mut" style="font-size:12px;font-weight:700">ACCOUNT EQUITY</div><div class="big" id="pfEq"></div></div><div style="text-align:right"><div class="mut" style="font-size:12px;font-weight:700">TOTAL P&amp;L</div><div class="num" id="pfTp" style="font-size:17px;font-weight:700;margin-top:6px"></div></div></div>
     <div class="grid3"><div class="kv"><small>AVAILABLE CASH</small><b id="pfCash"></b></div><div class="kv"><small>MARGIN USED</small><b id="pfMg"></b></div><div class="kv"><small>TODAY'S P&amp;L</small><b id="pfDay"></b></div><div class="kv"><small>UNREALISED</small><b id="pfUn"></b></div><div class="kv"><small>REALISED</small><b id="pfRe"></b></div><div class="kv"><small>TOTAL CAPITAL</small><b id="pfSt"></b></div></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><button class="btn acc" data-funds>+ Add funds</button><span class="mut" style="font-size:12px">Charges paid <b class="num" id="pfCh"></b></span></div>`;}
-  setNum('pfEq',inr(eq));setNum('pfTp',`${sinr(tp)} (${pct(tp/S.start*100)})`,'num '+cls(tp));setNum('pfCash',inr0(S.cash));setNum('pfMg',inr0(usedMargin()));setNum('pfUn',sinr(un),cls(un));setNum('pfRe',sinr(S.realized),cls(S.realized));setNum('pfCh',inr0(S.charges));{const td=todayPnl();setNum('pfDay',sinr(td),cls(td));}setNum('pfSt',inr0(S.start));
+  setNum('pfEq',Math.abs(eq)>=1e8?cinr(eq):inr(eq));{const e=$('#pfTp');if(e){e.className='num '+cls(tp);e.innerHTML=`<span style="display:block">${csinr(tp)}</span><span style="display:block;font-size:13px">(${pct(tp/S.start*100)})</span>`;}}setNum('pfCash',cinr(S.cash));setNum('pfMg',cinr(usedMargin()));setNum('pfUn',csinr(un),cls(un));setNum('pfRe',csinr(S.realized),cls(S.realized));setNum('pfCh',cinr(S.charges));{const td=todayPnl();setNum('pfDay',csinr(td),cls(td));}setNum('pfSt',cinr(S.start));
   $$('#pfSeg button').forEach(b=>b.classList.toggle('on',b.dataset.pf===PREF.pf));
   const B=$('#pfBody');
   if(PREF.pf==='hold'){
@@ -1829,7 +1851,7 @@ function renderPortfolio(force){
     let inv=0,cur2=0,day=0;
     H.forEach(p=>{const l=price(p.sym),iv=p.avg*p.qty,cv=l*p.qty,pl=cv-iv,dp=dayPnl(p),c=chgPct(p.sym);inv+=iv;cur2+=cv;day+=dp;
       setNum('hl-'+p.id,f2(l));setNum('hc-'+p.id,pct(c),cls(c));setNum('hp-'+p.id,sinr(pl),'pnl '+cls(pl));setNum('hq-'+p.id,pct(pl/iv*100),'meta '+cls(pl));setNum('hv-'+p.id,'Value '+inr0(cv));});
-    if(H.length){setNum('hCur',inr(cur2));setNum('hInv',inr0(inv));setNum('hTot',`${sinr(cur2-inv)} (${pct((cur2-inv)/inv*100)})`,'num '+cls(cur2-inv));setNum('hDay',sinr(day),cls(day));}
+    if(H.length){setNum('hCur',Math.abs(cur2)>=1e8?cinr(cur2):inr(cur2));setNum('hInv',cinr(inv));setNum('hTot',`${csinr(cur2-inv)} (${pct((cur2-inv)/inv*100)})`,'num '+cls(cur2-inv));setNum('hDay',csinr(day),cls(day));}
   } else if(PREF.pf==='pos'){
     const PS=S.positions.filter(p=>!isHolding(p));
     const sig='pos|'+PS.map(p=>p.id+':'+p.qty+':'+p.sl+':'+p.tgt).join(',');
@@ -1847,8 +1869,8 @@ function renderPortfolio(force){
     if(force||B.dataset.sig!==sig){B.dataset.sig=sig;
       const tr=S.trades, w=tr.filter(t=>t.pnl>0), l=tr.filter(t=>t.pnl<=0), gw=w.reduce((a,t)=>a+t.pnl,0), gl=-l.reduce((a,t)=>a+t.pnl,0), rs=tr.filter(t=>t.r!=null);
       const st=(k,v,c='')=>`<div class="kv"><small>${k}</small><b class="${c}">${v}</b></div>`;
-      B.innerHTML=`<div class="card" style="display:flex;flex-direction:column;gap:14px"><div class="stats">${st('TRADES',tr.length)}${st('WIN RATE',tr.length?(w.length/tr.length*100).toFixed(0)+'%':'–')}${st('PROFIT FACTOR',gl?(gw/gl).toFixed(2):(gw?'∞':'–'))}${st('AVG R',rs.length?(rs.reduce((a,t)=>a+t.r,0)/rs.length).toFixed(2)+'R':'–')}${st('AVG WIN',w.length?inr0(gw/w.length):'–','up')}${st('AVG LOSS',l.length?inr0(-gl/l.length):'–','dn')}${st('BEST',tr.length?sinr(Math.max(...tr.map(t=>t.pnl))):'–','up')}${st('WORST',tr.length?sinr(Math.min(...tr.map(t=>t.pnl))):'–','dn')}</div><div><div class="flabel" style="margin-bottom:6px">REALISED P&amp;L CURVE (NET OF CHARGES)</div><canvas id="curve"></canvas></div><p class="note">${tr.length<10?'The sample is still small. These statistics become meaningful after about 30 trades.':w.length/tr.length<0.4&&gl>gw?'Win rate and profit factor are both weak. Review the journal: are stops too tight, or are entries taken without a clear setup?':'Results are positive. Identify which symbols and setups produce the most R, and focus on those.'}</p></div>
-      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map((t,ti)=>`<div class="ord" data-chgt="${ti}"><div><b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div>${t.chg!=null?`<div class="chg-line">Charges ${CUR}${f2(t.chg)} · net ${sinr(t.pnl-t.chg)}</div>`:''}</div><div style="text-align:right"><b class="num ${cls(t.pnl)}">${sinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
+      B.innerHTML=`<div class="card" style="display:flex;flex-direction:column;gap:14px"><div class="stats">${st('TRADES',tr.length)}${st('WIN RATE',tr.length?(w.length/tr.length*100).toFixed(0)+'%':'–')}${st('PROFIT FACTOR',gl?(gw/gl).toFixed(2):(gw?'∞':'–'))}${st('AVG R',rs.length?(rs.reduce((a,t)=>a+t.r,0)/rs.length).toFixed(2)+'R':'–')}${st('AVG WIN',w.length?cinr(gw/w.length):'–','up')}${st('AVG LOSS',l.length?cinr(-gl/l.length):'–','dn')}${st('BEST',tr.length?csinr(Math.max(...tr.map(t=>t.pnl))):'–','up')}${st('WORST',tr.length?csinr(Math.min(...tr.map(t=>t.pnl))):'–','dn')}</div><div><div class="flabel" style="margin-bottom:6px">REALISED P&amp;L CURVE (NET OF CHARGES)</div><canvas id="curve"></canvas></div><p class="note">${tr.length<10?'The sample is still small. These statistics become meaningful after about 30 trades.':w.length/tr.length<0.4&&gl>gw?'Win rate and profit factor are both weak. Review the journal: are stops too tight, or are entries taken without a clear setup?':'Results are positive. Identify which symbols and setups produce the most R, and focus on those.'}</p></div>
+      <div class="list" style="margin-top:12px">${tr.length?tr.slice(0,80).map((t,ti)=>`<div class="ord" data-chgt="${ti}"><div><b>${esc(t.sym)}</b> <span class="tag" style="color:${t.dir==='LONG'?C.up:C.down}">${t.dir}</span> <span class="tag">${t.reason}</span><div class="meta mut num" style="margin-top:3px">${qtyTxt(t.sym,t.qty)} · ${f2(t.entry)} → ${f2(t.exit)}</div>${t.chg!=null?`<div class="chg-line">Charges ${cinr(t.chg)} · net ${csinr(t.pnl-t.chg)}</div>`:''}</div><div style="text-align:right;flex:none"><b class="num ${cls(t.pnl)}">${csinr(t.pnl)}</b><div class="meta mut num">${t.r!=null?t.r.toFixed(2)+'R':''}</div></div></div>`).join(''):'<div class="empty">Closed trades appear here with their P&amp;L and R-multiple.</div>'}</div>`;
       requestAnimationFrame(drawCurve);}
   }
 }
@@ -1888,7 +1910,7 @@ function checkSystemTheme(){try{if(window.TejiNative&&window.TejiNative.systemDa
 try{if(!(window.TejiNative&&window.TejiNative.systemDark)&&window.matchMedia&&!document.documentElement.getAttribute('data-theme')){matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>systemTheme(e.matches));}}catch(e){}
 function reloadApp(){
   save(); try{sessionStorage.setItem('teji.quick','1');}catch(e){}
-  try{if(window.TejiNative&&window.TejiNative.splash)window.TejiNative.splash();}catch(e){}
+  nativeSplash();
   setTimeout(()=>location.reload(),120);
 }
 function applyTheme(){
@@ -1899,9 +1921,10 @@ function applyTheme(){
   if(!splashOn){try{if(window.TejiNative)window.TejiNative.setTheme(dark);}catch(e){}}
 }
 /* ---------- splash ---------- */
+function nativeSplash(){try{const dk=PREF.theme==='dark';if(window.TejiNative&&window.TejiNative.splashTheme)window.TejiNative.splashTheme(dk);else if(window.TejiNative&&window.TejiNative.splash)window.TejiNative.splash();}catch(e){}}
 function switchPart(part){
   save(); try{localStorage.setItem('teji.part',part);}catch(e){}
-  try{if(window.TejiNative&&TejiNative.splash)TejiNative.splash();}catch(e){}
+  nativeSplash();
   const cv=document.createElement('div'); cv.className='part-cover';
   cv.innerHTML=`<svg viewBox="0 0 96 96" width="116" height="116"><line x1="22" y1="36" x2="22" y2="80" stroke="#F0525B" stroke-width="4" stroke-linecap="round"/><rect x="13" y="44" width="18" height="26" rx="4" fill="#F0525B"/><line x1="48" y1="22" x2="48" y2="70" stroke="#1FC48D" stroke-width="4" stroke-linecap="round"/><rect x="39" y="30" width="18" height="30" rx="4" fill="#1FC48D"/><line x1="74" y1="8" x2="74" y2="58" stroke="#F4A72A" stroke-width="4" stroke-linecap="round"/><rect x="65" y="14" width="18" height="34" rx="4" fill="#F4A72A"/></svg><span>${part==='crypto'?'Opening Crypto':'Opening Stocks'}</span>`;
   document.body.appendChild(cv);
@@ -1932,7 +1955,7 @@ const TOUR=[
  {scr:'markets',el:'#themeBtn',t:'Light or dark',d:'Teji follows your phone\'s theme. Tap here to switch it yourself. Pull down on any list to refresh.'},
  {scr:'markets',el:'#planBtn',t:'Plans',d:'Free covers the basics. Pro and Pro+ unlock every indicator, drawing tool, F&O and higher leverage. Tap the crown to compare.'},
  {scr:'markets',el:'#watch',t:'Watchlist',d:'Live prices. Tap any stock or coin to open its chart.'},
- {scr:'chart',el:'#tfSeg',t:'Time range',d:'Show 1 day, 1 week, 1 month, 3 months or 1 year, like Groww. Tap the candle size next to it to change each candle.'},
+ {scr:'chart',el:'#tfSeg',t:'Candle size',d:'Pick how much time each candle covers, from 1 minute to 1 day. The button next to it jumps to 1 day, 1 week, 1 month, 3 months or 1 year.'},
  {scr:'chart',el:'#indBtn',t:'Indicators',d:'Add EMA, RSI, MACD, VWAP, Bollinger Bands and volume.'},
  {scr:'chart',el:'#drawBtn',t:'Drawing tools',d:'24 TradingView-style tools: trend lines, rays, channels, Fibonacci, shapes, text, long and short position, and price and date ranges. Magnet, hide, undo and clear sit next to it.'},
  {scr:'chart',el:'#cvWrap',t:'Live chart',d:'Drag to scroll, pinch to zoom, tap for the crosshair. Your entry, stop loss, target and liquidation lines appear here, and you can drag SL and TGT.'},
@@ -2387,7 +2410,7 @@ function openLesson(id){
 }
 function doTry(id){
   const tr=LESSONS.find(l=>l.id===id).tr; closeSheet();
-  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf){ch.tf=PREF.tf=tr.set.tf;ch.fit=true;}if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();if(enforcePlan())setTimeout(()=>openPlans('lesson'),450);}
+  if(tr.set){if(tr.set.ind)Object.assign(ch.ind,tr.set.ind);if(tr.set.tf){ch.tf=PREF.tf=tr.set.tf;ch.range=PREF.range='';ch.fit=false;ch.barW=6;ch.offset=-4;}if(tr.set.type)ch.type=PREF.ctype=tr.set.type;if(tr.set.tool){ch.tool=tr.set.tool;ch.draft=null;}save();if(enforcePlan())setTimeout(()=>openPlans('lesson'),450);}
   if(tr.go==='chart') go('chart');
   else if(tr.go==='options') go('options');
   else if(tr.go==='order'){go('chart');openOrder(ch.sym,'BUY');}
@@ -2421,8 +2444,8 @@ document.addEventListener('click',e=>{
   if(D.pick){closeSheet();setChartSym(D.pick);return;}
   if(D.trade){openOrder(ch.sym,D.trade);return;}
   if(D.speed){sim.speed=+D.speed;speedSeg();save();toast(`Market speed ${sim.speed}×${sim.speed>1?': 1 real minute = '+(sim.speed>=60?(sim.speed/60)+(sim.speed>60?' hours':' hour'):sim.speed+' minutes'):''}`,'info');return;}
-  if(D.range){ch.range=PREF.range=D.range;ch.tf=PREF.tf=RANGES[D.range].tf;ch.fit=true;save();syncChartControls();dirty();return;}
-  if(D.tf){closeSheet();ch.tf=PREF.tf=D.tf;ch.fit=true;save();syncChartControls();dirty();return;}
+  if(D.range){closeSheet();ch.range=PREF.range=D.range;ch.tf=PREF.tf=RANGES[D.range].tf;ch.fit=true;save();syncChartControls();dirty();return;}
+  if(D.tf){ch.tf=PREF.tf=D.tf;ch.range=PREF.range='';ch.fit=false;ch.barW=6;ch.offset=-4;save();syncChartControls();dirty();return;}
   if(D.ctype){if(D.ctype==='ha'&&!can('ha')){paywall('ha');return;}ch.type=PREF.ctype=D.ctype;save();syncChartControls();dirty();return;}
   if(D.dtool){if(!can('draw',D.dtool)){paywall('draw');return;}closeSheet();ch.tool=D.dtool;ch.draft=null;ch.hover=null;ch.sel=null;syncChartControls();dirty();return;}
   if(D.dcolor){const d=selD();if(d){pushUndo();d.c=D.dcolor;save();dirty();renderDrawBar();}return;}
@@ -2462,7 +2485,7 @@ document.addEventListener('click',e=>{
     case 'fundGo': addFunds(); break;
     case 'omSave': saveOMod(); break;
     case 'indBtn': openInd(); break;
-    case 'ivBtn': openSheet('iv',`${shHead('Candle size')}<p class="note">Each candle shows this much time. The ${ch.range} button picked ${RANGES[ch.range].tf} for you.</p><div class="iv-grid">${Object.keys(TFM).map(t=>`<button data-tf="${t}" class="${ch.tf===t?'on':''}">${({'1m':'1 minute','5m':'5 minutes','15m':'15 minutes','1H':'1 hour','4H':'4 hours','1D':'1 day'})[t]}</button>`).join('')}</div>`); break;
+    case 'ivBtn': openSheet('iv',`${shHead('Time range')}<p class="note">Shows this much history and picks a fitting candle size. You can still change the candle size with the buttons.</p><div class="iv-grid">${Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${RANGE_NAME[r]}</button>`).join('')}</div>`); break;
     case 'planBtn': openPlans(''); break;
     case 'clearDraw': if(!dList().length){toast('No drawings on this chart','info');break;} pushUndo(); PREF.drawings[ch.sym]=[]; ch.sel=null; ch.draft=null; save(); dirty(); renderDrawBar(); toast('All drawings removed. Tap undo to bring them back.','info'); break;
     case 'drawBtn': if(ch.tool!=='cursor') cancelTool(); else openDrawPalette(); break;
@@ -2496,6 +2519,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='otSlOn'||e.target.id==='otTgtOn'){$('#otSl').disabled=!$('#otSlOn').checked;$('#otTgt').disabled=!$('#otTgtOn').checked;updateOT();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetKind)closeSheet();});
+
+/* the floating Orders button hides while scrolling down, so it never covers a row */
+(function(){let last={};document.addEventListener('scroll',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('screen'))return;const y=el.scrollTop,k=el.id,p=last[k]||0;if(y>p+8)document.body.classList.add('fab-away');else if(y<p-8||y<40)document.body.classList.remove('fab-away');last[k]=y;},true);})();
 
 /* ================= pull down to refresh ================= */
 (function(){

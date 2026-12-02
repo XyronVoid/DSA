@@ -47,18 +47,24 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val api = LiveApi()
     private lateinit var billing: Billing
+    /** The app's current light / dark look, so splash screens and reloads match it. */
+    @Volatile private var themeDark = true
+
+    private fun splashBg() = if (themeDark) SPLASH_BG else LIGHT_BG
+    private fun paintSplash() = paintBars(splashBg(), !themeDark)
     private var backCallback: Any? = null
 
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeDark = getSharedPreferences("teji_ui", Context.MODE_PRIVATE).getBoolean("dark", isSystemDark())
         Net.init(this)
         billing = Billing(this) { ev -> sendToPage(ev) }
 
         root = FrameLayout(this)
-        root.setBackgroundColor(SPLASH_BG)
+        root.setBackgroundColor(splashBg())
         web = WebView(this)
-        web.setBackgroundColor(SPLASH_BG)
+        web.setBackgroundColor(splashBg())
         root.addView(
             web,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -94,7 +100,7 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 // every page load (first open or switching Stocks / Crypto) starts on the splash colour
-                paintBars(SPLASH_BG, false)
+                paintSplash()
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -115,7 +121,7 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        paintBars(SPLASH_BG, false)
+        paintSplash()
         web.loadUrl("https://$HOST/index.html")
         billing.start()
 
@@ -124,6 +130,12 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
             backCallback = cb
         }
+    }
+
+    private fun rememberTheme(dark: Boolean) {
+        if (themeDark == dark) return
+        themeDark = dark
+        getSharedPreferences("teji_ui", Context.MODE_PRIVATE).edit().putBoolean("dark", dark).apply()
     }
 
     private fun isSystemDark(): Boolean =
@@ -198,6 +210,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun setTheme(dark: Boolean) {
+            rememberTheme(dark)
             runOnUiThread { applyBars(dark) }
         }
 
@@ -220,8 +233,14 @@ class MainActivity : Activity() {
         fun systemDark(): Boolean = isSystemDark()
 
         @JavascriptInterface
+        fun splashTheme(dark: Boolean) {
+            rememberTheme(dark)
+            runOnUiThread { paintSplash() }
+        }
+
+        @JavascriptInterface
         fun splash() {
-            runOnUiThread { paintBars(SPLASH_BG, false) }
+            runOnUiThread { paintSplash() }
         }
 
         @JavascriptInterface
