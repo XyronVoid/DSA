@@ -966,7 +966,26 @@ const FALLBACK_PRICE={pro:{monthly:'₹99',yearly:'₹799'},max:{monthly:'₹199
 const FREE_ORDERS=10, IND_FREE={ema20:1,ema50:1,vol:1}, DT_FREE={trend:1,hline:1,rect:1};
 const PRIVACY_URL='https://github.com/XyronVoid/DSA/blob/teji-app/PRIVACY.md';
 let PLAN='free', planPeriod='monthly', planWhy='';
-function realPlan(){try{if(NATIVE_BILLING){const p=window.TejiNative.plan();return PLAN_RANK[p]!=null?p:'free';}}catch(e){}return 'max';}
+const TESTER_UNTIL=Date.UTC(2027,0,31,18,29);            /* 31 Jan 2027, 11:59 pm IST */
+const TESTER_HASH='3f207307';
+function codeHash(c){let h=2166136261;for(const ch of String(c).toUpperCase().replace(/[^A-Z0-9]/g,'')){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(16).padStart(8,'0');}
+function testerActive(){try{return +localStorage.getItem('teji.tester')>Date.now();}catch(e){return false;}}
+function realPlan(){if(testerActive())return 'max';try{if(NATIVE_BILLING){const p=window.TejiNative.plan();return PLAN_RANK[p]!=null?p:'free';}}catch(e){}return 'max';}
+function openTester(){
+  const on=testerActive();
+  openSheet('tester',`${shHead('Tester code')}
+    ${on?`<div class="pl-why" style="background:rgba(31,196,141,.12);color:var(--up);border-color:rgba(31,196,141,.35)">Tester access is on. Pro+ is unlocked until ${new Date(+localStorage.getItem('teji.tester')).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}.</div>`:`<p class="note" style="font-size:14px">Testing Teji? Enter the code you were given to unlock Pro+ free on this phone.</p>`}
+    <input id="testerIn" placeholder="Enter tester code" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <button class="btn acc big" id="testerGo">Unlock Pro+</button>`);
+}
+function applyTester(){
+  const v=($('#testerIn')&&$('#testerIn').value)||'';
+  if(Date.now()>TESTER_UNTIL){toast('Tester codes have ended','err');return;}
+  if(codeHash(v)!==TESTER_HASH){toast('That code is not valid','err');return;}
+  try{localStorage.setItem('teji.tester',String(TESTER_UNTIL));}catch(e){}
+  refreshPlan();enforcePlan();syncNative();updateUI(true);closeSheet();
+  toast('Tester access on: Pro+ unlocked until 31 Jan 2027');
+}
 function previewAllowed(){try{return !NATIVE_BILLING||!!(window.TejiNative.isDebug&&window.TejiNative.isDebug());}catch(e){return false;}}
 function planPreview(){try{return localStorage.getItem('teji.planPreview')||'';}catch(e){return '';}}
 function refreshPlan(){const r=realPlan(), pv=previewAllowed()?planPreview():'';PLAN=(pv&&PLAN_RANK[pv]!=null&&PLAN_RANK[pv]<PLAN_RANK[r])?pv:r;return PLAN;}
@@ -2255,7 +2274,7 @@ function openPlans(why){
   <div class="seg full"><button data-period="monthly" class="${!yearly?'on':''}">Monthly</button><button data-period="yearly" class="${yearly?'on':''}">Yearly · save 33%</button></div>
   <table class="pl-grid"><thead><tr><th class="pg-l"></th>${head}</tr></thead><tbody>${rows}</tbody></table>
   ${cta}${terms}
-  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button>':''}<a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
+  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button>':''}<button id="testerBtn">Tester code</button><a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
   ${pv}`,true);
 }
 /* small upgrade pop-ups for Free users, at most one a day */
@@ -2694,6 +2713,8 @@ document.addEventListener('click',e=>{
     case 'indBtn': openInd(); break;
     case 'ivBtn': openSheet('iv',`${shHead('Time range')}<p class="note">Shows this much history and picks a fitting candle size. You can still change the candle size with the buttons.</p><div class="iv-grid">${Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${RANGE_NAME[r]}</button>`).join('')}</div>`); break;
     case 'planBtn': openPlans(''); break;
+    case 'testerBtn': openTester(); break;
+    case 'testerGo': applyTester(); break;
     case 'rpBtn': if(RP.on){rpEnd(true);} else openReplay(); break;
     case 'rpExit': rpEnd(true); break;
     case 'rpPlay': rpPlay(); break;
