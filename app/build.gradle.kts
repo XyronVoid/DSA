@@ -11,7 +11,7 @@ android {
         applicationId = "com.priyanshu.teji"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
+        versionCode = 15
         versionName = "1.0"
     }
 

@@ -967,7 +967,7 @@ const FREE_ORDERS=10, IND_FREE={ema20:1,ema50:1,vol:1}, DT_FREE={trend:1,hline:1
 const PRIVACY_URL='https://github.com/XyronVoid/DSA/blob/teji-app/PRIVACY.md';
 let PLAN='free', planPeriod='monthly', planWhy='';
 const TESTER_UNTIL=Date.UTC(2027,0,31,18,29);            /* 31 Jan 2027, 11:59 pm IST */
-const COUPONS=new Set('347d0c98,693cccb8,012341a8,0544afa6,139bf44a,524f7953,5bd052ce,a86c3d28,acd3c27a,bda1a091,1fafa60c,77de4743,30bed32a,a5ada162,47e35f67,4a779260,ddb9bfda,24142d4e,acfaa1d7,c9542c95,5a445f85,0b40b9ad,e7264588,0ef38452,6f020c6f,dbf6c624,f31cdb5f,d428c3cb,541536c9,2f8d606c,d07d2d37,8c6a7b0e,791d1e07,42d35617,d6258c4d,203e69a8,caecedfd,a39d7b16,03a29f78,260c526e,2a4a0a7f,80a59fb2,76aade82,908a7cf9,53a0a15a,f72a87ef,2db56dc1,f00da43d,24f39f2c,08b1ed89,43531ba1,c438477f,c472f4da,74122eaa,8a2113bd,4b72f90e,1cc53a69,b8a9de81,57d48c24,141d71a3,5e145687,2f4235b7,56aac6a9,99458935,2c260b21,9d48ef8a,c4937021,4f1b43a1,1d250eb0,2068350f,8b021330,63d6fcfe,492e51a3,54281397,f553c1b5,3a72da68,024ccfdd,4e23505a,5ae13c26,fb5f1782,128c71b3,6f394939,b1c8b66e,8415798f,4716ac7d,e4caba25,57fad243,7d67711e,fff2c8ac,db564055,b51feb8d,01233c5b,f608c116,e7ae195b,86e14786,09e1bb2f,5aee2133,d534b40d,88f733bf,788cde00'.split(','));   /* 100 one-per-person coupons */
+const TESTER_HASH='0e288c7d';   /* coupon TEJIPRO27 */
 function codeHash(c){let h=2166136261;for(const ch of String(c).toUpperCase().replace(/[^A-Z0-9]/g,'')){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(16).padStart(8,'0');}
 function testerActive(){try{return +localStorage.getItem('teji.tester')>Date.now();}catch(e){return false;}}
 function realPlan(){if(testerActive())return 'max';try{if(NATIVE_BILLING){const p=window.TejiNative.plan();return PLAN_RANK[p]!=null?p:'free';}}catch(e){}return 'max';}
@@ -981,7 +981,7 @@ function openTester(){
 function applyTester(){
   const v=($('#testerIn')&&$('#testerIn').value)||'';
   if(Date.now()>TESTER_UNTIL){toast('This coupon has expired','err');return;}
-  if(!COUPONS.has(codeHash(v))){toast('That coupon code is not valid','err');return;}
+  if(codeHash(v)!==TESTER_HASH){toast('That coupon code is not valid','err');return;}
   try{localStorage.setItem('teji.tester',String(TESTER_UNTIL));}catch(e){}
   refreshPlan();enforcePlan();syncNative();updateUI(true);closeSheet();
   toast('Coupon applied: Pro+ unlocked until 31 Jan 2027');
