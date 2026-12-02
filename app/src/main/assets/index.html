@@ -425,6 +425,14 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 .pl-trial{font-size:12.5px;color:var(--up);font-weight:700}
 .pl-foot{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;font-size:12.5px}
 .pl-foot button,.pl-foot a{color:var(--muted);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.reset.priv-link{margin-top:-6px;font-size:12px;font-weight:600}
+.legal{font-size:14px;line-height:1.55;color:var(--text)}
+.legal .lg-date{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+.legal h4{font:800 14.5px var(--display);margin:16px 0 4px}
+.legal p{margin:0 0 8px}
+.legal ul{margin:0 0 8px;padding-left:18px}
+.legal li{margin:2px 0}
+.legal a{color:var(--accent,inherit);text-decoration:underline}
 .pl-legal{font-size:11.5px;line-height:1.5;color:var(--muted);text-align:center}
 .pl-prev{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .part-cover{position:fixed;inset:0;z-index:150;background:#121826;display:grid;place-content:center;justify-items:center;gap:14px;opacity:0;transition:opacity .2s ease}
@@ -664,6 +672,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
         <div class="seg full" id="pfSeg"><button data-pf="hold">Holdings</button><button data-pf="pos">Positions</button><button data-pf="ord">Orders</button><button data-pf="jr">Journal</button></div>
         <div id="pfBody"></div>
         <button class="reset" id="resetBtn">Reset account</button>
+        <button class="reset priv-link" id="privBtn2">Privacy policy</button>
       </div>
     </section>
 
@@ -967,7 +976,30 @@ const PLAN_RANK={free:0,pro:1,max:2}, PLAN_NAME={free:'Free',pro:'Pro',max:'Pro+
 const PRODUCT={pro:'teji_pro',max:'teji_pro_plus'};
 const FALLBACK_PRICE={pro:{monthly:'₹99',yearly:'₹799'},max:{monthly:'₹199',yearly:'₹1,499'}};
 const FREE_ORDERS=10, IND_FREE={ema20:1,ema50:1,vol:1}, DT_FREE={trend:1,hline:1,rect:1};
-const PRIVACY_URL='https://docs.google.com/document/d/1ADC6yq8bL01RvvHUKvMQm636Nd6LsEQQ1ZOUJkx0x2Q/preview';
+/* privacy policy lives inside the app (same text as the public page linked from the Play Store listing) */
+const PRIVACY_DATE='29 November 2026';
+function openPrivacy(){
+  openSheet('privacy',`${shHead('Privacy policy')}<div class="legal">
+  <p class="lg-date">Effective ${PRIVACY_DATE}</p>
+  <p>Teji is a paper-trading simulator for learning to trade stocks and crypto with virtual money. <b>Teji has no accounts, no ads and no analytics, and the developer does not collect or receive your personal data.</b></p>
+  <h4>Stored on your phone only</h4>
+  <p>Your virtual balance, positions, orders, trade history, journal, watchlist, chart drawings, lesson progress and settings (including coupon codes) are saved only in Teji's private storage on this phone. Nothing is uploaded. Uninstalling Teji or clearing its data deletes it for good.</p>
+  <h4>Market data</h4>
+  <p>To show live prices and charts, your phone requests public market data from <b>Yahoo Finance</b> (stocks) and <b>Binance</b> (crypto). These requests contain only the symbols being looked up. Like any internet request they reveal your IP address to those services, which handle it under their own privacy policies. Your trades and balance are never sent. Coin logos and lessons are built into the app.</p>
+  <h4>Subscriptions</h4>
+  <p>Pro and Pro+ are sold through <b>Google Play Billing</b>. Google processes the payment; the developer never sees your card, UPI or bank details. The app only asks Google Play whether your Google account has an active Teji subscription. See the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</p>
+  <h4>Notifications and background checks</h4>
+  <p>If you allow notifications, Teji alerts you when a stop loss, target or pending order fills while the app is closed (Pro and Pro+). These checks run on your phone using the market data requests above.</p>
+  <h4>Permissions</h4>
+  <ul><li><b>Internet:</b> live prices and charts</li><li><b>Notifications:</b> alerts when a paper order fills</li><li><b>Foreground service, wake lock:</b> watch stop losses and targets in the background</li><li><b>Google Play billing:</b> subscribe to Pro or Pro+</li></ul>
+  <h4>Children</h4>
+  <p>Teji is meant for users aged 18 and over and is not directed at children.</p>
+  <h4>Not financial advice</h4>
+  <p>All money in Teji is virtual, no real trades are placed, and nothing in the app is investment advice.</p>
+  <h4>Changes and contact</h4>
+  <p>If this policy changes, the new version appears here and on Teji's Google Play page with a new date. For privacy questions, use the developer email shown on Teji's Google Play listing.</p>
+  </div>`,true);
+}
 let PLAN='free', planPeriod='monthly', planWhy='';
 const TESTER_UNTIL=Date.UTC(2027,0,1,18,29);             /* 1 Jan 2027, 11:59 pm IST */
 const TESTER_HASH='0e288c7d';   /* coupon TEJIPRO27 */
@@ -2280,7 +2312,7 @@ function openPlans(why){
   <div class="seg full"><button data-period="monthly" class="${!yearly?'on':''}">Monthly</button><button data-period="yearly" class="${yearly?'on':''}">Yearly · save 33%</button></div>
   <table class="pl-grid"><thead><tr><th class="pg-l"></th>${head}</tr></thead><tbody>${rows}</tbody></table>
   ${cta}${terms}
-  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button>':''}<button id="testerBtn">Have a coupon code?</button><a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy policy</a></div>
+  <div class="pl-foot">${NATIVE_BILLING?'<button data-billing="restore">Restore purchases</button>':''}<button id="testerBtn">Have a coupon code?</button><button id="privBtn">Privacy policy</button></div>
   ${pv}`,true);
 }
 /* small upgrade pop-ups for Free users, at most one a day */
@@ -2720,6 +2752,7 @@ document.addEventListener('click',e=>{
     case 'ivBtn': openSheet('iv',`${shHead('Time range')}<p class="note">Shows this much history and picks a fitting candle size. You can still change the candle size with the buttons.</p><div class="iv-grid">${Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${RANGE_NAME[r]}</button>`).join('')}</div>`); break;
     case 'planBtn': openPlans(''); break;
     case 'testerBtn': openTester(); break;
+    case 'privBtn': case 'privBtn2': openPrivacy(); break;
     case 'testerGo': applyTester(); break;
     case 'rpBtn': if(RP.on){rpEnd(true);} else openReplay(); break;
     case 'rpExit': rpEnd(true); break;
