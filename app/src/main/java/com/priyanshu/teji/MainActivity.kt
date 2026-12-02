@@ -105,6 +105,8 @@ class MainActivity : Activity() {
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
+                // the app's fonts are built in, so text looks the same with no internet
+                if (url.host == "fonts.googleapis.com" && hasFonts) return fontCss()
                 if (url.host != HOST) return null
                 val path = url.path ?: "/"
                 return if (path.startsWith("/api/")) api.handle(path, url) else asset(path)
@@ -159,6 +161,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private val hasFonts: Boolean by lazy {
+        try { assets.list("fonts")?.contains("fonts.css") == true } catch (e: Exception) { false }
+    }
+
+    private fun fontCss(): WebResourceResponse? = try {
+        WebResourceResponse(
+            "text/css", "utf-8", 200, "OK",
+            mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "max-age=31536000"),
+            assets.open("fonts/fonts.css")
+        )
+    } catch (e: Exception) {
+        null
+    }
+
     private fun asset(path: String): WebResourceResponse {
         val name = path.trimStart('/').ifEmpty { "index.html" }
         val mime = when (name.substringAfterLast('.', "").lowercase()) {
@@ -168,6 +184,10 @@ class MainActivity : Activity() {
             "svg" -> "image/svg+xml"
             "png" -> "image/png"
             "json" -> "application/json"
+            "csv" -> "text/csv"
+            "woff2" -> "font/woff2"
+            "woff" -> "font/woff"
+            "ttf" -> "font/ttf"
             else -> "application/octet-stream"
         }
         return try {

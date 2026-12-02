@@ -20,6 +20,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Download built-in fonts and past prices for Bar Replay
+        run: python3 tools/fetch_content.py app/src/main/assets
+
       - name: Build debug APK
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"

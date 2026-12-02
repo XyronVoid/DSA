@@ -6,3 +6,7 @@ local.properties
 *.iml
 .DS_Store
 captures/
+
+# generated at build time by tools/fetch_content.py
+app/src/main/assets/fonts/
+app/src/main/assets/replay/

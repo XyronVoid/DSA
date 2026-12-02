@@ -345,6 +345,16 @@ details.check input{accent-color:var(--up);width:16px;height:16px;margin-top:2px
 .iv-grid button.on{border-color:#F4A72A;background:rgba(244,167,42,.12)}
 body.fab-away .fab{transform:translateY(150px);opacity:0;pointer-events:none}
 .fab{transition:transform .25s ease,opacity .25s ease}
+.rp-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.rp-bar[hidden]{display:none}
+.rp-bar button{display:grid;place-items:center;min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:800 13px var(--mono)}
+.rp-bar .rp-play{background:#F4A72A;color:#1A1204;border-color:#F4A72A;min-width:52px}
+.rp-mid{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.rp-mid b{font:800 10px var(--mono);letter-spacing:.12em;color:#F4A72A}
+.rp-mid span{font:600 12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-tag.rp{color:#F4A72A}
+body.replaying #chOrders{visibility:hidden}
+body.replaying #rpBtn{color:#F4A72A;border-color:rgba(244,167,42,.5)}
 .chg-line{font-size:11.5px;color:var(--muted);margin-top:4px}
 [data-chgo],[data-chgt]{cursor:pointer}
 .chg-box{margin:2px 0 6px 10px;padding-left:10px;border-left:2px solid var(--line);font-size:12.5px}
@@ -579,6 +589,7 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
           <button data-ctype="ha" aria-label="Heikin Ashi">HA</button>
         </div>
         <button class="tbtn" id="indBtn"><svg viewBox="0 0 16 16"><path d="M2 12c3-6 5 2 7-3s3-4 5-5" fill="none" stroke="#F4A72A" stroke-width="1.6"/><path d="M2 14h12" stroke="currentColor" stroke-width="1.2"/></svg>Indicators</button>
+        <button class="tbtn" id="rpBtn" aria-label="Bar Replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6L5 12l6 6V6z"/><path d="M19 6l-6 6 6 6V6z"/></svg><span>Replay</span></button>
         <button class="tbtn" id="drawBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg><span id="drawLbl">Draw</span></button>
         <button class="tbtn ic" id="magBtn" aria-label="Magnet: snap to candles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/></svg></button>
         <button class="tbtn ic" id="hideDrawBtn" aria-label="Hide drawings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -594,6 +605,13 @@ body,.top,.tabs,.card,.watch,.list,.idx,.sheet,.seg,.inp,.ch-top,.ch-tools,.trad
         <button class="go-live" id="goLive" hidden>Latest →</button>
       </div>
       <div class="ch-pos" id="chPos"></div>
+      <div class="rp-bar" id="rpBar" hidden>
+        <button id="rpExit" aria-label="End replay"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="rp-mid"><b>REPLAY</b><span id="rpClock"></span></div>
+        <button id="rpSpeed" aria-label="Replay speed">1×</button>
+        <button id="rpStep" aria-label="Next candle"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 5l9 7-9 7z"/><rect x="16" y="5" width="2.6" height="14" rx="1"/></svg></button>
+        <button id="rpPlay" class="rp-play" aria-label="Play"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path id="rpPlayIco" d="M7 5l12 7-12 7z"/></svg></button>
+      </div>
       <div class="trade-bar">
         <button class="btn sell" data-trade="SELL">SELL <small id="sellPx"></small></button>
         <button class="btn ghost tb-ord" id="chOrders" aria-label="My orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg><span>Orders</span><span class="tb-n" id="chOrdN" hidden>0</span></button>
@@ -885,6 +903,7 @@ function baseSeries(sym,tf){const k=sym+'|'+tf;
   if(!SER[k]) SER[k]=genSeries(INST[sym],tf);return SER[k];}
 function sparkData(s,n){if(LIVE){const a=INST[s].spark;return a&&a.length>1?a:[INST[s].prev||INST[s].price,INST[s].price];}return baseSeries(s,'5m').slice(-n).map(k=>k.c);}
 function getSeries(sym,tf){
+  if(RP.on&&sym===RP.sym) return rpSeries(tf);
   const inst=getInst(sym);
   if(inst.kind!=='opt') return baseSeries(sym,tf);
   const u=baseSeries(inst.und,tf), ms=tfMs(tf);
@@ -944,6 +963,7 @@ function can(f,arg){
   if(f==='draw') return arg==='cursor'||!!DT_FREE[arg]||prank()>=1;
   if(f==='ha'||f==='bg') return prank()>=1;
   if(f==='fo') return prank()>=2;
+  if(f==='replay') return arg==='BTCUSDT'||prank()>=1;
   return true;
 }
 function levCap(inst){return inst.kind==='crypto'?[5,25,100][prank()]:5;}
@@ -964,6 +984,7 @@ const PLAN_WHY={
   cap:'Raise your capital limit with Pro or Pro+.',
   bg:'Pro keeps SL and target running when the app is closed.',
   lesson:'This lesson uses Pro tools.',
+  replay:'The Free plan replays Bitcoin. Pro unlocks every coin.',
 };
 function planRows(){return [
   ['Live charts and lessons',[1,1,1]],
@@ -972,6 +993,7 @@ function planRows(){return [
   ['All 24 drawing tools',[0,1,1]],
   ['SL and target when app is closed',[0,1,1]],
   ['F&O trading',[0,0,1]],
+  ['Bar Replay',['BTC','All','All']],
   ['Crypto leverage',['5×','25×','100×']],
   ['Virtual capital',CRYPTO?['$20k','$100k','$1M']:['₹20L','₹1Cr','₹10Cr']],
 ];}
@@ -1233,6 +1255,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{
 let cur='markets';
 function go(scr){
   if(scr==='options'&&!can('fo')){paywall('fo');return;}
+  if(RP.on&&scr!=='chart') rpPause();
   document.body.classList.remove('fab-away');
   cur=scr;
   $$('.screen').forEach(e=>e.classList.toggle('active',e.id==='scr-'+scr));
@@ -1371,7 +1394,7 @@ function drawChart(){
   // price grid
   const step=niceStep((hi-lo)/Math.max(3,Math.floor(mainH/52))), dc=decs(step);
   g.lineWidth=1; g.font='500 10.5px JetBrains Mono, monospace'; g.textBaseline='middle'; g.textAlign='left';
-  for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){const y=Math.round(yOf(p))+0.5;if(y<4||y>mainH-4)continue;g.strokeStyle=C.grid;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillStyle=C.axis;g.fillText(p.toLocaleString('en-IN',{minimumFractionDigits:dc,maximumFractionDigits:dc}),PW+7,y);}
+  for(let p=Math.ceil(lo/step)*step;p<=hi;p+=step){const y=Math.round(yOf(p))+0.5;if(y<4||y>mainH-4)continue;g.strokeStyle=C.grid;g.beginPath();g.moveTo(0,y);g.lineTo(PW,y);g.stroke();g.fillStyle=C.axis;g.fillText(p.toLocaleString(LOC,{minimumFractionDigits:dc,maximumFractionDigits:dc}),PW+7,y);}
   // time grid
   const every=Math.max(1,Math.ceil(84/bw)); g.textAlign='center';
   const stepMs=every*tfMs(ch.tf); let prevLbl=null;
@@ -1410,7 +1433,7 @@ function drawChart(){
     pillText(g,8,y,label,col,'#0A0F17'); pillText(g,PW+2,y,fpx(p),col,'#0A0F17');
     if(kind) ch.hits.push({y,kind,ref,p});
   };
-  S.positions.filter(p=>p.sym===ch.sym).forEach(p=>{
+  (RP.on?[]:S.positions.filter(p=>p.sym===ch.sym)).forEach(p=>{
     const pn=upnl(p);
     hl(p.avg,C.blue,`${p.qty>0?'LONG':'SHORT'} ${qtyTxt(p.sym,Math.abs(p.qty))} · ${sinr(pn)}`,false);
     const sl=ch.drag&&ch.drag.ref===p&&ch.drag.kind==='sl'?ch.drag.p:p.sl, tg=ch.drag&&ch.drag.ref===p&&ch.drag.kind==='tgt'?ch.drag.p:p.tgt;
@@ -1418,7 +1441,7 @@ function drawChart(){
     if(tg!=null) hl(tg,C.up,`TGT ${sinr((tg-p.avg)*p.qty)}  ⇕`,true,'tgt',p);
     {const lq=liqPrice(p); if(lq!=null) hl(lq,'#B48CFF',`LIQUIDATION · ${effLev(p).toFixed(0)}×`,true);}
   });
-  S.orders.filter(o=>o.sym===ch.sym).forEach(o=>{
+  (RP.on?[]:S.orders.filter(o=>o.sym===ch.sym)).forEach(o=>{
     const pv=ch.drag&&ch.drag.ref===o?ch.drag.p:(o.type==='LIMIT'?o.price:o.trig);
     hl(pv,C.accent,`${o.type==='LIMIT'?'LMT':'SL-M'} ${o.side} ${qtyTxt(o.sym,o.qty)}  ⇕`,true,'ord',o);
   });
@@ -1470,6 +1493,7 @@ function setLegend(i){
   if(h!==lastLegend){$('#legend').innerHTML=h;lastLegend=h;}
 }
 function renderChartHead(){
+  if(RP.on&&ch.sym===RP.sym){const p=rpPx(),c=(p-RP.startPx)/RP.startPx*100;$('#chSym').textContent=ch.sym;$('#chName').textContent='Bar Replay · past prices';setNum('chLtp',f2(p),cls(c));$('#chChg').textContent=`${p-RP.startPx>=0?'+':'−'}${f2(Math.abs(p-RP.startPx))} (${pct(c)}) since start`;$('#chChg').className='num '+cls(c);$('#sellPx').textContent=f2(p);$('#buyPx').textContent=f2(p);const lt=$('#chLive');if(lt&&lt.textContent!=='REPLAY'){lt.textContent='REPLAY';lt.className='lv-tag rp';}return;}
   const inst=getInst(ch.sym), p=price(ch.sym), c=chgPct(ch.sym);
   $('#chSym').textContent=ch.sym; $('#chName').textContent=inst.name+(inst.kind==='crypto'?' · USDT · 24×7':inst.kind==='fut'?` · Lot ${inst.lot}`:inst.kind==='opt'?` · Lot ${inst.lot}`:' · NSE');
   setNum('chLtp',f2(p),cls(c)); $('#chChg').textContent=`${p-inst.prev>=0?'+':'−'}${f2(Math.abs(p-inst.prev))} (${pct(c)})`; $('#chChg').className='num '+cls(c);
@@ -1482,6 +1506,10 @@ function renderChartHead(){
     if(lt.textContent!==t){lt.textContent=t;lt.className='lv-tag '+k;}}
 }
 function renderChartPos(force){
+  if(RP.on){const box=$('#chPos'),p=RP.pos;
+    if(!p){box.innerHTML=`<div class="cp-row"><span class="l mut">Replay: tap BUY or SELL to trade $${RP.size.toLocaleString('en-US')}</span><span class="mut num">${RP.trades.length} trade${RP.trades.length===1?'':'s'} · ${sinr(RP.trades.reduce((a,t)=>a+t.pnl,0))}</span></div>`;}
+    else{const u=rpUpnl();box.innerHTML=`<div class="cp-row"><span class="l"><span class="tag">REPLAY</span><b>${p.qty>0?'LONG':'SHORT'} ${Math.abs(p.qty).toPrecision(4)}</b><span class="mut num">@ ${f2(p.avg)}</span><b class="num ${cls(u)}">${sinr(u)}</b></span><span style="display:flex;gap:6px"><button class="x" data-rpclose>Close</button></span></div>`;}
+    box.dataset.sig='rp';return;}
   const ps=S.positions.filter(p=>p.sym===ch.sym), box=$('#chPos'), sig=ps.map(p=>p.id+':'+p.qty).join(',')+'|'+ch.sym;
   if(force||box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML=ps.map(p=>`<div class="cp-row"><span class="l"><span class="tag">${prodName(p.product)}</span><b>${p.qty>0?'LONG':'SHORT'} ${qtyTxt(p.sym,Math.abs(p.qty))}</b><span class="mut num">@ ${f2(p.avg)}</span><b class="num" id="cpp-${p.id}"></b></span><span style="display:flex;gap:6px"><button data-mod="${p.id}">SL/TGT</button><button data-exit="${p.id}" style="color:var(--down)">Exit</button></span></div>`).join('');}
   ps.forEach(p=>{const u=upnl(p);setNum('cpp-'+p.id,sinr(u),'num '+cls(u));});
@@ -1499,7 +1527,7 @@ function syncChartControls(){
   renderDrawBar();
   renderChartHead(); renderChartPos(true); if(typeof resubKline==='function') resubKline();
 }
-function setChartSym(sym){ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.fit=!!ch.range;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
+function setChartSym(sym){if(RP.on&&sym!==RP.sym)rpEnd(true);ch.sym=sym;PREF.sym=sym;ch.offset=-4;ch.fit=!!ch.range;ch.cross=null;ch.draft=null;ch.sel=null;ch.undo=[];save();if(cur!=='chart')go('chart');else{syncChartControls();dirty();}}
 /* ---------- drawing tools (TradingView style) ---------- */
 const DCOL=['#2962FF','#F23645','#089981','#F4A72A','#9C27B0','#00BCD4','#787B86'];
 const DT={
@@ -2010,6 +2038,130 @@ function addFunds(){
   toast(`${inr0(amt)} added. Available cash: ${inr0(S.cash)}`); updateUI(true);
 }
 
+/* ================= Bar Replay: practise on real past crypto prices ================= */
+const RP={on:false,sym:'',data:null,months:[],cur:0,startPx:0,playing:false,speed:1,timer:null,agg:{},pos:null,trades:[],size:1000};
+let RP_INDEX=null;
+async function rpIndex(){
+  if(RP_INDEX&&RP_INDEX.coins&&Object.keys(RP_INDEX.coins).length) return RP_INDEX;
+  try{const r=await fetch('/replay/index.json',{cache:'no-store'});if(!r.ok)throw 0;RP_INDEX=await r.json();}catch(e){RP_INDEX={coins:{}};}
+  return RP_INDEX;
+}
+function rpParse(txt){
+  const lines=txt.split('\n'), base=+lines[0].split(',')[1], out=[];
+  for(let i=1;i<lines.length;i++){const L=lines[i];if(!L)continue;const a=L.split(',');out.push({t:base+(+a[0])*60000,o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[5]||0});}
+  return out;
+}
+async function rpMonth(sym,ym){const r=await fetch(`/replay/${sym}/${ym}.csv`);if(!r.ok)throw new Error('missing');return rpParse(await r.text());}
+const ymOf=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');};
+function rpSeries(tf){
+  const ms=tfMs(tf), D=RP.data; let A=RP.agg[tf];
+  if(!A||A.i>RP.cur+1){A=RP.agg[tf]={arr:[],i:Math.max(0,RP.cur+1-700*Math.max(1,Math.round(ms/60000)))};}
+  const arr=A.arr;
+  for(;A.i<=RP.cur;A.i++){const k=D[A.i],b=Math.floor(k.t/ms)*ms,L=arr[arr.length-1];
+    if(L&&L.t===b){L.h=Math.max(L.h,k.h);L.l=Math.min(L.l,k.l);L.c=k.c;L.v+=k.v;}
+    else arr.push({t:b,o:k.o,h:k.h,l:k.l,c:k.c,v:k.v});}
+  return arr;
+}
+const rpPx=()=>RP.data[RP.cur].c;
+function rpClockTxt(){const d=new Date(RP.data[RP.cur].t);return d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear()+' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+async function openReplay(){
+  if(!CRYPTO){openSheet('rp',`${shHead('Bar Replay')}<p class="note" style="font-size:14px">Bar Replay lets you trade real past crypto days candle by candle, without seeing the future. Switch to Crypto to use it.</p><button class="btn acc big" data-part="crypto">Open Crypto</button>`);return;}
+  openSheet('rp',`${shHead('Bar Replay')}<p class="note">Loading past prices…</p>`);
+  const ix=await rpIndex(), coins=Object.keys(ix.coins||{});
+  if(sheetKind!=='rp') return;
+  if(!coins.length){openSheet('rp',`${shHead('Bar Replay')}<p class="note" style="font-size:14px">Past price data comes built into the Teji Android app. It isn't available in this version.</p>`);return;}
+  let first=null,last=null; coins.forEach(c=>{const m=ix.coins[c];if(!m.length)return;const a=m[0],b=m[m.length-1];if(!first||a<first)first=a;if(!last||b>last)last=b;});
+  const minD=first+'-04', ld=new Date(Date.UTC(+last.slice(0,4),+last.slice(5,7),0)), maxD=last+'-'+String(ld.getUTCDate()-1).padStart(2,'0');
+  const sel=RP.pick&&ix.coins[RP.pick]?RP.pick:(ix.coins[ch.sym]?ch.sym:coins[0]);
+  RP.pick=sel;
+  openSheet('rp',`${shHead('Bar Replay')}
+    <p class="note">Trade a real past day candle by candle, without seeing what comes next. Replay trades don't touch your balance.</p>
+    <div class="flabel">COIN</div>
+    <div class="capchips c3" id="rpCoins">${coins.map(c=>`<button data-rpcoin="${c}" class="${c===sel?'on':''}">${c.replace('USDT','')}${can('replay',c)?'':'<i class="lk-chip">PRO</i>'}</button>`).join('')}</div>
+    <div class="flabel">START FROM</div>
+    <div style="display:flex;gap:8px"><input type="date" id="rpDate" min="${minD}" max="${maxD}" value="${RP.lastDate||maxD}" style="flex:1.4"><input type="time" id="rpTimeIn" value="${RP.lastTime||'09:00'}" style="flex:1"></div>
+    <div class="flabel">TRADE SIZE</div>
+    <div class="capchips c3">${[100,1000,10000].map(a=>`<button data-rpsize="${a}" class="${RP.size===a?'on':''}">$${a.toLocaleString('en-US')}</button>`).join('')}</div>
+    <button class="btn acc big" id="rpGo">Start replay</button>
+    <button class="btn ghost" id="rpRandom">Random day</button>
+    <p class="pl-legal">Data: ${first} to ${last}, 1-minute candles. Change candle size and use any indicator or drawing tool while you replay.</p>`);
+}
+async function rpStart(sym,t0){
+  if(!can('replay',sym)){paywall('replay');return;}
+  const ix=await rpIndex(), months=(ix.coins[sym]||[]).slice().sort();
+  const ym=ymOf(t0), i=months.indexOf(ym);
+  if(i<0){toast('No past data for that date','err');return;}
+  toast('Loading past prices…','info');
+  let data=[];
+  try{
+    if(i>0) data=data.concat(await rpMonth(sym,months[i-1]));
+    data=data.concat(await rpMonth(sym,ym));
+  }catch(e){toast('Could not load the past prices','err');return;}
+  let k=data.findIndex(c=>c.t>=t0); if(k<0){toast('No past data for that time','err');return;}
+  k=Math.max(k,60);
+  closeSheet();
+  if(ch.sym!==sym) setChartSym(sym);
+  Object.assign(RP,{on:true,sym,data,months,loadedTo:i,cur:k,startPx:data[k].c,playing:false,agg:{},pos:null,trades:[]});
+  ch.range=PREF.range='';ch.fit=false;ch.barW=7;ch.offset=-6;ch.tool='cursor';ch.draft=null;
+  go('chart'); $('#rpBar').hidden=false; document.body.classList.add('replaying');
+  rpUI(); syncChartControls(); dirty(); renderChartPos(true);
+  toast('Replay started. Tap ▶ to play or ⏭ for one candle.','info');
+}
+async function rpMore(){
+  if(RP.loading||RP.loadedTo>=RP.months.length-1) return;
+  RP.loading=true;
+  try{const nx=await rpMonth(RP.sym,RP.months[RP.loadedTo+1]);RP.data=RP.data.concat(nx);RP.loadedTo++;}catch(e){}
+  RP.loading=false;
+}
+function rpStep(n){
+  if(!RP.on) return;
+  const ms=tfMs(ch.tf), D=RP.data;
+  for(let j=0;j<(n||1);j++){
+    const b=Math.floor(D[RP.cur].t/ms)*ms;
+    let c=RP.cur+1; while(c<D.length&&Math.floor(D[c].t/ms)*ms===b) c++;
+    if(c>=D.length){ if(RP.loadedTo<RP.months.length-1){rpMore();break;} RP.cur=D.length-1; rpPause(); toast('End of the past data for this coin','info'); break; }
+    while(c+1<D.length&&Math.floor(D[c+1].t/ms)*ms===Math.floor(D[c].t/ms)*ms&&false) c++;
+    RP.cur=c;
+  }
+  if(D.length-RP.cur<3000) rpMore();
+  rpCheckPos(); rpUI(); dirty();
+}
+function rpPlay(){ if(RP.playing){rpPause();return;} RP.playing=true; clearInterval(RP.timer); RP.timer=setInterval(()=>rpStep(1),Math.round(1000/RP.speed)); rpUI(); }
+function rpPause(){ RP.playing=false; clearInterval(RP.timer); RP.timer=null; rpUI(); }
+function rpUI(){
+  if(!RP.on) return;
+  $('#rpClock').textContent=rpClockTxt();
+  $('#rpSpeed').textContent=RP.speed+'×';
+  $('#rpPlayIco').setAttribute('d',RP.playing?'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z':'M7 5l12 7-12 7z');
+  $('#rpPlay').setAttribute('aria-label',RP.playing?'Pause':'Play');
+  renderChartPos(true);
+}
+function rpTrade(side){
+  const px=rpPx(), dir=side==='BUY'?1:-1, fee=0.0005;
+  if(RP.pos&&Math.sign(RP.pos.qty)!==dir){rpClose('Closed');return;}
+  const q=RP.size/px;
+  if(!RP.pos) RP.pos={qty:q*dir,avg:px,fees:RP.size*fee};
+  else{const tq=Math.abs(RP.pos.qty)+q;RP.pos.avg=(RP.pos.avg*Math.abs(RP.pos.qty)+px*q)/tq;RP.pos.qty=tq*dir;RP.pos.fees+=RP.size*fee;}
+  toast(`Replay ${side==='BUY'?'long':'short'} $${RP.size.toLocaleString('en-US')} @ ${f2(px)}`); renderChartPos(true); dirty();
+}
+function rpClose(why){
+  const p=RP.pos; if(!p) return; const px=rpPx(), q=Math.abs(p.qty), d=Math.sign(p.qty);
+  const fees=p.fees+q*px*0.0005, pnl=(px-p.avg)*q*d-fees;
+  RP.trades.push({dir:d>0?'LONG':'SHORT',entry:p.avg,exit:px,pnl,why});
+  RP.pos=null; toast(`Replay trade closed: ${sinr(pnl)}`,pnl>=0?'ok':'err'); renderChartPos(true); dirty();
+}
+function rpCheckPos(){}
+function rpUpnl(){const p=RP.pos;if(!p)return 0;return (rpPx()-p.avg)*p.qty-p.fees;}
+function rpEnd(summary){
+  if(!RP.on) return;
+  rpPause(); if(RP.pos) rpClose('Replay ended');
+  const T=RP.trades, w=T.filter(t=>t.pnl>0), tot=T.reduce((a,t)=>a+t.pnl,0), sym=RP.sym;
+  RP.on=false; RP.data=null; RP.agg={}; $('#rpBar').hidden=true; document.body.classList.remove('replaying');
+  syncChartControls(); dirty(); renderChartPos(true); renderChartHead();
+  if(summary&&T.length){const r=(k,v,c='')=>`<div class="r"><span>${k}</span><span class="${c}">${v}</span></div>`;
+    openSheet('rpdone',`${shHead('Replay summary')}<div class="sum">${r('Coin',sym)}${r('Trades',T.length)}${r('Win rate',Math.round(w.length/T.length*100)+'%')}${r('<b>Result after fees</b>',`<b>${sinr(tot)}</b>`,cls(tot))}</div><div class="list">${T.slice().reverse().map(t=>`<div class="ord"><div><b>${t.dir}</b> <span class="mut num">${f2(t.entry)} → ${f2(t.exit)}</span></div><b class="num ${cls(t.pnl)}">${sinr(t.pnl)}</b></div>`).join('')}</div><p class="note">Replay results are practice only and don't change your balance.</p><button class="btn acc big" data-rpagain>Replay another day</button>`);}
+}
+
 /* ================= charges breakdown ================= */
 function openCharges(kind,i){
   const r=(k,v,c='')=>`<div class="r"><span>${k}</span><span class="${c}">${v}</span></div>`;
@@ -2357,6 +2509,14 @@ function tx(x,y,s,col=CM,a='start',sz=11,wt=600){return `<text x="${x}" y="${y}"
 const sv=(inner,h=170)=>`<svg viewBox="0 0 320 ${h}" class="lsvg" role="img">${inner}</svg>`;
 const lead=(x1,y,x2)=>`<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="${CM}" stroke-dasharray="2 3"/>`;
 const SVG={
+trendlines:sv(`<line x1="0" y1="154" x2="320" y2="32" stroke="${CB}" stroke-width="2"/><line x1="0" y1="129" x2="320" y2="7" stroke="${CB}" stroke-width="1.6" stroke-dasharray="5 4"/><polyline points="10,150 50,110 75,128 120,80 145,98 195,52 220,70 270,24 300,40" fill="none" stroke="${CT}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="10" cy="150" r="4" fill="${CU}"/><circle cx="75" cy="128" r="4" fill="${CU}"/><circle cx="145" cy="98" r="5" fill="${CA}"/>`+tx(150,118,'3rd touch: entry',CA,'start',10,800)+tx(300,74,'Trend line',CB,'end',10,700)+tx(120,40,'Channel top',CB,'start',10,700)+tx(14,170,'Touch 1',CU,'start',10,700)+tx(70,145,'Touch 2',CU,'middle',10,700),176),
+ fib:sv(`${[[0,'0%'],[0.236,'23.6%'],[0.382,'38.2%'],[0.5,'50%'],[0.618,'61.8%'],[1,'100%']].map(([f,l])=>{const y=20+130*f;return `<line x1="20" x2="282" y1="${y}" y2="${y}" stroke="${f===0.618?CA:CM}" stroke-width="${f===0.618?2:1}" stroke-dasharray="${f===0||f===1?'':'4 3'}"/>`+tx(316,y+4,l,f===0.618?CA:CM,'end',10,700);}).join('')}<polyline points="20,150 60,110 90,122 140,62 200,20 226,52 246,92 258,100 270,72 280,46" fill="none" stroke="${CT}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="258" cy="100" r="5" fill="${CA}"/>`+tx(24,166,'Swing low',CU,'start',10,800)+tx(196,14,'Swing high',CD,'middle',10,800)+tx(250,120,'Bounce at 61.8%',CA,'end',10,800),176),
+ sizing:sv(`<rect x="6" y="40" width="92" height="64" rx="12" fill="none" stroke="${CB}" stroke-width="2"/><rect x="114" y="40" width="92" height="64" rx="12" fill="none" stroke="${CD}" stroke-width="2"/><rect x="222" y="40" width="92" height="64" rx="12" fill="${CU}" opacity=".16" stroke="${CU}" stroke-width="2"/>`+tx(52,64,'Risk per trade','#8B98AD','middle',10,700)+tx(52,88,'₹1,000',CT,'middle',16,800)+tx(106,78,'÷',CT,'middle',18,800)+tx(160,64,'Stop distance','#8B98AD','middle',10,700)+tx(160,88,'₹20',CT,'middle',16,800)+tx(214,78,'=',CT,'middle',18,800)+tx(268,64,'Quantity','#8B98AD','middle',10,700)+tx(268,88,'50 shares',CU,'middle',15,800)+tx(52,126,'₹1,00,000 × 1%',CM,'middle',10,600)+tx(160,126,'1,500 − 1,480',CM,'middle',10,600)+tx(268,126,'Max loss ₹1,000',CM,'middle',10,600),140),
+ charges:sv(`${[['Profit before charges',500,CU],['Brokerage',-40,CD],['STT',-25,CD],['Other taxes and fees',-17,CD],['Profit you keep',418,CU]].map(([l,v,c],i)=>{const y=14+i*30,w=Math.abs(v)/500*200;return tx(4,y+13,l,CT,'start',10,700)+`<rect x="116" y="${y+2}" width="${Math.max(4,w)}" height="16" rx="4" fill="${c}" opacity="${i===4?1:.85}"/>`+tx(122+Math.max(4,w),y+14,(v<0?'−':'')+'₹'+Math.abs(v),c,'start',10,800);}).join('')}`,166),
+ leverage:sv(`${[['1×','−10%',26,CB],['5×','−50%',130,CA],['10×','−100%  Liquidated',262,CD]].map(([l,v,w,c],i)=>{const y=40+i*38;return tx(8,y+15,l,CT,'start',13,800)+`<rect x="44" y="${y}" width="${w}" height="22" rx="6" fill="${c}" opacity=".85"/>`+tx(Math.min(300,52+w),y+15,v,w>200?'#1A1204':c,w>200?'end':'start',10,800);}).join('')}`+tx(160,20,'Price falls 10%: what happens to your margin',CT,'middle',11,800),162),
+ mtf:sv(`<rect x="4" y="20" width="96" height="110" rx="10" fill="none" stroke="${CM}" stroke-opacity=".5"/><rect x="112" y="20" width="96" height="110" rx="10" fill="none" stroke="${CM}" stroke-opacity=".5"/><rect x="220" y="20" width="96" height="110" rx="10" fill="none" stroke="${CA}" stroke-width="2"/><polyline points="14,116 36,96 50,104 70,74 80,82 92,46" fill="none" stroke="${CU}" stroke-width="2.5" stroke-linejoin="round"/><polyline points="122,46 142,66 154,58 172,88 184,80 198,104" fill="none" stroke="${CD}" stroke-width="2.5" stroke-linejoin="round"/><polyline points="230,70 248,96 260,104 272,92 284,100 306,52" fill="none" stroke="${CT}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="272" cy="92" r="5" fill="${CA}"/>`+tx(52,148,'1 day: trend up',CU,'middle',10,800)+tx(160,148,'1 hour: pullback',CD,'middle',10,800)+tx(268,148,'5 min: entry',CA,'middle',10,800)+tx(106,80,'→',CM,'middle',14,800)+tx(214,80,'→',CM,'middle',14,800),156),
+ funding:sv(`<rect x="10" y="44" width="100" height="70" rx="14" fill="${CU}" opacity=".16" stroke="${CU}" stroke-width="2"/><rect x="210" y="44" width="100" height="70" rx="14" fill="${CD}" opacity=".16" stroke="${CD}" stroke-width="2"/>`+tx(60,84,'Longs',CU,'middle',15,800)+tx(260,84,'Shorts',CD,'middle',15,800)+`<path d="M116 66 L200 66" stroke="${CA}" stroke-width="2.5" marker-end="url(#ah)"/><path d="M204 94 L120 94" stroke="${CM}" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah2)"/><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${CA}"/></marker><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${CM}"/></marker></defs>`+tx(160,58,'Funding > 0',CA,'middle',10,800)+tx(160,112,'Funding < 0',CM,'middle',10,700)+tx(160,24,'Paid every 8 hours on perpetual futures',CT,'middle',11,800)+tx(160,140,'The side paying is the crowded side',CM,'middle',10,600),150),
+ replay:sv(`${[[20,96,80,120,90],[44,90,70,104,76],[68,78,60,96,64],[92,66,54,84,80],[116,80,62,92,70],[140,70,50,78,56],[164,58,44,70,48]].map(([x,o,h,l,c])=>cdl(x,o,h,l,c,13)).join('')}<line x1="182" x2="182" y1="14" y2="140" stroke="${CA}" stroke-width="2" stroke-dasharray="4 3"/>${[204,228,252,276,300].map(x=>`<rect x="${x-7}" y="44" width="14" height="44" rx="3" fill="none" stroke="${CM}" stroke-dasharray="3 3" opacity=".7"/>`).join('')}`+tx(252,110,'? hidden future',CM,'middle',11,700)+tx(182,156,'Now',CA,'middle',11,800)+tx(90,156,'Real past candles',CT,'middle',11,700)+`<circle cx="300" cy="140" r="13" fill="${CA}"/><path d="M296 133 L307 140 L296 147z" fill="#1A1204"/>`,166),
  anatomy:sv(cdl(80,122,22,150,52,30)+lead(98,22,128)+tx(132,26,'High')+lead(98,52,128)+tx(132,56,'Close',CT)+lead(98,122,128)+tx(132,126,'Open',CT)+lead(98,150,128)+tx(132,154,'Low')+tx(80,91,'Body','#03150E','middle',10,800)+tx(58,40,'Wick','#8B98AD','end',10)+
    cdl(228,52,26,148,118,30)+lead(246,26,268)+tx(272,30,'High')+lead(246,52,268)+tx(272,56,'Open',CT)+lead(246,118,268)+tx(272,122,'Close',CT)+lead(246,148,268)+tx(272,152,'Low')+tx(80,168,'Green: close > open',CU,'middle',10,700)+tx(228,168,'Red: close < open',CD,'middle',10,700),174),
  trend:sv(`<polyline points="16,140 56,100 80,118 124,70 148,92 196,44 220,64 270,18" fill="none" stroke="${CT}" stroke-width="2.5" stroke-linejoin="round"/><path d="M16,152 C80,134 140,112 200,84 S280,48 304,38" fill="none" stroke="${CA}" stroke-width="2" stroke-dasharray="5 4"/>`+tx(56,90,'H','#8B98AD','middle',11,800)+tx(124,60,'HH',CU,'middle',11,800)+tx(196,34,'HH',CU,'middle',11,800)+tx(270,12,'HH',CU,'middle',11,800)+tx(80,134,'HL',CB,'middle',11,800)+tx(148,108,'HL',CB,'middle',11,800)+tx(220,80,'HL',CB,'middle',11,800)+tx(304,58,'50 EMA',CA,'end',10,700),160),
@@ -2379,15 +2539,23 @@ const LESSONS=[
  {id:'sr',t:'Support and resistance',tag:'Price action',m:5,svg:'sr',b:`<p><b>Support</b> is a zone where falling price repeatedly stalls and turns up, because buyers are waiting there. <b>Resistance</b> is a zone where rising price repeatedly stalls.</p><ul><li>The more often a level has been tested, the more significant it is.</li><li>Once broken, levels tend to switch roles: former resistance becomes support.</li><li>Treat levels as <b>zones</b>, not exact lines. Price will overshoot slightly.</li></ul><div class="box">Practice: select the horizontal line tool and mark the last two or three swing lows. That is your support zone.</div>`,q:{q:'When resistance breaks, what does it often become?',o:['Support','Irrelevant','A target'],a:0,w:'This is called role reversal. After a breakout, price often retests the old resistance as support before continuing.'},tr:{l:'Use the horizontal line tool',go:'chart',set:{tool:'h',tf:'15m'}}},
  {id:'patterns',t:'Four essential candle patterns',tag:'Price action',m:5,svg:'patterns',b:`<ul><li><b>Hammer</b>: appears after a decline. Small body at the top, lower wick at least twice the body. Suggests a reversal higher.</li><li><b>Bullish engulfing</b>: a large green candle whose body fully covers the previous red body. Buyers have taken control.</li><li><b>Doji</b>: open and close are nearly equal. The market is undecided; after an extended trend, it is a warning sign.</li><li><b>Shooting star</b>: appears after a rally. Long upper wick, small body at the bottom. Suggests a reversal lower.</li></ul><div class="box">A pattern alone is not a signal. It matters when it forms at a support or resistance zone.</div>`,q:{q:'Where is a hammer most meaningful?',o:['At a support zone after a decline','Anywhere on the chart','In the middle of a range'],a:0,w:'Location is what gives a pattern meaning. A hammer at support shows buyers defending that level.'},tr:{l:'Look for patterns on the chart',go:'chart',set:{type:'candle',tf:'15m'}}},
  {id:'chartpat',t:'Breakouts, double tops and flags',tag:'Patterns',m:5,svg:'chartpat',b:`<ul><li><b>Breakout</b>: a strong candle <b>closes</b> above resistance on rising volume. Place the stop below the breakout candle's low. Waiting for the close helps avoid false breakouts.</li><li><b>Double top (M)</b>: price is rejected twice at the same high. A break of the neckline is bearish.</li><li><b>Double bottom (W)</b>: the mirror image, and bullish.</li><li><b>Bull flag</b>: a sharp rally (the pole) followed by a small downward channel. A break above the channel signals continuation.</li></ul>`,q:{q:'What is a simple way to avoid false breakouts?',o:['Wait for a candle to close beyond the level','Enter on the first tick through the level','Remove the stop loss'],a:0,w:'A wick can pierce a level and reverse. A close beyond it confirms buyers held the level.'},tr:{l:'Try the trend line tool',go:'chart',set:{tool:'t',tf:'15m'}}},
+ {id:'trendlines',t:'Drawing trend lines and channels',tag:'Tools',m:4,svg:'trendlines',b:`<ul><li><b>Connect the lows</b> in an uptrend, or the highs in a downtrend. Two touches draw a line; a third touch confirms it.</li><li><b>Draw a channel</b> by copying the line onto the opposite swings. Price often moves between the two lines.</li><li><b>Trade the third touch</b>: a bounce from a confirmed trend line, with a stop just beyond it, gives a small, clear risk.</li><li><b>A clean break</b> of the line, especially on high volume, warns that the trend may be ending.</li><li>Use candle bodies or wicks, but be consistent. Don't force a line through every candle.</li></ul>`,q:{q:'How many touches confirm a trend line?',o:['One','Two draw it, a third confirms it','Five or more'],a:1,w:'Any two points make a line. The third touch shows the market respects it.'},tr:{l:'Draw a trend line',go:'chart',set:{tool:'trend'}}},
+ {id:'fib',t:'Fibonacci retracement',tag:'Tools',m:4,svg:'fib',b:`<ul><li><b>What it shows</b>: after a strong move, price often pulls back part of the way before continuing. Fibonacci levels mark common pullback depths: 23.6%, 38.2%, 50% and 61.8%.</li><li><b>How to draw it</b>: in an uptrend, drag from the swing low to the swing high. In a downtrend, from the swing high to the swing low.</li><li><b>The golden zone</b>: 50% to 61.8% is where many traders look for a bounce, especially when it lines up with support or a moving average.</li><li><b>Not magic</b>: treat a level as an area to watch, and wait for a candle signal before entering.</li></ul>`,q:{q:'In an uptrend, where do you draw the Fibonacci tool?',o:['From the swing high to the swing low','From the swing low to the swing high','From today\'s open to the close'],a:1,w:'Drawing from the low to the high shows how far the pullback has retraced the up move.'},tr:{l:'Try the Fibonacci tool',go:'chart',set:{tool:'fib'}}},
  {id:'indicators',t:'Indicators: EMA, RSI, MACD, VWAP',tag:'Indicators',m:6,svg:'indicators',b:`<ul><li><b>EMA 20 / 50</b>: price above the EMA indicates an upward bias. The 20 EMA crossing above the 50 (a golden cross) signals a momentum shift.</li><li><b>RSI 14</b>: ranges from 0 to 100. Above 70 is overbought, below 30 oversold. In strong trends RSI can stay above 70 for long periods, so it is not a sell signal by itself.</li><li><b>MACD</b>: the MACD line crossing above its signal line with a rising histogram indicates improving momentum.</li><li><b>VWAP</b>: the volume-weighted average price for the session. Price above VWAP indicates buyers are in control.</li><li><b>Bollinger Bands</b>: narrowing bands (a squeeze) often precede a large move.</li></ul><div class="box">Indicators lag price. Read price action first and use indicators for confirmation.</div>`,q:{q:'RSI is at 75 during a strong uptrend. Should you short immediately?',o:['Yes, overbought means a fall is certain','No. RSI can stay elevated in strong trends; wait for confirmation','RSI never goes above 70'],a:1,w:'Overbought does not mean price must fall. Consider a short only when structure breaks, such as a lower high.'},tr:{l:'Add RSI and MACD to the chart',go:'chart',set:{ind:{rsi:true,macd:true,ema20:true}}}},
  {id:'volume',t:'Volume: measuring conviction',tag:'Indicators',m:3,svg:'volume',b:`<p><b>Volume</b> is the number of shares traded during a candle.</p><ul><li>A breakout on high volume is more likely to be genuine.</li><li>A breakout on low volume carries a higher risk of failure.</li><li>In a healthy uptrend, volume expands on up moves and contracts on pullbacks.</li><li>An extreme volume spike often marks the exhaustion of a trend.</li></ul>`,q:{q:'Price breaks out, but volume is very low. What does that suggest?',o:['The move is certain to continue','A higher risk of a false breakout','Volume is irrelevant'],a:1,w:'Without broad participation, breakouts frequently fail and fall back into the range.'},tr:{l:'Enable volume on the chart',go:'chart',set:{ind:{vol:true}}}},
  {id:'orders',t:'Order types: Market, Limit, SL-M',tag:'Execution',m:5,svg:'orders',b:`<ul><li><b>Market</b>: executes immediately at the current price.</li><li><b>Limit</b>: executes only at your price or better. Buy limits sit below LTP; sell limits above.</li><li><b>SL-M</b>: becomes a market order once the trigger price is touched. Used for breakout entries.</li><li><b>Stop loss and target</b>: attach them to an order and the position exits automatically when either is hit.</li><li><b>MIS</b> (Intraday): lower margin, roughly 5× leverage. Real brokers square these positions off at about 15:20 IST, and Teji's live mode does the same.</li><li><b>CNC</b> (Delivery): requires full payment; short selling is not allowed. These stocks appear under Portfolio → Holdings.</li><li><b>NRML</b>: carry-forward product for futures and options.</li></ul><p class="mut">Teji charges what a real discount broker would: brokerage, STT, exchange charges, SEBI fee, stamp duty and GST. Tap any order in Orders, or any trade in Journal, to see the full breakdown.</p>`,q:{q:'The price is 1,500 and you want to buy at 1,480. Which order type?',o:['Market','Buy limit at 1,480','SL-M buy at 1,480'],a:1,w:'A limit order fills only at 1,480 or lower.'},tr:{l:'Open the order ticket',go:'order'}},
  {id:'setup',t:'Taking a trade: a 6-step checklist',tag:'Strategy',m:6,svg:'risk',b:`<ol><li><b>Trend</b>: what is the direction on the 1H chart?</li><li><b>Level</b>: is price near support, resistance or a key EMA?</li><li><b>Trigger</b>: is there a pattern, breakout or decisive candle close?</li><li><b>Stop loss</b>: where is the idea proven wrong? Place it just beyond that level.</li><li><b>Target</b>: the next opposing level, with at least 2:1 reward to risk.</li><li><b>Size</b>: quantity = rupee risk ÷ (entry − stop).</li></ol><div class="box">Example: RELIANCE prints a hammer at 1,480 support. Entry 1,486, stop 1,474 (₹12 risk per share), target 1,510 (₹24, or 2:1). With ₹10 lakh capital, 1% risk is ₹10,000, so the quantity is 833 shares.</div><p>Once the order is placed, follow the plan. Never move a stop further away from your entry.</p>`,q:{q:'Where should a stop loss go?',o:['Just beyond the level where the trade idea is invalidated','Always ₹1 below entry','A stop loss is not necessary'],a:0,w:'A stop is a logical point, not an arbitrary number. A stop below support means: if support breaks, the idea was wrong.'},tr:{l:'Practise in the order ticket',go:'order'}},
+ {id:'mtf',t:'Multi-timeframe analysis',tag:'Strategy',m:4,svg:'mtf',b:`<ul><li><b>Top-down</b>: decide the trend on a higher timeframe (1 day or 4 hours), find the setup on a middle one (1 hour), and time the entry on a lower one (5 or 15 minutes).</li><li><b>Trade with the bigger trend</b>: a pullback on the 1-hour chart inside a 1-day uptrend is a buying opportunity, not a reason to short.</li><li><b>Fewer false signals</b>: lower timeframes are noisy. The higher timeframe filters out trades against the main direction.</li><li>Use the candle-size buttons above the chart to switch timeframes quickly.</li></ul>`,q:{q:'The 1-day trend is up and the 1-hour chart is pulling back. What is the usual plan?',o:['Short the pullback','Look for a long entry when the pullback ends','Ignore the daily chart'],a:1,w:'Trading in the direction of the higher timeframe usually gives better odds.'},tr:{l:'Open the 1-hour chart',go:'chart',set:{tf:'1H'}}},
  {id:'risk',t:'Risk management: the 1% rule',tag:'Strategy',m:5,svg:'',b:`<ul><li><b>The 1% rule</b>: risk no more than 1–2% of capital on a single trade. Ten consecutive losses then cost about 10%.</li><li><b>With 2:1 reward to risk</b>, a 40% win rate is profitable: over 10 trades, 4 × 2R − 6 × 1R = <b>+2R</b>.</li><li><b>Position size</b> = (capital × risk %) ÷ (entry − stop).</li><li><b>Daily loss limit</b>: set one, for example 3%. When it is hit, stop trading for the day.</li><li><b>Leverage</b> amplifies losses as much as gains. At 5× intraday leverage, losses accrue five times faster.</li></ul><div class="box">Use the position size calculator below, or the "risk 1%" link in the order ticket.</div>`,q:{q:'Capital ₹5,00,000, risk 1%, entry 200, stop 195. What quantity?',o:['1,000','500','2,500'],a:0,w:'Risk = ₹5,000. Risk per share = ₹5. Quantity = 5,000 ÷ 5 = 1,000.'},tr:{l:'Open the calculator',go:'calc'}},
+ {id:'sizing',t:'Position sizing: how much to buy',tag:'Strategy',m:4,svg:'sizing',b:`<p>Size every trade from your <b>risk</b>, not from how confident you feel.</p><ol><li>Decide your risk per trade, for example 1% of capital. On ₹1,00,000 that is ₹1,000.</li><li>Find the stop distance: entry minus stop loss. Entry 1,500 with a stop at 1,480 is ₹20 per share.</li><li>Quantity = risk ÷ stop distance = 1,000 ÷ 20 = <b>50 shares</b>.</li></ol><p>A wider stop means fewer shares, and a tighter stop means more. Either way, a stopped-out trade costs the same ₹1,000. Remember to allow for charges too.</p>`,q:{q:'Risk ₹600, entry 300, stop 294. How many shares?',o:['60','100','200'],a:1,w:'Stop distance is ₹6, so 600 ÷ 6 = 100 shares.'},tr:{l:'Open the position calculator',go:'calc'}},
+ {id:'charges',t:'Charges: the hidden cost of trading',tag:'Execution',m:3,svg:'charges',b:`<ul><li><b>Every order costs money</b>: brokerage, STT, exchange charges, SEBI fee, stamp duty and GST. Selling delivery shares also adds a DP charge.</li><li><b>Small trades suffer most</b>: a flat ₹20 brokerage is tiny on ₹5 lakh but large on ₹5,000.</li><li><b>Overtrading adds up</b>: ten quick intraday trades a day can cost more in charges than they make.</li><li><b>Know your break-even</b>: price must move enough to cover buy and sell charges before you make any profit. The order ticket shows the total.</li><li>Tap any trade in your Journal to see exactly what it cost.</li></ul>`,q:{q:'Why do frequent small trades often lose money?',o:['Charges eat a large share of small profits','Brokers block small trades','Small trades cannot make profit'],a:0,w:'Fixed costs like brokerage take a bigger bite out of small trades.'},tr:{l:'See charges in your journal',go:'journal'}},
  {id:'options',t:'Options basics: calls, puts, strikes',tag:'F&O',m:6,svg:'options',b:`<ul><li><b>Call (CE)</b>: gains when the underlying rises. <b>Put (PE)</b>: gains when it falls.</li><li><b>Strike</b>: the contract's reference price. <b>Premium</b>: the price the buyer pays for the option.</li><li><b>Lot size</b>: options trade in lots. NIFTY is 65 and BANKNIFTY is 30, the NSE sizes since January 2026. NSE revises lot sizes periodically.</li><li><b>ATM</b>: strike near the spot. <b>ITM</b>: has intrinsic value. <b>OTM</b>: time value only.</li><li><b>Buyers</b> risk only the premium and have open-ended upside, but time decay works against them.</li><li><b>Sellers</b> collect premium, carry larger risk and post higher margin.</li><li>At expiry, OTM options are worth zero. NIFTY has weekly expiries every Tuesday; BANKNIFTY expires monthly on the last Tuesday.</li></ul>`,q:{q:'NIFTY is at 25,800. What is the 26,000 CE?',o:['In the money','Out of the money','At the money'],a:1,w:'A call is in the money only when spot is above the strike. 25,800 is below 26,000, so it is out of the money.'},tr:{l:'Open the option chain',go:'options'}},
  {id:'greeks',t:'Greeks: Delta, Theta, IV',tag:'F&O',m:5,svg:'greeks',b:`<ul><li><b>Delta (Δ)</b>: how much the premium moves for a ₹1 move in the underlying. ATM options have a delta near 0.5. The chain shows delta under each LTP.</li><li><b>Theta</b>: daily time decay. It accelerates as expiry approaches, which is why option buyers need the move to happen quickly.</li><li><b>IV (implied volatility)</b>: how much movement the market expects. Higher IV means more expensive premiums. IV typically collapses after results or major events.</li></ul><div class="box">Experiment (simulated mode): buy an OTM option, set speed to 300×, and watch the premium decay while NIFTY moves sideways.</div>`,q:{q:'All else equal, what happens to an OTM option premium as expiry approaches?',o:['It rises','It falls quickly (theta decay)','It stays the same'],a:1,w:'An OTM option holds only time value, and that value moves toward zero as time runs out.'},tr:{l:'See delta in the option chain',go:'options'}},
  {id:'crypto',t:'Crypto basics: spot, futures, 24×7',tag:'Crypto',m:4,svg:'',b:`<ul><li><b>24×7 market</b>: crypto never closes, so prices move on weekends and at night. Plan when you will and will not trade.</li><li><b>USDT pairs</b>: BTC/USDT is priced in Tether, a dollar-pegged stablecoin. Teji's crypto part uses a separate $10,000 virtual wallet.</li><li><b>Spot</b>: you buy the actual coin with full payment. You can only sell what you own.</li><li><b>Futures</b>: pick leverage from 1× to 100× with the slider in the order ticket, and go long or short. At 10× you post 10% margin, and a 10% move against you liquidates the position. The ticket and chart show the exact liquidation price, so keep your stop loss well before it.</li><li><b>Fees</b>: like real exchanges, Teji charges 0.1% on spot and 0.05% on futures market orders (0.02% for limit orders). If a futures position is liquidated, the margin left over is taken as a liquidation fee.</li><li><b>Volatility</b>: Bitcoin often moves 2–5% in a day and smaller coins far more. Size positions smaller than you would for stocks.</li></ul><div class="box">In India, crypto gains are taxed at 30% with 1% TDS on transfers. Check current rules before trading real money.</div>`,q:{q:'With 10× futures leverage, roughly what move against you wipes out your margin?',o:['1%','10%','50%'],a:1,w:'At 10× leverage your margin is 10% of the position, so a 10% adverse move consumes all of it.'},tr:{l:'Practise on the chart',go:'chart'}},
+ {id:'leverage',t:'Leverage and liquidation',tag:'Crypto',m:4,svg:'leverage',b:`<ul><li><b>Leverage</b> lets you control a bigger position with less money. At 10×, $100 of margin controls $1,000 of crypto.</li><li><b>It multiplies losses too</b>: a 10% move against a 10× position wipes out the whole margin.</li><li><b>Liquidation</b>: before that happens, the exchange closes your position at the liquidation price and keeps what margin is left as a fee.</li><li><b>Stay safe</b>: use low leverage, always set a stop loss well before the liquidation price, and never put all your capital in one trade.</li></ul>`,q:{q:'At 20× leverage, roughly how far must price move against you to lose your margin?',o:['About 5%','About 20%','About 50%'],a:0,w:'100% ÷ 20 = 5%. Higher leverage means a smaller move wipes you out.'},tr:{l:'Open the order ticket',go:'order'}},
+ {id:'funding',t:'Perpetual futures and funding',tag:'Crypto',m:3,svg:'funding',b:`<ul><li><b>Perpetual futures</b> never expire. To keep their price close to the spot price, exchanges use a <b>funding rate</b>.</li><li><b>Positive funding</b>: longs pay shorts, usually every 8 hours. It means the market is crowded with buyers.</li><li><b>Negative funding</b>: shorts pay longs, meaning the market is crowded with sellers.</li><li><b>Why it matters</b>: holding a leveraged position for days adds funding cost, and extreme funding often comes before sharp reversals.</li><li>Teji does not charge funding yet, so remember this cost when you trade real futures.</li></ul>`,q:{q:'Funding is strongly positive. What does that tell you?',o:['Shorts are crowded','Longs are crowded and pay shorts','The coin will rise for sure'],a:1,w:'Positive funding means longs pay shorts, which happens when many traders are long.'}},
  {id:'psych',t:'Trading psychology and journaling',tag:'Mindset',m:4,svg:'',b:`<ul><li><b>FOMO</b>: chasing a move after it has run. If it is not in your plan, let it go; another setup will come.</li><li><b>Revenge trading</b>: sizing up immediately after a loss. It is one of the fastest ways to damage an account.</li><li><b>Overtrading</b>: two or three quality setups a day are enough. Watch how the ₹20 charges accumulate.</li><li><b>Respect your stop</b>: taking small losses is a skill.</li><li><b>Journal</b>: Portfolio → Journal shows win rate, average R and profit factor. After 30 or more trades, review which setups actually work.</li></ul><div class="box">Before trading real money, aim for two to three months of consistently positive paper results.</div>`,q:{q:'After three consecutive losses, what is the best response?',o:['Double the quantity to recover','Take a break and review the journal','Remove the stop on the next trade'],a:1,w:'After a loss, emotion drives decisions. A break and a review help you see the pattern.'},tr:{l:'Open the journal',go:'journal'}},
+ {id:'replay',t:'Practise with Bar Replay',tag:'Practice',m:3,svg:'replay',b:`<p><b>Bar Replay</b> takes you back to a real past day and hides everything after it. You then play the market forward candle by candle and trade it as if it were live.</p><ol><li>Open the chart in Crypto and tap <b>Replay</b>.</li><li>Pick a coin and a date, or tap <b>Random day</b>.</li><li>Tap ⏭ to move one candle, or ▶ to play. Change the speed with 1×, 3× and 10×.</li><li>Use BUY and SELL to trade. Your indicators and drawing tools still work.</li><li>End the replay to see your results. Replay trades never touch your balance.</li></ol><p>Practising a hundred past setups in an evening builds experience much faster than waiting for live ones.</p>`,q:{q:'What does Bar Replay hide from you?',o:['The candles before the start','Everything after the current candle','Your indicators'],a:1,w:'Hiding the future is what makes replay practice honest.'},tr:{l:'Start a replay',go:'replay'}},
 ];
 function renderLearn(){
   const done=LESSONS.filter(l=>PREF.done[l.id]).length;
@@ -2418,6 +2586,7 @@ function doTry(id){
   else if(tr.go==='options') go('options');
   else if(tr.go==='order'){go('chart');openOrder(ch.sym,'BUY');}
   else if(tr.go==='journal'){PREF.pf='jr';go('portfolio');}
+  else if(tr.go==='replay'){go('chart');openReplay();}
   else if(tr.go==='calc'){go('learn');setTimeout(()=>$('#calc').scrollIntoView({behavior:'smooth'}),50);}
 }
 
@@ -2436,6 +2605,10 @@ document.addEventListener('click',e=>{
   if(D.buy){buyPlan(D.buy);return;}
   if(D.period){planPeriod=D.period;openPlans();return;}
   if(D.pick){planPick=D.pick;openPlans();return;}
+  if(D.rpcoin){if(!can('replay',D.rpcoin)){paywall('replay');return;}RP.pick=D.rpcoin;$$('#rpCoins button').forEach(b=>b.classList.toggle('on',b.dataset.rpcoin===D.rpcoin));return;}
+  if(D.rpsize){RP.size=+D.rpsize;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t));return;}
+  if('rpclose' in D){rpClose('Closed');return;}
+  if('rpagain' in D){closeSheet();openReplay();return;}
   if(D.chgo!=null&&!t.matches('button')){openCharges('order',+D.chgo);return;}
   if(D.chgt!=null&&!t.matches('button')){openCharges('trade',+D.chgt);return;}
   if('chgtoggle' in D&&ot){ot.showChg=!ot.showChg;updateOT();return;}
@@ -2445,6 +2618,7 @@ document.addEventListener('click',e=>{
   if(D.watch){toggleWatch(D.watch,D.name,+D.px||0);return;}
   if(D.chart){if(!getInst(D.chart)){if(!LIVE){toast('Opening new symbols needs live data (Teji app or laptop version)','err');return;}addInst(D.chart,{name:D.name,price:+D.px||0});}const box=$('#wRes');if(box&&!box.hidden){box.hidden=true;$('#wSearch').value='';}closeSheet();setChartSym(D.chart);return;}
   if(D.pick){closeSheet();setChartSym(D.pick);return;}
+  if(D.trade&&RP.on&&ch.sym===RP.sym){rpTrade(D.trade);return;}
   if(D.trade){openOrder(ch.sym,D.trade);return;}
   if(D.speed){sim.speed=+D.speed;speedSeg();save();toast(`Market speed ${sim.speed}×${sim.speed>1?': 1 real minute = '+(sim.speed>=60?(sim.speed/60)+(sim.speed>60?' hours':' hour'):sim.speed+' minutes'):''}`,'info');return;}
   if(D.range){closeSheet();ch.range=PREF.range=D.range;ch.tf=PREF.tf=RANGES[D.range].tf;ch.fit=true;save();syncChartControls();dirty();return;}
@@ -2490,6 +2664,17 @@ document.addEventListener('click',e=>{
     case 'indBtn': openInd(); break;
     case 'ivBtn': openSheet('iv',`${shHead('Time range')}<p class="note">Shows this much history and picks a fitting candle size. You can still change the candle size with the buttons.</p><div class="iv-grid">${Object.keys(RANGES).map(r=>`<button data-range="${r}" class="${ch.range===r?'on':''}">${RANGE_NAME[r]}</button>`).join('')}</div>`); break;
     case 'planBtn': openPlans(''); break;
+    case 'rpBtn': if(RP.on){rpEnd(true);} else openReplay(); break;
+    case 'rpExit': rpEnd(true); break;
+    case 'rpPlay': rpPlay(); break;
+    case 'rpStep': rpPause(); rpStep(1); break;
+    case 'rpSpeed': RP.speed=RP.speed===1?3:RP.speed===3?10:1; if(RP.playing){RP.playing=false;rpPlay();} rpUI(); break;
+    case 'rpGo': case 'rpRandom': {
+      const sym=RP.pick; if(!can('replay',sym)){paywall('replay');break;}
+      let t0;
+      if(t.id==='rpRandom'){const ix=RP_INDEX.coins[sym]||[];const ym=ix[Math.floor(Math.random()*ix.length)];const y=+ym.slice(0,4),m=+ym.slice(5,7);const dim=new Date(Date.UTC(y,m,0)).getUTCDate();const day=Math.min(dim-1,4+Math.floor(Math.random()*(dim-5)));t0=Date.UTC(y,m-1,day,Math.floor(Math.random()*20)+1,0);}
+      else{const dv=$('#rpDate').value,tv=$('#rpTimeIn').value||'09:00';if(!dv){toast('Pick a date','err');break;}RP.lastDate=dv;RP.lastTime=tv;t0=new Date(dv+'T'+tv).getTime();}
+      rpStart(sym,t0); break;}
     case 'clearDraw': if(!dList().length){toast('No drawings on this chart','info');break;} pushUndo(); PREF.drawings[ch.sym]=[]; ch.sel=null; ch.draft=null; save(); dirty(); renderDrawBar(); toast('All drawings removed. Tap undo to bring them back.','info'); break;
     case 'drawBtn': if(ch.tool!=='cursor') cancelTool(); else openDrawPalette(); break;
     case 'toolCancel': cancelTool(); break;
@@ -2574,7 +2759,8 @@ document.addEventListener('visibilitychange',()=>{
   if(LIVE){pollQuotes(); if(cur==='chart'){const i=getInst(ch.sym); if(i) loadCandles(i.kind==='opt'?i.und:ch.sym,ch.tf,true);} if(CRYPTO&&(!ws||ws.readyState>1)){wsRetry=0;startStream();}}
 });
 applyNativeEvents(); syncNative();
-window.tejiBack=()=>{if(tourI>=0){endTour();return true;}if(sheetKind){closeSheet();return true;}if(cur==='chart'&&ch.tool!=='cursor'){cancelTool();return true;}if(cur==='chart'&&ch.sel){ch.sel=null;dirty();return true;}if(cur!=='markets'){go('markets');return true;}return false;};
+const _rpBackWrap=()=>{if(RP.on&&!sheetKind){rpEnd(true);return true;}return false;};
+window.tejiBack=()=>{if(tourI>=0){endTour();return true;}if(sheetKind){closeSheet();return true;}if(_rpBackWrap())return true;if(cur==='chart'&&ch.tool!=='cursor'){cancelTool();return true;}if(cur==='chart'&&ch.sel){ch.sel=null;dirty();return true;}if(cur!=='markets'){go('markets');return true;}return false;};
 applyTheme(); renderFeed(); speedSeg(); renderLearn(); go('markets'); hideSplash();
 setInterval(tick,500);
 requestAnimationFrame(loop);
