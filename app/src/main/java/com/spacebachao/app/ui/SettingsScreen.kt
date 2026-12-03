@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.WorkspacePremium
@@ -43,9 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import com.spacebachao.app.AppViewModel
 import com.spacebachao.app.BuildConfig
 import com.spacebachao.app.UiState
-import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.data.Quality
-import com.spacebachao.app.data.Tier
+import com.spacebachao.app.readableSize
 import com.spacebachao.app.wholeGb
 import com.spacebachao.app.ui.theme.LocalPalette
 
@@ -81,23 +81,19 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.gold, modifier = Modifier.size(34.dp))
+            Icon(Icons.Filled.Storage, contentDescription = null, tint = p.gold, modifier = Modifier.size(34.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    when (state.tier) {
-                        Tier.FREE -> "See plans"
-                        else -> "Storage Compressor ${state.tier.label}"
-                    },
+                    state.quotaLeft?.let { "${it.readableSize()} left to compress" } ?: "No limit",
                     style = MaterialTheme.typography.titleMedium,
                     color = p.gold,
                 )
                 Text(
                     when {
-                        state.devBuild -> "Developer build · previewing ${state.tier.label}"
-                        state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
-                        state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Pro+ has no limit"
-                        else -> "Pay once, use forever: more space, all quality modes, longer Bin"
+                        state.devBuild && state.unlimited -> "Developer build · no limit"
+                        state.unlimited -> "Coupon active. Enjoy!"
+                        else -> "Buy more space · pay only for what you compress"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -138,8 +134,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     title = q.label,
                     subtitle = q.description,
                     checked = state.effectiveQuality == q,
-                    locked = !state.tier.atLeast(q.minTier),
-                    lockLabel = q.minTier.label,
+                    locked = false,
+                    lockLabel = null,
                     onClick = { vm.setQuality(q) },
                 )
             }
@@ -153,8 +149,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     title = if (d == 0) "Off" else "$d days",
                     subtitle = if (d == 0) "Space is freed instantly, but originals can't be restored" else null,
                     checked = state.effectiveBinDays == d,
-                    locked = d > state.tier.maxBinDays,
-                    lockLabel = Tier.entries.firstOrNull { it.maxBinDays >= d }?.label,
+                    locked = false,
+                    lockLabel = null,
                     onClick = { vm.setBinDays(d) },
                 )
             }

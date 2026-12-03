@@ -13,19 +13,13 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 
 - **Replace** mode: smaller file takes the original's place, original kept in the Bin (7/15/30 days), one-tap restore. Original file dates are put back so the gallery order doesn't change.
 - **Keep both** mode: smaller copy in `Pictures/StorageCompressor`, `Movies/StorageCompressor` or `Download/StorageCompressor`.
-- **Plans** (Google Play Billing 8, one-time "lifetime" purchases, nothing renews):
-  | | Free | Pro (`storage_pro_lifetime`) | Pro+ (`storage_pro_plus_lifetime`) |
-  |---|---|---|---|
-  | Price | ₹0 | ₹249 once | ₹499 once (₹250 upgrade from Pro: `storage_pro_plus_upgrade`) |
-  | Space you can compress | 5 GB in total | 50 GB every month | No limit |
-  | Quality modes | Balanced | + High quality | + Max saving |
-  | Bin | 7 days | 15 days | 30 days |
+- **Pay per GB** (Google Play Billing 8): 5 GB free, then consumable packs `gb_5` … `gb_200` at ₹7 per GB, picked with a slider. No plans or subscriptions; every feature is free. The balance lives in `quota.xml`, the only file Android backup is allowed to copy.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.
-- Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Pro+" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
+- Test builds (`preview`, `debug`) have a "Preview as No limit / Normal user" switch on the Buy space screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
 
 ## Builds
 GitHub Actions (`.github/workflows/build.yml`) builds on every push to `space-bachao`:
-- `SpaceBachao.apk` – **preview** build (minified like release, signed with the checked-in test key, Pro unlocked). For the developer's phone only.
+- `SpaceBachao.apk` – **preview** build (minified like release, signed with the checked-in test key, no size limit by default). For the developer's phone only.
 - `SpaceBachao-unsigned.aab` – Play Store bundle, signed afterwards with the private upload key (`jarsigner`).
 
 Local build: open in Android Studio, or `./gradlew assemblePreview bundleRelease`.
@@ -34,5 +28,5 @@ To sign the bundle directly, set `SB_KEYSTORE_PATH`, `SB_KEYSTORE_PASSWORD`, `SB
 Targets Android 16 (API 36), min Android 10 (API 29).
 
 ## Play Store
-See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, lifetime purchases, testers, release steps) and `PRIVACY.md`.
+See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, GB packs, testers, release steps) and `PRIVACY.md`.
 Store graphics are in `playstore/`.

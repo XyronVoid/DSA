@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: back up / transfer only the free/bought space balance, nothing else (no photos, no Bin). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="quota.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="quota.xml" />
+    </device-transfer>
+</data-extraction-rules>
