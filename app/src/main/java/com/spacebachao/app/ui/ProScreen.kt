@@ -40,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,13 +80,12 @@ fun openUrl(context: Context, url: String) {
 fun openPlaySubscriptions(context: Context) =
     openUrl(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
 
-/** Plans screen: Free / Pro / Pro+ side by side, monthly or yearly. */
+/** Plans screen: Free / Pro / Pro+ side by side. Monthly plans only. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val activity = context as? Activity
-    var yearly by rememberSaveable { mutableStateOf(false) }
     var picked by remember(paywall.highlight) { mutableStateOf(paywall.highlight ?: Tier.PRO_PLUS) }
     var couponOpen by remember { mutableStateOf(false) }
 
@@ -112,17 +110,18 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         )
         Spacer(Modifier.height(16.dp))
 
-        IOSSegmented(
-            options = listOf("Monthly", "Yearly · save ${savePercent(state)}%"),
-            selected = if (yearly) 1 else 0,
-            onSelect = { yearly = it == 1 },
+        PlanTable(state, picked) { picked = it }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Every plan: photos, videos and PDFs · dates and locations kept · files never leave your phone",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.secondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(14.dp))
-
-        PlanTable(state, yearly, picked) { picked = it }
         Spacer(Modifier.height(18.dp))
 
-        Cta(state, picked, yearly) { plan -> activity?.let { vm.subscribe(it, plan) } }
+        Cta(state, picked) { plan -> activity?.let { vm.subscribe(it, plan) } }
 
         if (paywall.freeItems.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -194,7 +193,6 @@ private fun features(): List<Feature> {
     fun each(f: (Tier) -> Cell) = Tier.entries.map(f)
     fun has(t: Tier, q: Quality) = if (t.atLeast(q.minTier)) Cell.Yes else Cell.No
     return listOf(
-        Feature("Photos, videos and PDFs", each { Cell.Yes }),
         Feature(
             "Space you can compress",
             each {
@@ -208,15 +206,13 @@ private fun features(): List<Feature> {
         Feature("High quality mode", each { has(it, Quality.HIGH) }),
         Feature("Max saving mode", each { has(it, Quality.MAX_SAVING) }),
         Feature("Originals kept in the Bin", each { Cell.Txt("${it.maxBinDays} days") }),
-        Feature("Dates and locations kept", each { Cell.Yes }),
-        Feature("Files never leave your phone", each { Cell.Yes }),
     )
 }
 
 private const val LABEL_WEIGHT = 1.5f
 
 @Composable
-private fun PlanTable(state: UiState, yearly: Boolean, picked: Tier, onPick: (Tier) -> Unit) {
+private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
     val p = LocalPalette.current
     val rows = remember { features() }
     val highlight = p.gradB.copy(alpha = 0.16f)
@@ -237,7 +233,7 @@ private fun PlanTable(state: UiState, yearly: Boolean, picked: Tier, onPick: (Ti
         ) {
             Spacer(Modifier.weight(LABEL_WEIGHT))
             Tier.entries.forEach { t ->
-                val price = priceOf(state, t, yearly)
+                val price = priceOf(state, t)
                 Column(
                     Modifier
                         .weight(1f)
@@ -265,9 +261,6 @@ private fun PlanTable(state: UiState, yearly: Boolean, picked: Tier, onPick: (Ti
                         maxLines = 1,
                     )
                     Text(price.per, style = MaterialTheme.typography.labelMedium, color = p.secondary)
-                    price.perMonth?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall, color = p.accent, maxLines = 1)
-                    }
                 }
             }
         }
@@ -357,13 +350,13 @@ private fun CellView(cell: Cell) {
 
 // ---------- Prices ----------
 
-private class Price(val amount: String, val per: String, val perMonth: String?)
+private class Price(val amount: String, val per: String)
 
-/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees. */
-private fun fallbackRupees(t: Tier, yearly: Boolean): Long = when (t) {
+/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees per month. */
+private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
-    Tier.PRO -> if (yearly) 799 else 99
-    Tier.PRO_PLUS -> if (yearly) 1599 else 199
+    Tier.PRO -> 99
+    Tier.PRO_PLUS -> 199
 }
 
 private fun money(micros: Long, currency: String): String {
@@ -374,32 +367,18 @@ private fun money(micros: Long, currency: String): String {
     return f.format((micros / 1_000_000.0).roundToInt())
 }
 
-private fun priceOf(state: UiState, t: Tier, yearly: Boolean): Price {
+private fun priceOf(state: UiState, t: Tier): Price {
     val currency = state.plans.firstOrNull()?.currency ?: "INR"
-    if (t == Tier.FREE) return Price(money(0, currency), "forever", null)
-    val plan = state.planFor(t, yearly)
-    val micros = plan?.priceMicros ?: (fallbackRupees(t, yearly) * 1_000_000)
-    val cur = plan?.currency ?: "INR"
-    return Price(
-        amount = money(micros, cur),
-        per = if (yearly) "/yr" else "/mo",
-        perMonth = if (yearly) "${money(micros / 12, cur)}/mo" else null,
-    )
-}
-
-private fun savePercent(state: UiState): Int {
-    val m = state.planFor(Tier.PRO_PLUS, false)
-    val y = state.planFor(Tier.PRO_PLUS, true)
-    val monthly = m?.priceMicros ?: (fallbackRupees(Tier.PRO_PLUS, false) * 1_000_000)
-    val year = y?.priceMicros ?: (fallbackRupees(Tier.PRO_PLUS, true) * 1_000_000)
-    if (monthly <= 0) return 0
-    return ((1 - year.toDouble() / (monthly * 12)) * 100).roundToInt().coerceAtLeast(0)
+    if (t == Tier.FREE) return Price(money(0, currency), "forever")
+    val plan = state.planFor(t, yearly = false)
+    val micros = plan?.priceMicros ?: (fallbackRupees(t) * 1_000_000)
+    return Price(amount = money(micros, plan?.currency ?: "INR"), per = "/mo")
 }
 
 // ---------- Button ----------
 
 @Composable
-private fun Cta(state: UiState, picked: Tier, yearly: Boolean, onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit) {
+private fun Cta(state: UiState, picked: Tier, onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val current = state.tier
@@ -411,8 +390,8 @@ private fun Cta(state: UiState, picked: Tier, yearly: Boolean, onBuy: (com.space
             DimButton("Free is always included")
         }
         else -> {
-            val plan = state.planFor(picked, yearly)
-            val price = priceOf(state, picked, yearly)
+            val plan = state.planFor(picked, yearly = false)
+            val price = priceOf(state, picked)
             val trial = plan?.trialLabel?.takeIf { state.paidTier == Tier.FREE }
             val label = when {
                 trial != null -> "Start $trial"

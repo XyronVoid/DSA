@@ -57,8 +57,8 @@ data class Owned(val tier: Tier, val purchaseToken: String?)
  * The payment screen is shown by the Play Store app itself; this app never sees card or UPI details.
  *
  * Play Console setup (Monetize with Play > Products > Subscriptions):
- *  - "storage_pro"      base plans "monthly" (₹99) and "yearly" (₹799)
- *  - "storage_pro_plus" base plans "monthly" (₹199) and "yearly" (₹1,599)
+ *  - "storage_pro"      base plan "monthly" (₹99)
+ *  - "storage_pro_plus" base plan "monthly" (₹199)
  */
 class ProBilling(
     context: Context,

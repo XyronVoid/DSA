@@ -16,11 +16,11 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 - **Plans** (Google Play Billing 8):
   | | Free | Pro (`storage_pro`) | Pro+ (`storage_pro_plus`) |
   |---|---|---|---|
-  | Price | ₹0 | ₹99/mo · ₹799/yr | ₹199/mo · ₹1,599/yr |
+  | Price | ₹0 | ₹99/month | ₹199/month |
   | Space you can compress | 5 GB in total | 50 GB every month | No limit |
   | Quality modes | Balanced | + High quality | + Max saving |
   | Bin | 7 days | 15 days | 30 days |
-  Base plans are `monthly` and `yearly` in both products. Upgrades are charged the prorated difference right away, downgrades happen at the next renewal.
+  One base plan, `monthly`, in each product. Upgrades are charged the prorated difference right away, downgrades happen at the next renewal.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.
 - Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Pro+" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
 

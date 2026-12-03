@@ -5,10 +5,10 @@ Everything you need to copy-paste into Play Console.
 ---
 
 ## 1. Upload file
-- **File:** `StorageCompressor-1.6.0-signed.aab` (signed with your upload key)
+- **File:** `StorageCompressor-1.6.1-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 1.6.0 (versionCode 7). Every new upload needs a higher versionCode.
+- **Version:** 1.6.1 (versionCode 8). Every new upload needs a higher versionCode.
 
 ---
 
@@ -47,7 +47,7 @@ See exactly which photos and videos eat your space, select them and tap Compress
 FREE: compress up to 5 GB of files.
 PRO (₹99/month): 50 GB every month, High quality mode, 15-day Bin.
 PRO+ (₹199/month): no limit, Max saving mode, 30-day Bin.
-Yearly plans save 33%. Cancel anytime in Google Play.
+Cancel anytime in Google Play.
 
 **Category:** Tools
 **Tags:** Storage, File management, Photo compressor
@@ -65,14 +65,16 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 ## 3. Subscriptions (Pro and Pro+)
 Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription. Create **two**:
 
-| Product ID (exact) | Name | Base plan `monthly` (1 month, auto-renewing) | Base plan `yearly` (1 year, auto-renewing) |
-|---|---|---|---|
-| `storage_pro` | Pro | ₹99 | ₹799 |
-| `storage_pro_plus` | Pro+ | ₹199 | ₹1,599 |
+| Product ID (exact) | Name | Base plan ID `monthly` (1 month, auto-renewing) |
+|---|---|---|
+| `storage_pro` | Pro | ₹99 |
+| `storage_pro_plus` | Pro+ | ₹199 |
+
+Monthly only, no yearly plan: people use a compressor now and then, so nobody wants to pay for a year upfront.
 
 - Benefits to type in: Pro: "50 GB every month · High quality mode · 15-day Bin". Pro+: "No limit · Max saving mode · 30-day Bin".
 - **Don't add a free trial.** A compressor's job can be finished in one sitting, so a trial would let people clean their whole phone for free and cancel. The free 5 GB is the trial.
-- Activate all four base plans. The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.
+- Activate both base plans. The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.
 - If you created the old `space_bachao_pro` product earlier, just deactivate it.
 - Upgrades (Pro → Pro+) start immediately and Google charges only the difference. Downgrades start at the next renewal.
 
