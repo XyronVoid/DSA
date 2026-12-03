@@ -15,50 +15,30 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import com.spacebachao.app.data.Tier
 
-/** One subscription option (a plan + monthly or yearly). */
+/** One thing the user can buy once (lifetime). */
 data class ProPlan(
     val productId: String,
+    /** Plan the user gets. */
     val tier: Tier,
-    val basePlanId: String,
-    /** Price as Google Play shows it, e.g. "₹99.00" */
+    /** Price as Google Play shows it, e.g. "₹249.00" */
     val price: String,
     val priceMicros: Long,
     val currency: String,
-    /** ISO-8601 period from Google Play, e.g. P1M, P1Y */
-    val period: String,
-    val offerToken: String,
-    /** Free trial period if the offer has one, e.g. P3D */
-    val trialPeriod: String?,
-) {
-    val yearly: Boolean get() = period == "P1Y"
-    val periodLabel: String get() = periodText(period, short = true)
-    val trialLabel: String? get() = trialPeriod?.let { "${periodText(it, short = false)} free" }
+    /** true = the Pro → Pro+ upgrade (only for people who already own Pro). */
+    val upgrade: Boolean,
+)
 
-    companion object {
-        fun periodText(iso: String, short: Boolean): String {
-            val m = Regex("""P(\d+)([DWMY])""").find(iso) ?: return iso
-            val n = m.groupValues[1].toIntOrNull() ?: 1
-            val unit = when (m.groupValues[2]) {
-                "D" -> "day"
-                "W" -> "week"
-                "M" -> if (short) "mo" else "month"
-                else -> if (short) "yr" else "year"
-            }
-            return if (n == 1 && short) unit else "$n $unit${if (n > 1) "s" else ""}"
-        }
-    }
-}
-
-/** The plan this Google account pays for right now. */
-data class Owned(val tier: Tier, val purchaseToken: String?)
+/** The plan this Google account has bought. */
+data class Owned(val tier: Tier)
 
 /**
- * Pro and Pro+ subscriptions through Google Play.
+ * Lifetime Pro and Pro+ through Google Play (one-time purchases, nothing renews).
  * The payment screen is shown by the Play Store app itself; this app never sees card or UPI details.
  *
- * Play Console setup (Monetize with Play > Products > Subscriptions):
- *  - "storage_pro"      base plan "monthly" (₹99)
- *  - "storage_pro_plus" base plan "monthly" (₹199)
+ * Play Console setup (Monetize with Play > Products > One-time products):
+ *  - "storage_pro_lifetime"       ₹249  → Pro
+ *  - "storage_pro_plus_lifetime"  ₹499  → Pro+
+ *  - "storage_pro_plus_upgrade"   ₹250  → Pro+ for people who already own Pro
  */
 class ProBilling(
     context: Context,
@@ -67,13 +47,17 @@ class ProBilling(
 ) : PurchasesUpdatedListener {
 
     companion object {
-        const val PRO_ID = "storage_pro"
-        const val PRO_PLUS_ID = "storage_pro_plus"
+        const val PRO_ID = "storage_pro_lifetime"
+        const val PRO_PLUS_ID = "storage_pro_plus_lifetime"
+        const val UPGRADE_ID = "storage_pro_plus_upgrade"
+        private val ALL = listOf(PRO_ID, PRO_PLUS_ID, UPGRADE_ID)
 
-        fun tierOf(productId: String): Tier? = when (productId) {
-            PRO_ID -> Tier.PRO
-            PRO_PLUS_ID -> Tier.PRO_PLUS
-            else -> null
+        /** Plan given by a set of owned products. */
+        fun tierOf(products: Collection<String>): Tier = when {
+            PRO_PLUS_ID in products -> Tier.PRO_PLUS
+            UPGRADE_ID in products && PRO_ID in products -> Tier.PRO_PLUS
+            PRO_ID in products || UPGRADE_ID in products -> Tier.PRO
+            else -> Tier.FREE
         }
     }
 
@@ -112,10 +96,10 @@ class ProBilling(
     }
 
     private fun queryProducts() {
-        val products = listOf(PRO_ID, PRO_PLUS_ID).map {
+        val products = ALL.map {
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(it)
-                .setProductType(BillingClient.ProductType.SUBS)
+                .setProductType(BillingClient.ProductType.INAPP)
                 .build()
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(products).build()
@@ -126,39 +110,32 @@ class ProBilling(
                     details.clear()
                     list.forEach { details[it.productId] = it }
                 }
-                onUpdate(null, list.flatMap { plansOf(it) })
+                onUpdate(null, list.mapNotNull { planOf(it) })
             }
         }
     }
 
-    /** One plan per base plan; if a free-trial offer exists, that one is used. */
-    private fun plansOf(d: ProductDetails): List<ProPlan> {
-        val tier = tierOf(d.productId) ?: return emptyList()
-        val offers = d.subscriptionOfferDetails ?: return emptyList()
-        val plans = offers.mapNotNull { offer ->
-            val phases = offer.pricingPhases.pricingPhaseList
-            val recurring = phases.lastOrNull() ?: return@mapNotNull null
-            val trial = phases.firstOrNull { it.priceAmountMicros == 0L }
-            ProPlan(
-                productId = d.productId,
-                tier = tier,
-                basePlanId = offer.basePlanId,
-                price = recurring.formattedPrice,
-                priceMicros = recurring.priceAmountMicros,
-                currency = recurring.priceCurrencyCode,
-                period = recurring.billingPeriod,
-                offerToken = offer.offerToken,
-                trialPeriod = trial?.billingPeriod,
-            )
+    @Suppress("DEPRECATION")
+    private fun planOf(d: ProductDetails): ProPlan? {
+        val offer = d.oneTimePurchaseOfferDetails ?: return null
+        val tier = when (d.productId) {
+            PRO_ID -> Tier.PRO
+            PRO_PLUS_ID, UPGRADE_ID -> Tier.PRO_PLUS
+            else -> return null
         }
-        return plans
-            .groupBy { it.basePlanId }
-            .map { (_, list) -> list.firstOrNull { it.trialPeriod != null } ?: list.first() }
+        return ProPlan(
+            productId = d.productId,
+            tier = tier,
+            price = offer.formattedPrice,
+            priceMicros = offer.priceAmountMicros,
+            currency = offer.priceCurrencyCode,
+            upgrade = d.productId == UPGRADE_ID,
+        )
     }
 
     private fun queryOwned() {
         val params = QueryPurchasesParams.newBuilder()
-            .setProductType(BillingClient.ProductType.SUBS)
+            .setProductType(BillingClient.ProductType.INAPP)
             .build()
         client.queryPurchasesAsync(params) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
@@ -169,60 +146,41 @@ class ProBilling(
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
         when (billingResult.responseCode) {
-            BillingClient.BillingResponseCode.OK -> {
-                if (purchases != null) {
-                    val owned = handle(purchases)
-                    if (owned.tier != Tier.FREE) onUpdate(owned, null)
-                }
-                // An upgrade replaces the old purchase: ask Play for the full current list
+            // A purchase finished (or a UPI payment is pending): read the full list again
+            BillingClient.BillingResponseCode.OK,
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                if (purchases != null) handle(purchases)
                 queryOwned()
             }
-            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> queryOwned()
             else -> Unit
         }
     }
 
-    /** Highest active plan. Acknowledges new purchases (otherwise Google refunds them). */
+    /**
+     * Plan from all completed purchases. Pending payments (e.g. UPI not finished yet) give nothing until
+     * they complete. New purchases are acknowledged, otherwise Google refunds them after 3 days.
+     * Lifetime products are never consumed.
+     */
     private fun handle(purchases: List<Purchase>): Owned {
-        var best = Owned(Tier.FREE, null)
+        val owned = HashSet<String>()
         for (p in purchases) {
             if (p.purchaseState != Purchase.PurchaseState.PURCHASED) continue
-            val tier = p.products.mapNotNull { tierOf(it) }.maxOrNull() ?: continue
+            owned += p.products
             if (!p.isAcknowledged) {
                 val ack = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.purchaseToken).build()
                 client.acknowledgePurchase(ack) { }
             }
-            if (tier > best.tier) best = Owned(tier, p.purchaseToken)
         }
-        return best
+        return Owned(tierOf(owned))
     }
 
-    /**
-     * Starts Google Play's payment sheet. When the user already pays for a plan, it is changed:
-     * upgrade now (pay only the difference), downgrade at the next renewal.
-     * false = can't subscribe right now (e.g. app not installed from Google Play).
-     */
-    fun buy(activity: Activity, plan: ProPlan, current: Owned?): Boolean {
+    /** Starts Google Play's payment sheet. false = can't buy right now (e.g. app not installed from Google Play). */
+    fun buy(activity: Activity, plan: ProPlan): Boolean {
         val d = synchronized(details) { details[plan.productId] } ?: return false
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(d)
-            .setOfferToken(plan.offerToken)
             .build()
-        val builder = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(productParams))
-        val oldToken = current?.purchaseToken
-        if (current != null && oldToken != null && current.tier != Tier.FREE) {
-            val mode = when {
-                plan.tier > current.tier -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.CHARGE_PRORATED_PRICE
-                plan.tier < current.tier -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
-                else -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
-            }
-            builder.setSubscriptionUpdateParams(
-                BillingFlowParams.SubscriptionUpdateParams.newBuilder()
-                    .setOldPurchaseToken(oldToken)
-                    .setSubscriptionReplacementMode(mode)
-                    .build()
-            )
-        }
-        return client.launchBillingFlow(activity, builder.build()).responseCode == BillingClient.BillingResponseCode.OK
+        val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(productParams)).build()
+        return client.launchBillingFlow(activity, params).responseCode == BillingClient.BillingResponseCode.OK
     }
 }

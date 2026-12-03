@@ -13,7 +13,6 @@ import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spacebachao.app.billing.Coupons
-import com.spacebachao.app.billing.Owned
 import com.spacebachao.app.billing.ProBilling
 import com.spacebachao.app.billing.ProPlan
 import com.spacebachao.app.data.CouponGrant
@@ -156,8 +155,12 @@ data class UiState(
     val quotaLeft: Long?
         get() = tier.limitBytes?.let { (it - quotaUsed).coerceAtLeast(0) }
 
-    /** Plan prices from Google Play (null when Play hasn't loaded them). */
-    fun planFor(tier: Tier, yearly: Boolean): ProPlan? = plans.firstOrNull { it.tier == tier && it.yearly == yearly }
+    /** Lifetime product for a plan, from Google Play (null when Play hasn't loaded it). */
+    fun planFor(tier: Tier): ProPlan? = plans.firstOrNull { it.tier == tier && !it.upgrade }
+
+    /** Pro → Pro+ upgrade product (only offered to people who bought Pro). */
+    val upgradePlan: ProPlan?
+        get() = plans.firstOrNull { it.upgrade }
 
     fun listFor(kind: Kind): List<MediaFile> = when (kind) {
         Kind.IMAGE -> images
@@ -211,15 +214,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val pendingReplaces = mutableListOf<PendingReplace>()
 
-    /** Current Google Play subscription (token is needed to upgrade or downgrade it). */
-    private var owned: Owned? = null
-
     private val billing = ProBilling(app) { newOwned, plans ->
         val before = _state.value.paidTier
-        if (newOwned != null) {
-            owned = newOwned
-            prefs.paidTier = newOwned.tier
-        }
+        if (newOwned != null) prefs.paidTier = newOwned.tier
         _state.update {
             it.copy(
                 paidTier = newOwned?.tier ?: it.paidTier,
@@ -373,9 +370,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissPaywall() = _state.update { it.copy(paywall = null) }
 
     fun subscribe(activity: Activity, plan: ProPlan?) {
-        if (plan == null || !billing.buy(activity, plan, owned)) {
+        if (plan == null || !billing.buy(activity, plan)) {
             billing.connect()
-            toast("Subscriptions work when the app is installed from Google Play.")
+            toast("Buying works when the app is installed from Google Play.")
         }
     }
 

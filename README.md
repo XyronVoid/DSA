@@ -13,14 +13,13 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 
 - **Replace** mode: smaller file takes the original's place, original kept in the Bin (7/15/30 days), one-tap restore. Original file dates are put back so the gallery order doesn't change.
 - **Keep both** mode: smaller copy in `Pictures/StorageCompressor`, `Movies/StorageCompressor` or `Download/StorageCompressor`.
-- **Plans** (Google Play Billing 8):
-  | | Free | Pro (`storage_pro`) | Pro+ (`storage_pro_plus`) |
+- **Plans** (Google Play Billing 8, one-time "lifetime" purchases, nothing renews):
+  | | Free | Pro (`storage_pro_lifetime`) | Pro+ (`storage_pro_plus_lifetime`) |
   |---|---|---|---|
-  | Price | ₹0 | ₹99/month | ₹199/month |
+  | Price | ₹0 | ₹249 once | ₹499 once (₹250 upgrade from Pro: `storage_pro_plus_upgrade`) |
   | Space you can compress | 5 GB in total | 50 GB every month | No limit |
   | Quality modes | Balanced | + High quality | + Max saving |
   | Bin | 7 days | 15 days | 30 days |
-  One base plan, `monthly`, in each product. Upgrades are charged the prorated difference right away, downgrades happen at the next renewal.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.
 - Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Pro+" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
 
@@ -35,5 +34,5 @@ To sign the bundle directly, set `SB_KEYSTORE_PATH`, `SB_KEYSTORE_PASSWORD`, `SB
 Targets Android 16 (API 36), min Android 10 (API 29).
 
 ## Play Store
-See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, subscriptions, testers, release steps) and `PRIVACY.md`.
+See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, lifetime purchases, testers, release steps) and `PRIVACY.md`.
 Store graphics are in `playstore/`.

@@ -97,7 +97,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
                         state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
                         state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Pro+ has no limit"
-                        else -> "Pro and Pro+: more space, all quality modes, longer Bin"
+                        else -> "Pay once, use forever: more space, all quality modes, longer Bin"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,

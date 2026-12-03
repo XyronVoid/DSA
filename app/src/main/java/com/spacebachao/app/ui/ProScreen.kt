@@ -77,10 +77,7 @@ fun openUrl(context: Context, url: String) {
     }
 }
 
-fun openPlaySubscriptions(context: Context) =
-    openUrl(context, "https://play.google.com/store/account/subscriptions?package=${context.packageName}")
-
-/** Plans screen: Free / Pro / Pro+ side by side. Monthly plans only. */
+/** Plans screen: Free / Pro / Pro+ side by side. Pro and Pro+ are one-time (lifetime) purchases. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
@@ -104,7 +101,7 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            paywall.reason ?: "Free up more space, keep every memory. Cancel anytime.",
+            paywall.reason ?: "Pay once, use it forever. No subscription.",
             style = MaterialTheme.typography.bodyLarge,
             color = if (paywall.reason != null) p.label else p.secondary,
         )
@@ -146,8 +143,8 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Subscriptions renew automatically until cancelled. Cancel anytime in Google Play › " +
-                "Payments & subscriptions. Your files never leave your phone.",
+            "One-time payment through Google Play. Nothing renews, no hidden charges. " +
+                "Your files never leave your phone.",
             style = MaterialTheme.typography.bodySmall,
             color = p.tertiary,
             textAlign = TextAlign.Center,
@@ -352,12 +349,15 @@ private fun CellView(cell: Cell) {
 
 private class Price(val amount: String, val per: String)
 
-/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees per month. */
+/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees, one-time. */
 private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
-    Tier.PRO -> 99
-    Tier.PRO_PLUS -> 199
+    Tier.PRO -> 249
+    Tier.PRO_PLUS -> 499
 }
+
+/** Pro → Pro+ upgrade price when Google Play prices aren't available. */
+private const val UPGRADE_FALLBACK_RUPEES = 250L
 
 private fun money(micros: Long, currency: String): String {
     val f = NumberFormat.getCurrencyInstance(Locale.getDefault())
@@ -370,9 +370,9 @@ private fun money(micros: Long, currency: String): String {
 private fun priceOf(state: UiState, t: Tier): Price {
     val currency = state.plans.firstOrNull()?.currency ?: "INR"
     if (t == Tier.FREE) return Price(money(0, currency), "forever")
-    val plan = state.planFor(t, yearly = false)
+    val plan = state.planFor(t)
     val micros = plan?.priceMicros ?: (fallbackRupees(t) * 1_000_000)
-    return Price(amount = money(micros, plan?.currency ?: "INR"), per = "/mo")
+    return Price(amount = money(micros, plan?.currency ?: "INR"), per = "one-time")
 }
 
 // ---------- Button ----------
@@ -380,35 +380,34 @@ private fun priceOf(state: UiState, t: Tier): Price {
 @Composable
 private fun Cta(state: UiState, picked: Tier, onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit) {
     val p = LocalPalette.current
-    val context = LocalContext.current
     val current = state.tier
     when {
         picked == current -> DimButton("${current.label} is your plan")
-        picked == Tier.FREE -> if (state.paidTier != Tier.FREE) {
-            GlassButton("Manage subscription in Google Play", { openPlaySubscriptions(context) }, Modifier.fillMaxWidth())
-        } else {
-            DimButton("Free is always included")
-        }
+        picked <= state.paidTier -> DimButton("Included in your ${state.paidTier.label}")
+        picked == Tier.FREE -> DimButton("Free is always included")
         else -> {
-            val plan = state.planFor(picked, yearly = false)
-            val price = priceOf(state, picked)
-            val trial = plan?.trialLabel?.takeIf { state.paidTier == Tier.FREE }
-            val label = when {
-                trial != null -> "Start $trial"
-                picked < state.paidTier -> "Switch to ${picked.label} · ${price.amount}${price.per}"
-                else -> "Get ${picked.label} · ${price.amount}${price.per}"
+            // People who bought Pro pay only the difference for Pro+
+            val upgrade = picked == Tier.PRO_PLUS && state.paidTier == Tier.PRO
+            val plan = if (upgrade) state.upgradePlan else state.planFor(picked)
+            val amount = if (upgrade) {
+                money(plan?.priceMicros ?: (UPGRADE_FALLBACK_RUPEES * 1_000_000), plan?.currency ?: "INR")
+            } else {
+                priceOf(state, picked).amount
             }
-            GlossyButton(label, { onBuy(plan) }, Modifier.fillMaxWidth())
-            if (trial != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Then ${price.amount}${price.per}. Cancel before the trial ends and you pay nothing.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.secondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            GlossyButton(
+                if (upgrade) "Upgrade to Pro+ · $amount" else "Get ${picked.label} · $amount",
+                { onBuy(plan) },
+                Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (upgrade) "You already own Pro, so you pay only the difference."
+                else "Pay once, use it forever.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
