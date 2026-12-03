@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.priyanshu.teji"
+        applicationId = "com.zapstreamstudio.tejipapertrading"
         minSdk = 26
         targetSdk = 36
         versionCode = 18
