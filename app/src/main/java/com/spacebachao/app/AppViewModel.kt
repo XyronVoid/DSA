@@ -18,7 +18,6 @@ import com.spacebachao.app.billing.ProPlan
 import com.spacebachao.app.data.CouponGrant
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
-import com.spacebachao.app.data.TRIAL_EXTRA_BYTES
 import com.spacebachao.app.data.BinEntry
 import com.spacebachao.app.data.BinManager
 import com.spacebachao.app.data.FileOps
@@ -140,14 +139,14 @@ data class UiState(
 
     /** Settings the user can actually use on their plan. */
     val effectiveQuality: Quality
-        get() = if (tier.canUse(quality)) quality else Quality.BALANCED
+        get() = if (tier.atLeast(quality.minTier)) quality else Quality.BALANCED
     val effectiveBinDays: Int
         get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
 
     /** Used against the current plan's limit (Free: in total, Pro: this month). */
     val quotaUsed: Long
         get() = when (tier) {
-            Tier.FREE, Tier.TRIAL -> freeUsed
+            Tier.FREE -> freeUsed
             Tier.PRO -> monthUsed
             Tier.PRO_PLUS -> 0L
         }
@@ -336,7 +335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setQuality(quality: Quality) {
-        if (!_state.value.tier.canUse(quality)) {
+        if (!_state.value.tier.atLeast(quality.minTier)) {
             openPro("${quality.label} is part of ${quality.minTier.label}.", quality.minTier)
             return
         }
@@ -491,16 +490,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val reason = when {
                 s.tier == Tier.FREE && left == 0L ->
-                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Try ${TRIAL_EXTRA_BYTES.wholeGb()} more " +
-                        "for almost nothing, or get Pro or Pro+."
+                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro gives you " +
+                        "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Pro+ has no limit."
                 s.tier == Tier.FREE ->
                     "The free plan compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. You have " +
                         "${left.readableSize()} left and selected ${total.readableSize()}."
-                s.tier == Tier.TRIAL && left == 0L ->
-                    "Your trial is used up. Pro gives you ${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, " +
-                        "Pro+ has no limit."
-                s.tier == Tier.TRIAL ->
-                    "You have ${left.readableSize()} of your trial left and selected ${total.readableSize()}."
                 left == 0L ->
                     "You've used this month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()}. Pro+ has no limit, " +
                         "or Pro starts again next month."
@@ -508,8 +502,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     "Pro compresses up to ${PRO_MONTH_LIMIT_BYTES.wholeGb()} a month. You have " +
                         "${left.readableSize()} left and selected ${total.readableSize()}."
             }
-            val pick = if (s.tier == Tier.FREE && s.paidTier == Tier.FREE) Tier.TRIAL else Tier.PRO_PLUS
-            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = pick)) }
+            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO_PLUS)) }
             return
         }
         launchCompress(items)

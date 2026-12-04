@@ -93,7 +93,7 @@ class Prefs(context: Context) {
         sp.edit().putStringSet(name, set).apply()
     }
 
-    /** Original size of all files compressed on the free plan (limit: 1 GB, or 6 GB with the trial). */
+    /** Original size of all files compressed on the free plan (limit: 2 GB). */
     var freeUsed: Long
         get() = sp.getLong("freeUsed", 0L)
         set(value) = sp.edit().putLong("freeUsed", value).apply()
@@ -105,14 +105,14 @@ class Prefs(context: Context) {
 
     /** Usage counted against this plan's limit. */
     fun usedFor(tier: Tier): Long = when (tier) {
-        Tier.FREE, Tier.TRIAL -> freeUsed
+        Tier.FREE -> freeUsed
         Tier.PRO -> monthUsed
         Tier.PRO_PLUS -> 0L
     }
 
     fun addUsed(tier: Tier, bytes: Long) {
         when (tier) {
-            Tier.FREE, Tier.TRIAL -> freeUsed = (freeUsed + bytes).coerceAtLeast(0)
+            Tier.FREE -> freeUsed = (freeUsed + bytes).coerceAtLeast(0)
             Tier.PRO -> monthUsed = (monthUsed + bytes).coerceAtLeast(0)
             Tier.PRO_PLUS -> Unit
         }

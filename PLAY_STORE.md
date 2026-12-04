@@ -5,10 +5,10 @@ Everything you need to copy-paste into Play Console.
 ---
 
 ## 1. Upload file
-- **File:** `StorageCompressor-1.9.0-signed.aab` (signed with your upload key)
+- **File:** `StorageCompressor-1.9.1-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 1.9.0 (versionCode 11). Every new upload needs a higher versionCode.
+- **Version:** 1.9.1 (versionCode 12). Every new upload needs a higher versionCode.
 
 ---
 
@@ -44,8 +44,7 @@ Dates, locations and camera details are kept, so your photos stay in the same pl
 See exactly which photos and videos eat your space, select them and tap Compress. Track how many are done and how many are left.
 
 ★ PLANS
-FREE: compress up to 1 GB of files.
-TRIAL (₹1, once): 5 GB more, with every quality mode.
+FREE: compress up to 2 GB of files.
 PRO (₹249, pay once): 50 GB every month, High quality mode, 15-day Bin.
 PRO+ (₹499, pay once): no limit, Max saving mode, 30-day Bin.
 No subscription. Pay once, use it forever.
@@ -64,16 +63,14 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 ---
 
 ## 3. Lifetime Pro and Pro+ (one-time purchases)
-Play Console → **Monetize with Play → Products → One-time products** → Create one-time product. Create **four**:
+Play Console → **Monetize with Play → Products → One-time products** → Create one-time product. Create **three**:
 
 | Product ID (exact) | Name | Price | What it gives |
 |---|---|---|---|
-| `storage_trial_5gb` | Trial (5 GB) | ₹1 | 5 GB more on top of the free 1 GB, every quality mode, once per Google account |
 | `storage_pro_lifetime` | Pro (lifetime) | ₹249 | 50 GB every month, High quality, 15-day Bin |
 | `storage_pro_plus_lifetime` | Pro+ (lifetime) | ₹499 | No limit, Max saving, 30-day Bin |
 | `storage_pro_plus_upgrade` | Upgrade to Pro+ | ₹250 | Pro+ for people who already bought Pro (the app only shows it to them) |
 
-- **₹1 trial:** Google Play sets the lowest price allowed in each country (in India it has been ₹10). If Play Console doesn't accept ₹1, set the lowest price it allows; the app always shows the price from Play.
 - Pay once, nothing renews: people use a compressor now and then, so they don't want a subscription.
 - Activate all three. The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.
 - Don't create any subscriptions or GB packs. If you created `storage_pro`, `storage_pro_plus`, `space_bachao_pro` or any `gb_…` product earlier, deactivate them.

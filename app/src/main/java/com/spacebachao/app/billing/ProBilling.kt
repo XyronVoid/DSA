@@ -36,7 +36,6 @@ data class Owned(val tier: Tier)
  * The payment screen is shown by the Play Store app itself; this app never sees card or UPI details.
  *
  * Play Console setup (Monetize with Play > Products > One-time products):
- *  - "storage_trial_5gb"          ₹1    → Trial: 5 GB more, one time (or the lowest price Play allows)
  *  - "storage_pro_lifetime"       ₹249  → Pro
  *  - "storage_pro_plus_lifetime"  ₹499  → Pro+
  *  - "storage_pro_plus_upgrade"   ₹250  → Pro+ for people who already own Pro
@@ -48,18 +47,16 @@ class ProBilling(
 ) : PurchasesUpdatedListener {
 
     companion object {
-        const val TRIAL_ID = "storage_trial_5gb"
         const val PRO_ID = "storage_pro_lifetime"
         const val PRO_PLUS_ID = "storage_pro_plus_lifetime"
         const val UPGRADE_ID = "storage_pro_plus_upgrade"
-        private val ALL = listOf(TRIAL_ID, PRO_ID, PRO_PLUS_ID, UPGRADE_ID)
+        private val ALL = listOf(PRO_ID, PRO_PLUS_ID, UPGRADE_ID)
 
         /** Plan given by a set of owned products. */
         fun tierOf(products: Collection<String>): Tier = when {
             PRO_PLUS_ID in products -> Tier.PRO_PLUS
             UPGRADE_ID in products && PRO_ID in products -> Tier.PRO_PLUS
             PRO_ID in products || UPGRADE_ID in products -> Tier.PRO
-            TRIAL_ID in products -> Tier.TRIAL
             else -> Tier.FREE
         }
     }
@@ -122,7 +119,6 @@ class ProBilling(
     private fun planOf(d: ProductDetails): ProPlan? {
         val offer = d.oneTimePurchaseOfferDetails ?: return null
         val tier = when (d.productId) {
-            TRIAL_ID -> Tier.TRIAL
             PRO_ID -> Tier.PRO
             PRO_PLUS_ID, UPGRADE_ID -> Tier.PRO_PLUS
             else -> return null

@@ -97,7 +97,6 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
                         state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
                         state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Pro+ has no limit"
-                        state.tier == Tier.TRIAL -> "Trial: every quality mode, limited space · get Pro or Pro+ anytime"
                         else -> "Pay once, use forever: more space, all quality modes, longer Bin"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -139,7 +138,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     title = q.label,
                     subtitle = q.description,
                     checked = state.effectiveQuality == q,
-                    locked = !state.tier.canUse(q),
+                    locked = !state.tier.atLeast(q.minTier),
                     lockLabel = q.minTier.label,
                     onClick = { vm.setQuality(q) },
                 )

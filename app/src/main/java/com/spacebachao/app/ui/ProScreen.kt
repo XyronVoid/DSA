@@ -61,7 +61,6 @@ import com.spacebachao.app.UiState
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.data.Quality
-import com.spacebachao.app.data.TRIAL_EXTRA_BYTES
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.ui.theme.LocalPalette
 import com.spacebachao.app.wholeGb
@@ -78,15 +77,13 @@ fun openUrl(context: Context, url: String) {
     }
 }
 
-/** Plans screen: Free / Trial / Pro / Pro+ side by side. Trial, Pro and Pro+ are one-time purchases. */
+/** Plans screen: Free / Pro / Pro+ side by side. Pro and Pro+ are one-time (lifetime) purchases. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val activity = context as? Activity
-    var picked by remember(paywall.highlight) {
-        mutableStateOf(paywall.highlight ?: if (state.paidTier == Tier.FREE) Tier.TRIAL else Tier.PRO_PLUS)
-    }
+    var picked by remember(paywall.highlight) { mutableStateOf(paywall.highlight ?: Tier.PRO_PLUS) }
     var couponOpen by remember { mutableStateOf(false) }
 
     Column(
@@ -191,14 +188,13 @@ private class Feature(val label: String, val cells: List<Cell>)
 
 private fun features(): List<Feature> {
     fun each(f: (Tier) -> Cell) = Tier.entries.map(f)
-    fun has(t: Tier, q: Quality) = if (t.canUse(q)) Cell.Yes else Cell.No
+    fun has(t: Tier, q: Quality) = if (t.atLeast(q.minTier)) Cell.Yes else Cell.No
     return listOf(
         Feature(
             "Space you can compress",
             each {
                 when (it) {
                     Tier.FREE -> Cell.Txt(FREE_LIMIT_BYTES.wholeGb())
-                    Tier.TRIAL -> Cell.Txt("+${TRIAL_EXTRA_BYTES.wholeGb()}")
                     Tier.PRO -> Cell.Txt("${PRO_MONTH_LIMIT_BYTES.wholeGb()}/mo")
                     Tier.PRO_PLUS -> Cell.Txt("∞")
                 }
@@ -210,7 +206,7 @@ private fun features(): List<Feature> {
     )
 }
 
-private const val LABEL_WEIGHT = 1.35f
+private const val LABEL_WEIGHT = 1.5f
 
 @Composable
 private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
@@ -356,7 +352,6 @@ private class Price(val amount: String, val per: String)
 /** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees, one-time. */
 private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
-    Tier.TRIAL -> 1
     Tier.PRO -> 249
     Tier.PRO_PLUS -> 499
 }
@@ -400,21 +395,14 @@ private fun Cta(state: UiState, picked: Tier, onBuy: (com.spacebachao.app.billin
                 priceOf(state, picked).amount
             }
             GlossyButton(
-                when {
-                    upgrade -> "Upgrade to Pro+ · $amount"
-                    picked == Tier.TRIAL -> "Start trial · $amount"
-                    else -> "Get ${picked.label} · $amount"
-                },
+                if (upgrade) "Upgrade to Pro+ · $amount" else "Get ${picked.label} · $amount",
                 { onBuy(plan) },
                 Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                when {
-                    upgrade -> "You already own Pro, so you pay only the difference."
-                    picked == Tier.TRIAL -> "${TRIAL_EXTRA_BYTES.wholeGb()} more with every quality mode. One time only."
-                    else -> "Pay once, use it forever."
-                },
+                if (upgrade) "You already own Pro, so you pay only the difference."
+                else "Pay once, use it forever.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.secondary,
                 textAlign = TextAlign.Center,
