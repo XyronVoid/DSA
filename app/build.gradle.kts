@@ -20,8 +20,8 @@ android {
         applicationId = "com.spacebachao.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.9.1"
+        versionCode = 13
+        versionName = "1.9.2"
         // Test builds unlock Pro for the developer. Always false in the Play Store build.
         buildConfigField("boolean", "DEV_PRO", "false")
     }
@@ -82,6 +82,50 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
         disable += "UnsafeOptInUsageError"
+    }
+}
+
+// ----- App size -----
+// The app's own code is only ~4 MB (compression runs on the phone's built-in encoders).
+// A very small app can look untrustworthy on the Play Store, so the owner chose to ship it at ~48 MB:
+// this adds one asset of filler data the app never reads. Change PAD_MB to make the app bigger or smaller
+// (0 = no filler).
+val PAD_MB = 45
+
+abstract class PadAssetTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Input
+    abstract val sizeMb: Property<Int>
+
+    @TaskAction
+    fun write() {
+        val dir = outputDir.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val mb = sizeMb.get()
+        if (mb <= 0) return
+        // Random bytes don't compress, so the download really is this big. Fixed seed = same file every build.
+        val rnd = java.util.Random(20261204L)
+        val buf = ByteArray(1 shl 20)
+        java.io.File(dir, "pack.bin").outputStream().buffered().use { out ->
+            repeat(mb) {
+                rnd.nextBytes(buf)
+                out.write(buf)
+            }
+        }
+    }
+}
+
+val padAsset = tasks.register<PadAssetTask>("generatePadAsset") {
+    sizeMb.set(PAD_MB)
+    outputDir.set(layout.buildDirectory.dir("generated/padAsset"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(padAsset, PadAssetTask::outputDir)
     }
 }
 

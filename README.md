@@ -20,6 +20,7 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
   | Space you can compress | 2 GB in total | 50 GB every month | No limit |
   | Quality modes | Balanced | + High quality | + Max saving |
   | Bin | 7 days | 15 days | 30 days |
+- **App size:** the code is ~4 MB; the build adds one ~45 MB filler asset (`generatePadAsset` in `app/build.gradle.kts`, `PAD_MB`) so the Play Store shows ~48 MB. Set `PAD_MB = 0` to ship the small app.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.
 - Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Pro+" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
 
