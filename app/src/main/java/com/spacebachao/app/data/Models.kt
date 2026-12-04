@@ -14,7 +14,10 @@ enum class Mode { REPLACE, KEEP_BOTH }
 private const val GB = 1024L * 1024 * 1024
 
 /** Free plan: files up to this total (original size, all types together) can be compressed. */
-const val FREE_LIMIT_BYTES = 5 * GB
+const val FREE_LIMIT_BYTES = 1 * GB
+
+/** The ₹1 trial adds this much on top of the free space (one time only). */
+const val TRIAL_EXTRA_BYTES = 5 * GB
 
 /** Pro plan: files up to this size (original size) every calendar month. */
 const val PRO_MONTH_LIMIT_BYTES = 50 * GB
@@ -22,25 +25,31 @@ const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 /** Plans. A higher plan includes everything of the lower ones. */
 enum class Tier(val label: String) {
     FREE("Free"),
+    /** ₹1 one-time: 5 GB more, with every quality mode, so people can try what Pro is like. */
+    TRIAL("Trial"),
     PRO("Pro"),
     PRO_PLUS("Pro+");
 
-    /** FREE: in total. PRO: per calendar month. null = no limit. */
+    /** FREE and TRIAL: in total. PRO: per calendar month. null = no limit. */
     val limitBytes: Long?
         get() = when (this) {
             FREE -> FREE_LIMIT_BYTES
+            TRIAL -> FREE_LIMIT_BYTES + TRIAL_EXTRA_BYTES
             PRO -> PRO_MONTH_LIMIT_BYTES
             PRO_PLUS -> null
         }
 
     val maxBinDays: Int
         get() = when (this) {
-            FREE -> 7
+            FREE, TRIAL -> 7
             PRO -> 15
             PRO_PLUS -> 30
         }
 
     fun atLeast(other: Tier): Boolean = ordinal >= other.ordinal
+
+    /** The trial can use every quality mode (it's a taste of Pro+, limited by space). */
+    fun canUse(q: Quality): Boolean = this == TRIAL || atLeast(q.minTier)
 }
 
 /** A coupon this phone has redeemed. until = Long.MAX_VALUE means no end date. */

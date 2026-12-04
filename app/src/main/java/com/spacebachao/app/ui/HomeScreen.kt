@@ -222,7 +222,7 @@ fun HomeScreen(
                     ProgressCard(state)
                     if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
-                        PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
+                        PlanUsageCard(state, onUpgrade = { vm.openPro() })
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -327,6 +327,7 @@ private fun ProPill(tier: Tier, onClick: () -> Unit) {
         Text(
             when (tier) {
                 Tier.FREE -> "Get Pro"
+                Tier.TRIAL -> "TRIAL"
                 Tier.PRO -> "PRO"
                 Tier.PRO_PLUS -> "PRO+"
             },
