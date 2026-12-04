@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Random
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -107,9 +110,9 @@ abstract class PadAssetTask : DefaultTask() {
         val mb = sizeMb.get()
         if (mb <= 0) return
         // Random bytes don't compress, so the download really is this big. Fixed seed = same file every build.
-        val rnd = java.util.Random(20261204L)
+        val rnd = Random(20261204L)
         val buf = ByteArray(1 shl 20)
-        java.io.File(dir, "pack.bin").outputStream().buffered().use { out ->
+        File(dir, "pack.bin").outputStream().buffered().use { out ->
             repeat(mb) {
                 rnd.nextBytes(buf)
                 out.write(buf)
