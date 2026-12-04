@@ -37,8 +37,8 @@ data class Owned(val tier: Tier)
  *
  * Play Console setup (Monetize with Play > Products > One-time products):
  *  - "storage_pro_lifetime"       ₹249  → Pro
- *  - "storage_pro_plus_lifetime"  ₹499  → Pro+
- *  - "storage_pro_plus_upgrade"   ₹250  → Pro+ for people who already own Pro
+ *  - "storage_pro_plus_lifetime"  ₹999  → Pro+
+ *  - "storage_pro_plus_upgrade"   ₹750  → Pro+ for people who already own Pro
  */
 class ProBilling(
     context: Context,

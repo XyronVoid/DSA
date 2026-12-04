@@ -16,7 +16,7 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 - **Plans** (Google Play Billing 8, one-time "lifetime" purchases, nothing renews):
   | | Free | Pro (`storage_pro_lifetime`) | Pro+ (`storage_pro_plus_lifetime`) |
   |---|---|---|---|
-  | Price | ₹0 | ₹249 once | ₹499 once (₹250 upgrade from Pro: `storage_pro_plus_upgrade`) |
+  | Price | ₹0 | ₹249 once | ₹999 once (₹750 upgrade from Pro: `storage_pro_plus_upgrade`) |
   | Space you can compress | 2 GB in total | 50 GB every month | No limit |
   | Quality modes | Balanced | + High quality | + Max saving |
   | Bin | 7 days | 15 days | 30 days |

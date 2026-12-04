@@ -353,11 +353,11 @@ private class Price(val amount: String, val per: String)
 private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
     Tier.PRO -> 249
-    Tier.PRO_PLUS -> 499
+    Tier.PRO_PLUS -> 999
 }
 
 /** Pro → Pro+ upgrade price when Google Play prices aren't available. */
-private const val UPGRADE_FALLBACK_RUPEES = 250L
+private const val UPGRADE_FALLBACK_RUPEES = 750L
 
 private fun money(micros: Long, currency: String): String {
     val f = NumberFormat.getCurrencyInstance(Locale.getDefault())

@@ -46,7 +46,7 @@ See exactly which photos and videos eat your space, select them and tap Compress
 ★ PLANS
 FREE: compress up to 2 GB of files.
 PRO (₹249, pay once): 50 GB every month, High quality mode, 15-day Bin.
-PRO+ (₹499, pay once): no limit, Max saving mode, 30-day Bin.
+PRO+ (₹999, pay once): no limit, Max saving mode, 30-day Bin.
 No subscription. Pay once, use it forever.
 
 **Category:** Tools
@@ -68,8 +68,8 @@ Play Console → **Monetize with Play → Products → One-time products** → C
 | Product ID (exact) | Name | Price | What it gives |
 |---|---|---|---|
 | `storage_pro_lifetime` | Pro (lifetime) | ₹249 | 50 GB every month, High quality, 15-day Bin |
-| `storage_pro_plus_lifetime` | Pro+ (lifetime) | ₹499 | No limit, Max saving, 30-day Bin |
-| `storage_pro_plus_upgrade` | Upgrade to Pro+ | ₹250 | Pro+ for people who already bought Pro (the app only shows it to them) |
+| `storage_pro_plus_lifetime` | Pro+ (lifetime) | ₹999 | No limit, Max saving, 30-day Bin |
+| `storage_pro_plus_upgrade` | Upgrade to Pro+ | ₹750 | Pro+ for people who already bought Pro (the app only shows it to them) |
 
 - Pay once, nothing renews: people use a compressor now and then, so they don't want a subscription.
 - Activate all three. The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.
