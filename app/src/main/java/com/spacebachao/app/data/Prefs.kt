@@ -1,17 +1,10 @@
 package com.spacebachao.app.data
 
 import android.content.Context
+import java.time.YearMonth
 
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val quota = context.getSharedPreferences("quota", Context.MODE_PRIVATE)
-
-    init {
-        // Versions before 1.8 kept the free usage with the other settings
-        if (!quota.contains("freeUsed") && sp.contains("freeUsed")) {
-            quota.edit().putLong("freeUsed", sp.getLong("freeUsed", 0L)).commit()
-        }
-    }
 
     var mode: Mode
         get() = runCatching { Mode.valueOf(sp.getString("mode", null) ?: Mode.REPLACE.name) }
@@ -33,22 +26,31 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("heic", true)
         set(value) = sp.edit().putBoolean("heic", value).apply()
 
-    /** Developer build only: true = no limit, false = behave like a normal user. */
-    var previewUnlimited: Boolean
-        get() = sp.getBoolean("previewUnlimited", true)
-        set(value) = sp.edit().putBoolean("previewUnlimited", value).apply()
+    /** Last known paid plan, so it keeps working if Play is briefly unreachable. */
+    var paidTier: Tier
+        get() = runCatching { Tier.valueOf(sp.getString("paidTier", null) ?: Tier.FREE.name) }.getOrDefault(Tier.FREE)
+        set(value) = sp.edit().putString("paidTier", value.name).apply()
 
-    /** Coupons redeemed on this phone. (Older versions stored "hash|PLAN|until", newer "hash|until".) */
+    /** Developer build only: which plan the app behaves like. */
+    var previewTier: Tier
+        get() = runCatching { Tier.valueOf(sp.getString("previewTier", null) ?: Tier.PRO_PLUS.name) }
+            .getOrDefault(Tier.PRO_PLUS)
+        set(value) = sp.edit().putString("previewTier", value.name).apply()
+
+    /** Coupons redeemed on this phone. */
     fun coupons(): List<CouponGrant> = (sp.getStringSet("coupons", emptySet()) ?: emptySet()).mapNotNull { line ->
         val parts = line.split('|')
-        if (parts.size < 2) return@mapNotNull null
+        // "hash|PLAN|until", or "hash|until" from version 1.8 (all codes were Pro+)
+        val tier = if (parts.size == 2) Tier.PRO_PLUS
+        else runCatching { Tier.valueOf(parts.getOrNull(1) ?: "") }.getOrNull() ?: return@mapNotNull null
+        if (parts.size !in 2..3) return@mapNotNull null
         val until = parts.last().toLongOrNull() ?: return@mapNotNull null
-        CouponGrant(parts[0], until)
+        CouponGrant(parts[0], tier, until)
     }
 
     fun addCoupon(grant: CouponGrant) {
         val set = HashSet(sp.getStringSet("coupons", emptySet()) ?: emptySet())
-        set.add("${grant.hash}|${grant.until}")
+        set.add("${grant.hash}|${grant.tier.name}|${grant.until}")
         sp.edit().putStringSet("coupons", set).apply()
     }
 
@@ -91,60 +93,30 @@ class Prefs(context: Context) {
         sp.edit().putStringSet(name, set).apply()
     }
 
-    // ----- Free space and bought space -----
-    // Kept in their own small file ("quota"), which Android backup may restore after a reinstall.
-    // Nothing else of the app is backed up.
-
-    /** Original size of files compressed with the free 5 GB. */
+    /** Original size of all files compressed on the free plan (limit: 5 GB). */
     var freeUsed: Long
-        get() = quota.getLong("freeUsed", 0L)
-        private set(value) {
-            quota.edit().putLong("freeUsed", value).commit()
+        get() = sp.getLong("freeUsed", 0L)
+        set(value) = sp.edit().putLong("freeUsed", value).apply()
+
+    /** Original size of files compressed on Pro in the current calendar month (limit: 50 GB). */
+    var monthUsed: Long
+        get() = if (sp.getString("monthKey", null) == thisMonth()) sp.getLong("monthUsed", 0L) else 0L
+        set(value) = sp.edit().putString("monthKey", thisMonth()).putLong("monthUsed", value).apply()
+
+    /** Usage counted against this plan's limit. */
+    fun usedFor(tier: Tier): Long = when (tier) {
+        Tier.FREE -> freeUsed
+        Tier.PRO -> monthUsed
+        Tier.PRO_PLUS -> 0L
+    }
+
+    fun addUsed(tier: Tier, bytes: Long) {
+        when (tier) {
+            Tier.FREE -> freeUsed = (freeUsed + bytes).coerceAtLeast(0)
+            Tier.PRO -> monthUsed = (monthUsed + bytes).coerceAtLeast(0)
+            Tier.PRO_PLUS -> Unit
         }
-
-    /** Bought space left, in bytes (original size of files). */
-    var credits: Long
-        get() = quota.getLong("credits", 0L)
-        private set(value) {
-            quota.edit().putLong("credits", value).commit()
-        }
-
-    val freeLeft: Long get() = (FREE_LIMIT_BYTES - freeUsed).coerceAtLeast(0)
-
-    /** How much of a file's size came from the free space and how much from bought space. */
-    data class Spend(val free: Long, val bought: Long) {
-        companion object {
-            val NONE = Spend(0, 0)
-        }
     }
 
-    /** Uses free space first, then bought space. */
-    @Synchronized
-    fun spend(bytes: Long): Spend {
-        val fromFree = minOf(bytes, freeLeft)
-        val fromBought = minOf(bytes - fromFree, credits)
-        if (fromFree > 0) freeUsed += fromFree
-        if (fromBought > 0) credits -= fromBought
-        return Spend(fromFree, fromBought)
-    }
-
-    /** Gives back space for a file that was put back as it was. */
-    @Synchronized
-    fun refund(s: Spend) {
-        if (s.free > 0) freeUsed = (freeUsed - s.free).coerceAtLeast(0)
-        if (s.bought > 0) credits += s.bought
-    }
-
-    /** Adds bought space once per Google Play purchase. false = this purchase was already added. */
-    @Synchronized
-    fun addCredits(bytes: Long, purchaseToken: String): Boolean {
-        val done = quota.getStringSet("tokens", emptySet()) ?: emptySet()
-        if (purchaseToken in done) return false
-        val newDone = HashSet(done).apply { add(purchaseToken) }
-        quota.edit()
-            .putLong("credits", credits + bytes)
-            .putStringSet("tokens", newDone)
-            .commit()
-        return true
-    }
+    private fun thisMonth(): String = YearMonth.now().toString()
 }

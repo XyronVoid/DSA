@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
@@ -72,7 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.spacebachao.app.AppViewModel
-import com.spacebachao.app.data.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.Tier
 import com.spacebachao.app.wholeGb
 import com.spacebachao.app.UiState
 import com.spacebachao.app.data.Kind
@@ -199,7 +198,7 @@ fun HomeScreen(
         ) {
             item(key = "h_title", span = { GridItemSpan(maxLineSpan) }) {
                 LargeTitle("Storage Compressor", brand = true) {
-                    SpacePill(state, onClick = { vm.openPro() })
+                    ProPill(state.tier, onClick = { vm.openPro() })
                     GlassIconButton(
                         Icons.Outlined.Delete,
                         "Bin",
@@ -221,9 +220,9 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     ProgressCard(state)
-                    if (!state.unlimited) {
+                    if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
-                        SpaceLeftCard(state, onBuy = { vm.openPro() })
+                        PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -311,7 +310,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SpacePill(state: UiState, onClick: () -> Unit) {
+private fun ProPill(tier: Tier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -323,10 +322,14 @@ private fun SpacePill(state: UiState, onClick: () -> Unit) {
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Storage, contentDescription = null, tint = p.gold, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.gold, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(5.dp))
         Text(
-            state.quotaLeft?.let { "${it.readableSize()} left" } ?: "No limit",
+            when (tier) {
+                Tier.FREE -> "Get Pro"
+                Tier.PRO -> "PRO"
+                Tier.PRO_PLUS -> "PRO+"
+            },
             color = p.gold,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
@@ -439,37 +442,34 @@ private fun ProgressCard(state: UiState) {
     }
 }
 
-/** Space left to compress: the free 5 GB plus space the user bought. */
 @Composable
-private fun SpaceLeftCard(state: UiState, onBuy: () -> Unit) {
+private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
     val p = LocalPalette.current
-    val left = state.quotaLeft ?: return
+    val limit = state.tier.limitBytes ?: return
+    val fraction = state.quotaUsed.toFloat() / limit
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("${left.readableSize()} left to compress", style = MaterialTheme.typography.titleMedium, color = p.label)
+                Text("${state.tier.label} plan", style = MaterialTheme.typography.titleMedium, color = p.label)
                 Text(
-                    "Free: ${state.freeLeft.readableSize()} of ${FREE_LIMIT_BYTES.wholeGb()}" +
-                        if (state.credits > 0) " · Bought: ${state.credits.readableSize()}" else "",
+                    "${state.quotaUsed.readableSize()} of ${limit.wholeGb()} used" +
+                        if (state.tier == Tier.PRO) " this month" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.secondary,
                 )
             }
             Text(
-                "Buy space",
+                if (state.tier == Tier.FREE) "Upgrade" else "Get Pro+",
                 style = MaterialTheme.typography.titleMedium,
                 color = p.gold,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(onClick = onBuy)
+                    .clickable(onClick = onUpgrade)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
-        if (state.credits == 0L) {
-            Spacer(Modifier.height(12.dp))
-            val usedFraction = state.freeUsed.toFloat() / FREE_LIMIT_BYTES
-            CapsuleBar(usedFraction, colors = if (usedFraction > 0.85f) listOf(p.orange, p.red) else null)
-        }
+        Spacer(Modifier.height(12.dp))
+        CapsuleBar(fraction, colors = if (fraction > 0.85f) listOf(p.orange, p.red) else null)
     }
 }
 

@@ -11,26 +11,46 @@ enum class Kind(val label: String, val plural: String) {
 /** REPLACE = compressed file takes the original's place. KEEP_BOTH = a separate smaller copy. */
 enum class Mode { REPLACE, KEEP_BOTH }
 
-const val GB = 1024L * 1024 * 1024
+private const val GB = 1024L * 1024 * 1024
 
-/** Everyone can compress files up to this total (original size, all types together) for free. */
+/** Free plan: files up to this total (original size, all types together) can be compressed. */
 const val FREE_LIMIT_BYTES = 5 * GB
 
-/** Price of 1 GB in rupees. Only shown when Google Play prices aren't available. */
-const val RUPEES_PER_GB = 7
+/** Pro plan: files up to this size (original size) every calendar month. */
+const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 
-/**
- * Sizes the user can buy, in GB. Each is a consumable Google Play product "gb_<size>" priced size × ₹7.
- * (Google Play's lowest price in India is ₹10, so 1 GB alone can't be sold.)
- */
-val GB_PACKS = listOf(5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200)
+/** Plans. A higher plan includes everything of the lower ones. */
+enum class Tier(val label: String) {
+    FREE("Free"),
+    PRO("Pro"),
+    PRO_PLUS("Pro+");
 
-/** A coupon this phone has redeemed: no limit until `until` (Long.MAX_VALUE = no end date). */
-data class CouponGrant(val hash: String, val until: Long)
+    /** FREE: in total. PRO: per calendar month. null = no limit. */
+    val limitBytes: Long?
+        get() = when (this) {
+            FREE -> FREE_LIMIT_BYTES
+            PRO -> PRO_MONTH_LIMIT_BYTES
+            PRO_PLUS -> null
+        }
+
+    val maxBinDays: Int
+        get() = when (this) {
+            FREE -> 7
+            PRO -> 15
+            PRO_PLUS -> 30
+        }
+
+    fun atLeast(other: Tier): Boolean = ordinal >= other.ordinal
+}
+
+/** A coupon this phone has redeemed. until = Long.MAX_VALUE means no end date. */
+data class CouponGrant(val hash: String, val tier: Tier, val until: Long)
 
 enum class Quality(
     val label: String,
     val description: String,
+    /** Lowest plan that can use this mode. */
+    val minTier: Tier,
     val jpegQuality: Int,
     val heicQuality: Int,
     val hevcRatio: Double,
@@ -40,15 +60,18 @@ enum class Quality(
     val pdfJpegQuality: Int,
 ) {
     HIGH(
-        "High quality", "Smaller savings, looks identical even when zoomed", jpegQuality = 90, heicQuality = 90, hevcRatio = 0.60, avcRatio = 0.80, floorFactor = 1.3,
+        "High quality", "Smaller savings, looks identical even when zoomed", minTier = Tier.PRO,
+        jpegQuality = 90, heicQuality = 90, hevcRatio = 0.60, avcRatio = 0.80, floorFactor = 1.3,
         pdfDpi = 200, pdfJpegQuality = 85,
     ),
     BALANCED(
-        "Balanced", "Recommended. No visible difference, great savings", jpegQuality = 85, heicQuality = 80, hevcRatio = 0.40, avcRatio = 0.65, floorFactor = 1.0,
+        "Balanced", "Recommended. No visible difference, great savings", minTier = Tier.FREE,
+        jpegQuality = 85, heicQuality = 80, hevcRatio = 0.40, avcRatio = 0.65, floorFactor = 1.0,
         pdfDpi = 150, pdfJpegQuality = 80,
     ),
     MAX_SAVING(
-        "Max saving", "Biggest savings, slight softness when zoomed in", jpegQuality = 78, heicQuality = 68, hevcRatio = 0.30, avcRatio = 0.50, floorFactor = 0.75,
+        "Max saving", "Biggest savings, slight softness when zoomed in", minTier = Tier.PRO_PLUS,
+        jpegQuality = 78, heicQuality = 68, hevcRatio = 0.30, avcRatio = 0.50, floorFactor = 0.75,
         pdfDpi = 120, pdfJpegQuality = 70,
     ),
 }

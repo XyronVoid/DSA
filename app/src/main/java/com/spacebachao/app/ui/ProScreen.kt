@@ -4,15 +4,16 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,20 +27,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,9 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -62,10 +59,9 @@ import com.spacebachao.app.AppViewModel
 import com.spacebachao.app.Paywall
 import com.spacebachao.app.UiState
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
-import com.spacebachao.app.data.GB
-import com.spacebachao.app.data.GB_PACKS
-import com.spacebachao.app.data.RUPEES_PER_GB
-import com.spacebachao.app.readableSize
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
+import com.spacebachao.app.data.Quality
+import com.spacebachao.app.data.Tier
 import com.spacebachao.app.ui.theme.LocalPalette
 import com.spacebachao.app.wholeGb
 import java.text.NumberFormat
@@ -81,34 +77,14 @@ fun openUrl(context: Context, url: String) {
     }
 }
 
-/** Smallest pack that covers this many bytes (the biggest pack if none does). */
-private fun packIndexFor(bytes: Long): Int {
-    val gbNeeded = ((bytes + GB - 1) / GB).toInt()
-    val i = GB_PACKS.indexOfFirst { it >= gbNeeded }
-    return if (i >= 0) i else GB_PACKS.lastIndex
-}
-
-/** "Buy space" screen: pick how many GB with a slider, pay only for that. ₹7 per GB, no subscription. */
+/** Plans screen: Free / Pro / Pro+ side by side. Pro and Pro+ are one-time (lifetime) purchases. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val activity = context as? Activity
-    val haptics = LocalHapticFeedback.current
+    var picked by remember(paywall.highlight) { mutableStateOf(paywall.highlight ?: Tier.PRO_PLUS) }
     var couponOpen by remember { mutableStateOf(false) }
-
-    // Space for the whole gallery that the free / bought space doesn't cover yet
-    val galleryNeed = ((state.photosBytes + state.videosBytes) - (state.quotaLeft ?: 0L)).coerceAtLeast(0)
-    var index by remember(paywall.needBytes) {
-        mutableIntStateOf(
-            when {
-                paywall.needBytes > 0 -> packIndexFor(paywall.needBytes)
-                else -> GB_PACKS.indexOf(20).coerceAtLeast(0)
-            }
-        )
-    }
-    val gb = GB_PACKS[index]
-    val price = priceText(state, gb)
 
     Column(
         Modifier
@@ -120,118 +96,43 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AppLogo(34.dp)
             Spacer(Modifier.width(12.dp))
-            Text("Buy space", style = MaterialTheme.typography.headlineMedium, color = p.label, modifier = Modifier.weight(1f))
+            Text("Plans", style = MaterialTheme.typography.headlineMedium, color = p.label, modifier = Modifier.weight(1f))
             GlassIconButton(Icons.Filled.Close, "Close", { vm.dismissPaywall() })
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            paywall.reason ?: "Pay only for what you compress. No subscription.",
+            paywall.reason ?: "Pay once, use it forever. No subscription.",
             style = MaterialTheme.typography.bodyLarge,
             color = if (paywall.reason != null) p.label else p.secondary,
         )
         Spacer(Modifier.height(16.dp))
 
-        // ----- What's left -----
-        GlassCard {
-            Caps("Space left to compress")
-            Spacer(Modifier.height(6.dp))
-            GradientText(state.quotaLeft?.readableSize() ?: "No limit", MaterialTheme.typography.headlineLarge)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when {
-                    state.unlimited && state.devBuild -> "Developer build"
-                    state.unlimited -> "Coupon active"
-                    else -> "Free: ${state.freeLeft.readableSize()} of ${FREE_LIMIT_BYTES.wholeGb()}" +
-                        if (state.credits > 0) " · Bought: ${state.credits.readableSize()}" else ""
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = p.secondary,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
-        // ----- Picker -----
-        GlassCard(strong = true) {
-            Caps("How much do you need?")
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                GradientText("$gb GB", MaterialTheme.typography.displayMedium, Modifier.weight(1f))
-                Text(price, style = MaterialTheme.typography.headlineLarge, color = p.label, fontWeight = FontWeight.ExtraBold)
-            }
-            Text(
-                "₹$RUPEES_PER_GB per GB",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.secondary,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            Slider(
-                value = index.toFloat(),
-                onValueChange = {
-                    val i = it.roundToInt().coerceIn(0, GB_PACKS.lastIndex)
-                    if (i != index) {
-                        index = i
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                },
-                valueRange = 0f..GB_PACKS.lastIndex.toFloat(),
-                steps = GB_PACKS.size - 2,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = p.gradB,
-                    inactiveTrackColor = p.track,
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
-                ),
-            )
-            Row(Modifier.fillMaxWidth()) {
-                Text("${GB_PACKS.first()} GB", style = MaterialTheme.typography.labelMedium, color = p.tertiary)
-                Spacer(Modifier.weight(1f))
-                Text("${GB_PACKS.last()} GB", style = MaterialTheme.typography.labelMedium, color = p.tertiary)
-            }
-
-            // Quick picks
-            val picks = buildList {
-                if (paywall.needBytes > 0) add("For your selection" to packIndexFor(paywall.needBytes))
-                if (galleryNeed > 0) add("Whole gallery" to packIndexFor(galleryNeed))
-            }.distinctBy { it.second }
-            if (picks.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    picks.forEach { (label, i) ->
-                        Chip("$label · ${GB_PACKS[i]} GB", selected = i == index) { index = i }
-                    }
-                }
-            }
-        }
+        PlanTable(state, picked) { picked = it }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Every plan: photos, videos and PDFs · dates and locations kept · files never leave your phone",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.secondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(18.dp))
 
-        GlossyButton(
-            "Buy $gb GB · $price",
-            { activity?.let { vm.buy(it, gb) } },
-            Modifier.fillMaxWidth(),
-        )
+        Cta(state, picked) { plan -> activity?.let { vm.subscribe(it, plan) } }
 
         if (paywall.freeItems.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             GlassButton(
-                "Compress ${paywall.freeItems.size} files that fit now",
+                "Compress ${paywall.freeItems.size} files that fit in your plan",
                 { vm.continueFree() },
                 Modifier.fillMaxWidth(),
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-        Point("Pay once through Google Play. No subscription, nothing renews.")
-        Point("Bought space never expires. Use it whenever you like.")
-        Point("Only files that actually get smaller use your space.")
-        Point("Your files never leave your phone.")
-
         state.coupon?.let { c ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Coupon active · no limit " +
+                "Coupon active · ${c.tier.label} " +
                     if (c.until == Long.MAX_VALUE) "with no end date" else "until ${AppViewModel.dateText(c.until)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = p.green,
@@ -240,9 +141,18 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
             )
         }
 
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "One-time payment through Google Play. Nothing renews, no hidden charges. " +
+                "Your files never leave your phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = p.tertiary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LinkText("Check payments", Modifier.weight(1f)) { vm.restorePurchase() }
+            LinkText("Restore purchases", Modifier.weight(1f)) { vm.restorePurchase() }
             LinkText("Have a coupon code?", Modifier.weight(1f)) { couponOpen = true }
             LinkText("Privacy policy", Modifier.weight(1f)) { openUrl(context, PRIVACY_URL) }
         }
@@ -253,9 +163,9 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
                 Text("Preview as", style = MaterialTheme.typography.bodyMedium, color = p.secondary)
                 Spacer(Modifier.width(12.dp))
                 IOSSegmented(
-                    options = listOf("No limit", "Normal user"),
-                    selected = if (state.unlimited) 0 else 1,
-                    onSelect = { vm.setPreviewUnlimited(it == 0) },
+                    options = Tier.entries.map { it.label },
+                    selected = state.tier.ordinal,
+                    onSelect = { vm.setPreviewTier(Tier.entries[it]) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -266,7 +176,188 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     if (couponOpen) CouponDialog(vm) { couponOpen = false }
 }
 
+// ---------- Comparison table ----------
+
+private sealed interface Cell {
+    data object Yes : Cell
+    data object No : Cell
+    data class Txt(val text: String) : Cell
+}
+
+private class Feature(val label: String, val cells: List<Cell>)
+
+private fun features(): List<Feature> {
+    fun each(f: (Tier) -> Cell) = Tier.entries.map(f)
+    fun has(t: Tier, q: Quality) = if (t.atLeast(q.minTier)) Cell.Yes else Cell.No
+    return listOf(
+        Feature(
+            "Space you can compress",
+            each {
+                when (it) {
+                    Tier.FREE -> Cell.Txt(FREE_LIMIT_BYTES.wholeGb())
+                    Tier.PRO -> Cell.Txt("${PRO_MONTH_LIMIT_BYTES.wholeGb()}/mo")
+                    Tier.PRO_PLUS -> Cell.Txt("∞")
+                }
+            },
+        ),
+        Feature("High quality mode", each { has(it, Quality.HIGH) }),
+        Feature("Max saving mode", each { has(it, Quality.MAX_SAVING) }),
+        Feature("Originals kept in the Bin", each { Cell.Txt("${it.maxBinDays} days") }),
+    )
+}
+
+private const val LABEL_WEIGHT = 1.5f
+
+@Composable
+private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
+    val p = LocalPalette.current
+    val rows = remember { features() }
+    val highlight = p.gradB.copy(alpha = 0.16f)
+    val top = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+    val bottom = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(p, RoundedCornerShape(24.dp))
+            .padding(horizontal = 6.dp)
+            .padding(top = 8.dp, bottom = 8.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            Spacer(Modifier.weight(LABEL_WEIGHT))
+            Tier.entries.forEach { t ->
+                val price = priceOf(state, t)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(if (t == picked) Modifier.clip(top).background(highlight) else Modifier)
+                        .clickable { onPick(t) }
+                        .padding(top = 6.dp, bottom = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val badge = when {
+                        t == state.tier -> "YOURS"
+                        t == Tier.PRO_PLUS -> "BEST"
+                        else -> null
+                    }
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        if (badge != null) Badge(badge, mine = t == state.tier)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(t.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.label)
+                    Text(
+                        price.amount,
+                        style = if (price.amount.length > 4) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = p.label,
+                        maxLines = 1,
+                    )
+                    Text(price.per, style = MaterialTheme.typography.labelMedium, color = p.secondary)
+                }
+            }
+        }
+        rows.forEachIndexed { i, f ->
+            Hairline()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    f.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.label,
+                    modifier = Modifier
+                        .weight(LABEL_WEIGHT)
+                        .padding(horizontal = 8.dp, vertical = 13.dp),
+                )
+                Tier.entries.forEach { t ->
+                    val shape = if (i == rows.lastIndex) bottom else RectangleShape
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(if (t == picked) Modifier.clip(shape).background(highlight) else Modifier)
+                            .clickable { onPick(t) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CellView(f.cells[t.ordinal])
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Badge(text: String, mine: Boolean) {
+    val p = LocalPalette.current
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = if (mine) p.onGold else Color.White,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (mine) Brush.horizontalGradient(listOf(p.gold, p.goldDeep)) else Brush.horizontalGradient(p.brand))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun CellView(cell: Cell) {
+    val p = LocalPalette.current
+    when (cell) {
+        Cell.Yes -> Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(p.green),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = "Included", tint = p.background, modifier = Modifier.size(16.dp))
+        }
+        Cell.No -> Box(
+            Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(p.red.copy(alpha = 0.10f))
+                .border(1.dp, p.red.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = "Not included", tint = p.red, modifier = Modifier.size(14.dp))
+        }
+        is Cell.Txt -> Text(
+            cell.text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = p.label,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+        )
+    }
+}
+
 // ---------- Prices ----------
+
+private class Price(val amount: String, val per: String)
+
+/** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees, one-time. */
+private fun fallbackRupees(t: Tier): Long = when (t) {
+    Tier.FREE -> 0
+    Tier.PRO -> 249
+    Tier.PRO_PLUS -> 499
+}
+
+/** Pro → Pro+ upgrade price when Google Play prices aren't available. */
+private const val UPGRADE_FALLBACK_RUPEES = 250L
 
 private fun money(micros: Long, currency: String): String {
     val f = NumberFormat.getCurrencyInstance(Locale.getDefault())
@@ -276,38 +367,64 @@ private fun money(micros: Long, currency: String): String {
     return f.format((micros / 1_000_000.0).roundToInt())
 }
 
-/** Google Play price of a pack, or ₹7 × GB when Play isn't available. */
-private fun priceText(state: UiState, gb: Int): String {
-    val pack = state.packFor(gb)
-    return if (pack != null) money(pack.priceMicros, pack.currency) else money(gb * RUPEES_PER_GB * 1_000_000L, "INR")
+private fun priceOf(state: UiState, t: Tier): Price {
+    val currency = state.plans.firstOrNull()?.currency ?: "INR"
+    if (t == Tier.FREE) return Price(money(0, currency), "forever")
+    val plan = state.planFor(t)
+    val micros = plan?.priceMicros ?: (fallbackRupees(t) * 1_000_000)
+    return Price(amount = money(micros, plan?.currency ?: "INR"), per = "one-time")
 }
 
-// ---------- Small parts ----------
+// ---------- Button ----------
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun Cta(state: UiState, picked: Tier, onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit) {
     val p = LocalPalette.current
-    val alpha by animateFloatAsState(if (selected) 1f else 0f, label = "chip")
-    Box(
-        Modifier
-            .clip(CircleShape)
-            .background(p.card)
-            .background(Brush.horizontalGradient(p.brand.map { it.copy(alpha = 0.28f * alpha) }))
-            .border(1.dp, if (selected) p.gradB else p.border, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = p.label, maxLines = 1)
+    val current = state.tier
+    when {
+        picked == current -> DimButton("${current.label} is your plan")
+        picked <= state.paidTier -> DimButton("Included in your ${state.paidTier.label}")
+        picked == Tier.FREE -> DimButton("Free is always included")
+        else -> {
+            // People who bought Pro pay only the difference for Pro+
+            val upgrade = picked == Tier.PRO_PLUS && state.paidTier == Tier.PRO
+            val plan = if (upgrade) state.upgradePlan else state.planFor(picked)
+            val amount = if (upgrade) {
+                money(plan?.priceMicros ?: (UPGRADE_FALLBACK_RUPEES * 1_000_000), plan?.currency ?: "INR")
+            } else {
+                priceOf(state, picked).amount
+            }
+            GlossyButton(
+                if (upgrade) "Upgrade to Pro+ · $amount" else "Get ${picked.label} · $amount",
+                { onBuy(plan) },
+                Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (upgrade) "You already own Pro, so you pay only the difference."
+                else "Pay once, use it forever.",
+                style = MaterialTheme.typography.bodySmall,
+                color = p.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
 @Composable
-private fun Point(text: String) {
+private fun DimButton(text: String) {
     val p = LocalPalette.current
-    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = p.green, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = p.label)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(CircleShape)
+            .background(p.card)
+            .border(1.dp, p.border, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = p.secondary)
     }
 }
 

@@ -14,9 +14,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spacebachao.app.billing.Coupons
 import com.spacebachao.app.billing.ProBilling
-import com.spacebachao.app.billing.GbPack
+import com.spacebachao.app.billing.ProPlan
 import com.spacebachao.app.data.CouponGrant
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
+import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.data.BinEntry
 import com.spacebachao.app.data.BinManager
 import com.spacebachao.app.data.FileOps
@@ -29,6 +30,7 @@ import com.spacebachao.app.data.Prefs
 import com.spacebachao.app.data.Quality
 import com.spacebachao.app.data.ResultItem
 import com.spacebachao.app.data.SkipException
+import com.spacebachao.app.data.Tier
 import com.spacebachao.app.engine.ImageCompressor
 import com.spacebachao.app.engine.PdfCompressor
 import com.spacebachao.app.engine.VideoCompressor
@@ -61,8 +63,10 @@ data class JobState(
     val mode: Mode = Mode.REPLACE,
     val binUsed: Boolean = false,
     val totals: Map<Kind, Int> = emptyMap(),
-    /** Stopped because the free and bought space ran out. */
+    /** Stopped because the plan's limit ran out. */
     val limitReached: Boolean = false,
+    /** The plan whose limit ran out. */
+    val limitTier: Tier = Tier.FREE,
 ) {
     val doneCount: Int get() = results.size
     val leftCount: Int get() = (total - results.size).coerceAtLeast(0)
@@ -70,13 +74,13 @@ data class JobState(
 }
 
 /**
- * "Buy space" screen. reason = null when the user opened it themselves.
- * freeItems = selected files that still fit in the space left. needBytes = space missing for the selection.
+ * Plans screen. reason = null when the user opened it themselves.
+ * freeItems = files that still fit in the current plan. highlight = plan column to preselect.
  */
 data class Paywall(
     val reason: String?,
     val freeItems: List<MediaFile> = emptyList(),
-    val needBytes: Long = 0,
+    val highlight: Tier? = null,
 )
 
 data class UiState(
@@ -90,7 +94,7 @@ data class UiState(
     val tab: Kind = Kind.IMAGE,
     val mode: Mode = Mode.REPLACE,
     val quality: Quality = Quality.BALANCED,
-    val binDays: Int = 7,
+    val binDays: Int = Tier.FREE.maxBinDays,
     val binEntries: List<BinEntry> = emptyList(),
     val storageFree: Long = 0,
     val storageTotal: Long = 0,
@@ -100,18 +104,19 @@ data class UiState(
     /** Files compressed earlier, per type (shown as "done"). */
     val doneCount: Map<Kind, Int> = emptyMap(),
     val totalSaved: Long = 0,
-    /** No size limit right now (coupon, or the developer build). */
-    val unlimited: Boolean = false,
+    /** Plan in use right now (paid, coupon, or the developer preview). */
+    val tier: Tier = Tier.FREE,
+    /** Plan paid for through Google Play. */
+    val paidTier: Tier = Tier.FREE,
     /** Best active coupon, if any. */
     val coupon: CouponGrant? = null,
-    /** Test build: the developer can switch between "no limit" and "normal user". */
+    /** Test build: the developer can preview every plan. */
     val devBuild: Boolean = false,
-    /** GB packs with Google Play prices (empty when Play isn't available). */
-    val packs: List<GbPack> = emptyList(),
-    /** Original size of files compressed with the free 5 GB so far. */
+    val plans: List<ProPlan> = emptyList(),
+    /** Original size of files compressed on the free plan so far. */
     val freeUsed: Long = 0,
-    /** Bought space left (bytes). */
-    val credits: Long = 0,
+    /** Original size of files compressed on Pro this month. */
+    val monthUsed: Long = 0,
     val paywall: Paywall? = null,
     val job: JobState? = null,
     val writeRequest: List<Uri>? = null,
@@ -129,21 +134,33 @@ data class UiState(
     val binSize: Long
         get() = binEntries.sumOf { it.originalSize }
 
-    /** Every quality mode and Bin length is available to everyone; only the amount of space is paid. */
+    val isPro: Boolean
+        get() = tier != Tier.FREE
+
+    /** Settings the user can actually use on their plan. */
     val effectiveQuality: Quality
-        get() = quality
+        get() = if (tier.atLeast(quality.minTier)) quality else Quality.BALANCED
     val effectiveBinDays: Int
-        get() = binDays
+        get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
 
-    val freeLeft: Long
-        get() = (FREE_LIMIT_BYTES - freeUsed).coerceAtLeast(0)
+    /** Used against the current plan's limit (Free: in total, Pro: this month). */
+    val quotaUsed: Long
+        get() = when (tier) {
+            Tier.FREE -> freeUsed
+            Tier.PRO -> monthUsed
+            Tier.PRO_PLUS -> 0L
+        }
 
-    /** Space left to compress (free + bought). null = no limit. */
+    /** null = unlimited. */
     val quotaLeft: Long?
-        get() = if (unlimited) null else freeLeft + credits
+        get() = tier.limitBytes?.let { (it - quotaUsed).coerceAtLeast(0) }
 
-    /** Google Play pack for a size (null when Play hasn't loaded it). */
-    fun packFor(gb: Int): GbPack? = packs.firstOrNull { it.gb == gb }
+    /** Lifetime product for a plan, from Google Play (null when Play hasn't loaded it). */
+    fun planFor(tier: Tier): ProPlan? = plans.firstOrNull { it.tier == tier && !it.upgrade }
+
+    /** Pro → Pro+ upgrade product (only offered to people who bought Pro). */
+    val upgradePlan: ProPlan?
+        get() = plans.firstOrNull { it.upgrade }
 
     fun listFor(kind: Kind): List<MediaFile> = when (kind) {
         Kind.IMAGE -> images
@@ -168,10 +185,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             mode = prefs.mode,
             quality = prefs.quality,
             binDays = prefs.binDays,
+            paidTier = prefs.paidTier,
             devBuild = BuildConfig.DEV_PRO,
             totalSaved = prefs.totalSaved,
             freeUsed = prefs.freeUsed,
-            credits = prefs.credits,
+            monthUsed = prefs.monthUsed,
             heic = prefs.heic,
             heicSupported = ImageCompressor.heicSupported,
         )
@@ -190,42 +208,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val binId: String?,
         val gained: Long,
         val originalSize: Long,
-        /** Free / bought space this file used (given back if the replace is undone). */
-        var spent: Prefs.Spend = Prefs.Spend.NONE,
+        /** Plan whose limit this file was counted against. */
+        val countedTier: Tier,
     )
 
     private val pendingReplaces = mutableListOf<PendingReplace>()
 
-    private val billing = ProBilling(
-        app,
-        onPacks = { packs -> _state.update { it.copy(packs = packs) } },
-        onBought = { bytes, gb, token ->
-            val added = prefs.addCredits(bytes, token)
-            if (added) {
-                _state.update {
-                    it.copy(credits = prefs.credits, paywall = null, message = "$gb GB added. Thank you!")
-                }
-            }
-            added
-        },
-        onPending = { toast("Payment pending. The space is added as soon as it completes.") },
-    )
+    private val billing = ProBilling(app) { newOwned, plans ->
+        val before = _state.value.paidTier
+        if (newOwned != null) prefs.paidTier = newOwned.tier
+        _state.update {
+            it.copy(
+                paidTier = newOwned?.tier ?: it.paidTier,
+                plans = plans ?: it.plans,
+            )
+        }
+        updateTier()
+        val now = newOwned?.tier
+        if (now != null && now > before && _state.value.paywall != null) {
+            _state.update { it.copy(paywall = null, message = "Welcome to ${now.label}! Thank you for supporting.") }
+        }
+    }
 
-    /** Coupon / developer "no limit", and the latest free and bought space. */
-    private fun updateQuota() {
+    /** Works out the plan in use: paid plan or coupon, whichever is higher. */
+    private fun updateTier() {
         val nowMs = System.currentTimeMillis()
-        val coupon = prefs.coupons().filter { it.until > nowMs }.maxByOrNull { it.until }
+        val coupon = prefs.coupons().filter { it.until > nowMs }.maxByOrNull { it.tier }
         _state.update { s ->
-            val unlimited = if (BuildConfig.DEV_PRO) prefs.previewUnlimited else coupon != null
-            s.copy(unlimited = unlimited, coupon = coupon, freeUsed = prefs.freeUsed, credits = prefs.credits)
+            val tier = if (BuildConfig.DEV_PRO) prefs.previewTier else maxOf(s.paidTier, coupon?.tier ?: Tier.FREE)
+            s.copy(tier = tier, coupon = coupon, freeUsed = prefs.freeUsed, monthUsed = prefs.monthUsed)
         }
     }
 
     init {
-        updateQuota()
+        updateTier()
         viewModelScope.launch(Dispatchers.IO) {
             ctx.cacheDir.listFiles()?.forEach { if (it.name.startsWith("work_")) it.delete() }
-            bin.purgeExpired(_state.value.effectiveBinDays.takeIf { it > 0 } ?: 7)
+            bin.purgeExpired(_state.value.effectiveBinDays.takeIf { it > 0 } ?: Tier.FREE.maxBinDays)
             refreshBinAndStorage()
         }
         billing.connect()
@@ -235,7 +254,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Permission + loading ----------
 
     fun onResume() {
-        updateQuota()
+        updateTier()
         billing.connect()
         if (_state.value.job?.running == true) return
         checkPermissionAndLoad()
@@ -316,11 +335,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setQuality(quality: Quality) {
+        if (!_state.value.tier.atLeast(quality.minTier)) {
+            openPro("${quality.label} is part of ${quality.minTier.label}.", quality.minTier)
+            return
+        }
         prefs.quality = quality
         _state.update { it.copy(quality = quality) }
     }
 
     fun setBinDays(days: Int) {
+        if (days > _state.value.tier.maxBinDays) {
+            val need = Tier.entries.first { it.maxBinDays >= days }
+            openPro("Keeping originals for $days days is part of ${need.label}.", need)
+            return
+        }
         prefs.binDays = days
         _state.update { it.copy(binDays = days) }
     }
@@ -334,32 +362,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun toast(msg: String) = _state.update { it.copy(message = msg) }
 
-    // ---------- Buying space ----------
+    // ---------- Pro ----------
 
-    fun openPro(reason: String? = null) = _state.update { it.copy(paywall = Paywall(reason = reason)) }
+    fun openPro(reason: String? = null, highlight: Tier? = null) =
+        _state.update { it.copy(paywall = Paywall(reason = reason, highlight = highlight)) }
 
     fun dismissPaywall() = _state.update { it.copy(paywall = null) }
 
-    fun buy(activity: Activity, gb: Int) {
-        if (!billing.buy(activity, gb)) {
+    fun subscribe(activity: Activity, plan: ProPlan?) {
+        if (plan == null || !billing.buy(activity, plan)) {
             billing.connect()
             toast("Buying works when the app is installed from Google Play.")
         }
     }
 
-    /** Picks up payments that finished while the app was closed (e.g. a slow UPI payment). */
     fun restorePurchase() {
         billing.connect()
         billing.refresh()
-        updateQuota()
-        toast("Checking your payments…")
+        updateTier()
+        toast("Checking your purchases…")
     }
 
-    /** Developer build only: no limit, or see the app like a normal user. */
-    fun setPreviewUnlimited(on: Boolean) {
+    /** Developer build only: see the app as a Free, Pro or Pro+ user. */
+    fun setPreviewTier(tier: Tier) {
         if (!BuildConfig.DEV_PRO) return
-        prefs.previewUnlimited = on
-        updateQuota()
+        prefs.previewTier = tier
+        updateTier()
     }
 
     /** onDone(null) = applied, otherwise the error to show. */
@@ -374,21 +402,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val existing = prefs.coupons().firstOrNull { it.hash == match.hash }
             val grant = existing ?: CouponGrant(
                 hash = match.hash,
+                tier = match.tier,
                 until = if (match.days <= 0) Long.MAX_VALUE else nowMs + match.days * 24L * 60 * 60 * 1000,
             ).also { prefs.addCoupon(it) }
             if (grant.until <= nowMs) {
                 onDone("This code has already been used up on this phone.")
                 return@launch
             }
-            if (BuildConfig.DEV_PRO) prefs.previewUnlimited = true
-            updateQuota()
+            if (BuildConfig.DEV_PRO) prefs.previewTier = grant.tier
+            updateTier()
             onDone(null)
             val end = if (grant.until == Long.MAX_VALUE) "with no end date" else "until ${dateText(grant.until)}"
-            _state.update { it.copy(paywall = null, message = "Coupon applied: no limit $end") }
+            _state.update { it.copy(paywall = null, message = "Coupon applied: ${grant.tier.label} $end") }
         }
     }
 
-    /** From the "Buy space" screen: compress only the files that still fit in the space left. */
+    /** From the paywall: compress only the files that still fit in the plan's limit. */
     fun continueFree() {
         val items = _state.value.paywall?.freeItems.orEmpty()
         _state.update { it.copy(paywall = null) }
@@ -459,14 +488,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     budget -= f.size
                 }
             }
-            val need = total - left
-            val reason = if (left == 0L) {
-                "Your free ${FREE_LIMIT_BYTES.wholeGb()} is used up. These files need ${total.readableSize()}."
-            } else {
-                "You have ${left.readableSize()} left and selected ${total.readableSize()}. " +
-                    "Buy ${need.readableSize()} more to compress them all."
+            val reason = when {
+                s.tier == Tier.FREE && left == 0L ->
+                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro gives you " +
+                        "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Pro+ has no limit."
+                s.tier == Tier.FREE ->
+                    "The free plan compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. You have " +
+                        "${left.readableSize()} left and selected ${total.readableSize()}."
+                left == 0L ->
+                    "You've used this month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()}. Pro+ has no limit, " +
+                        "or Pro starts again next month."
+                else ->
+                    "Pro compresses up to ${PRO_MONTH_LIMIT_BYTES.wholeGb()} a month. You have " +
+                        "${left.readableSize()} left and selected ${total.readableSize()}."
             }
-            _state.update { it.copy(paywall = Paywall(reason, fit, needBytes = need)) }
+            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO_PLUS)) }
             return
         }
         launchCompress(items)
@@ -535,7 +571,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         },
                         totalSaved = prefs.totalSaved,
                         freeUsed = prefs.freeUsed,
-                        credits = prefs.credits,
+                        monthUsed = prefs.monthUsed,
                     )
                 }
             }
@@ -555,7 +591,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.unmark(pr.key)
         prefs.unmark(pr.newKey)
         prefs.totalSaved = (prefs.totalSaved - pr.gained).coerceAtLeast(0)
-        prefs.refund(pr.spent)
+        prefs.addUsed(pr.countedTier, -pr.originalSize)
     }
 
     private fun runCompress(items: List<MediaFile>) {
@@ -564,7 +600,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val quality = s.effectiveQuality
         val useBin = mode == Mode.REPLACE && s.effectiveBinDays > 0
         val hasLocation = s.hasLocation
-        val unlimited = s.unlimited
+        val tier = s.tier
+        val limit = tier.limitBytes
         val useHeic = s.heic && s.heicSupported
         val totals = items.groupingBy { it.kind }.eachCount()
 
@@ -580,7 +617,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for ((i, item) in items.withIndex()) {
                     ensureActive()
-                    if (!unlimited && prefs.freeLeft + prefs.credits < item.size) {
+                    if (limit != null && prefs.usedFor(tier) + item.size > limit) {
                         limitHit = true
                         break
                     }
@@ -595,7 +632,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     val r = try {
-                        processOne(item, mode, quality, useBin, hasLocation, useHeic) { p ->
+                        processOne(item, mode, quality, useBin, hasLocation, useHeic, tier) { p ->
                             _state.update { st -> st.copy(job = st.job?.copy(currentProgress = p.coerceIn(0f, 1f))) }
                         }
                     } catch (e: CancellationException) {
@@ -613,25 +650,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val gained = r.before - r.after
                         saved += gained
                         prefs.totalSaved = prefs.totalSaved + gained
-                        if (!unlimited) {
-                            val spent = prefs.spend(item.size)
-                            // A HEIC replace can still be undone (if the user says no): remember what it used
-                            synchronized(pendingReplaces) {
-                                pendingReplaces.lastOrNull { it.key == item.key }?.spent = spent
-                            }
-                        }
+                        prefs.addUsed(tier, item.size)
                     }
                     val snapshot = results.toList()
                     val savedNow = saved
                     val lifetime = prefs.totalSaved
                     val used = prefs.freeUsed
-                    val bought = prefs.credits
+                    val usedMonth = prefs.monthUsed
                     _state.update { st ->
                         st.copy(
                             job = st.job?.copy(savedSoFar = savedNow, results = snapshot),
                             totalSaved = lifetime,
                             freeUsed = used,
-                            credits = bought,
+                            monthUsed = usedMonth,
                         )
                     }
                 }
@@ -647,6 +678,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             savedSoFar = savedNow,
                             results = snapshot,
                             limitReached = limitHit,
+                            limitTier = tier,
                         ),
                         selected = emptySet(),
                         pdfs = st.pdfs.filter { it.key !in batchKeys },
@@ -669,6 +701,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         useBin: Boolean,
         hasLocation: Boolean,
         useHeic: Boolean,
+        tier: Tier,
         onProgress: (Float) -> Unit,
     ): ResultItem {
         val resolver = ctx.contentResolver
@@ -728,7 +761,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(NonCancellable) {
                 when {
                     mode == Mode.REPLACE && madeHeic -> {
-                        replaceWithHeic(item, readUri, heicTmp, useBin)
+                        replaceWithHeic(item, readUri, heicTmp, useBin, tier)
                     }
                     mode == Mode.REPLACE -> {
                         replaceOriginal(item, readUri, tmp, useBin)
@@ -769,7 +802,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * 2. new .heic file in the same folder, with the original dates
      * 3. original is deleted after the job, with one system confirmation (Android 11+)
      */
-    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean) {
+    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean, tier: Tier) {
         val resolver = ctx.contentResolver
         val backup = if (useBin) bin.backup(item, readUri) else null
         val newUri = try {
@@ -816,6 +849,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 binId = backup?.id,
                 gained = item.size - heic.length(),
                 originalSize = item.size,
+                countedTier = tier,
             )
         }
     }
