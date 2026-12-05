@@ -68,16 +68,27 @@ object StorageInfo {
         runCatching { context.startActivity(direct) }.onFailure { runCatching { context.startActivity(list) } }
     }
 
-    fun read(context: Context, photos: Long, videos: Long): StorageBreakdown {
+    /** The phone-wide numbers (slow to read). Photos and videos are added later by [compose]. */
+    data class Raw(
+        val total: Long,
+        val free: Long,
+        val system: Long,
+        val apps: Long?,
+        val appCache: Long?,
+        val files: Long?,
+        val trash: Long,
+        val hasUsageAccess: Boolean,
+    )
+
+    fun readRaw(context: Context): Raw {
         val stat = StatFs(Environment.getDataDirectory().path)
         val ssm = context.getSystemService(StorageStatsManager::class.java)
         val total = runCatching { ssm?.getTotalBytes(StorageManager.UUID_DEFAULT) }.getOrNull()
             ?.takeIf { it > 0 } ?: stat.totalBytes
         val free = (runCatching { ssm?.getFreeBytes(StorageManager.UUID_DEFAULT) }.getOrNull()
             ?.takeIf { it > 0 } ?: stat.availableBytes).coerceIn(0L, total)
-        val used = total - free
         // The part of the chip that isn't the user's data partition holds Android itself
-        val system = (total - stat.totalBytes).coerceIn(0L, used)
+        val system = (total - stat.totalBytes).coerceIn(0L, total - free)
 
         var apps: Long? = null
         var appCache: Long? = null
@@ -93,26 +104,50 @@ object StorageInfo {
                 files = (ext.totalBytes - ext.imageBytes - ext.videoBytes - ext.appBytes).coerceAtLeast(0)
             }
         }
+        return Raw(total, free, system, apps, appCache, files, trashBytes(context), access && apps != null)
+    }
 
+    /** Splits the used space into groups, with the latest photo and video totals. */
+    fun compose(raw: Raw, photos: Long, videos: Long): StorageBreakdown {
+        val used = raw.total - raw.free
         val p = photos.coerceIn(0L, used)
         val v = videos.coerceIn(0L, used - p)
-        val a = (apps ?: 0L).coerceIn(0L, used - p - v)
-        val f = (files ?: 0L).coerceIn(0L, used - p - v - a)
-        val s = system.coerceIn(0L, used - p - v - a - f)
+        val a = (raw.apps ?: 0L).coerceIn(0L, used - p - v)
+        val f = (raw.files ?: 0L).coerceIn(0L, used - p - v - a)
+        val s = raw.system.coerceIn(0L, used - p - v - a - f)
         val other = (used - p - v - a - f - s).coerceAtLeast(0)
         return StorageBreakdown(
-            total = total,
-            free = free,
+            total = raw.total,
+            free = raw.free,
             photos = p,
             videos = v,
-            apps = apps?.let { a },
-            appCache = appCache,
-            files = files?.let { f },
+            apps = raw.apps?.let { a },
+            appCache = raw.appCache,
+            files = raw.files?.let { f },
             system = s,
-            trash = trashBytes(context).coerceAtMost(other),
+            trash = raw.trash.coerceAtMost(other),
             other = other,
-            hasUsageAccess = access && apps != null,
+            hasUsageAccess = raw.hasUsageAccess,
         )
+    }
+
+    /**
+     * Android 13+ blocks "Usage access" for apps installed from a file (not from Google Play) until the user
+     * allows "restricted settings" in the app's info page. Apps from Google Play don't have this step.
+     */
+    fun needsRestrictedStep(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return false
+        val installer = runCatching {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        }.getOrNull()
+        return installer != "com.android.vending"
+    }
+
+    /** Opens this app's info page (where the ⋮ menu has "Allow restricted settings"). */
+    fun openAppInfo(context: Context) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
     }
 
     /** Photos and videos waiting in the gallery's trash (Android 11+). */

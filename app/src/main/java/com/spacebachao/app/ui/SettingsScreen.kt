@@ -100,7 +100,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
                         state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
                         state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Unlimited has no limit"
-                        else -> "Every feature is free. Plans give you more space"
+                        else -> "More space every month, or no limit and your own quality"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -136,10 +136,16 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
         SectionLabel("QUALITY")
         Group {
             Column(Modifier.padding(16.dp)) {
-                QualitySlider(state.quality, onChange = { vm.setQuality(it) }, showDescription = true)
+                QualitySlider(
+                    state.effectiveQuality,
+                    onChange = { vm.setQuality(it) },
+                    showDescription = true,
+                    locked = !state.canPickQuality,
+                    onLockedTap = { vm.openQualityPlans() },
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "You can also change it each time, on the Compress panel. It shows the size before and after.",
+                    "Used for every file you select. The Compress panel shows the size before and after.",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.tertiary,
                 )
@@ -163,7 +169,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
 
         SectionLabel("STORAGE RING")
         Group {
-            val context = LocalContext.current
+            val allowUsage = usageAccessOpener()
             CheckRow(
                 title = "App sizes",
                 subtitle = if (state.storage?.hasUsageAccess == true) {
@@ -174,7 +180,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 checked = state.storage?.hasUsageAccess == true,
                 locked = false,
                 lockLabel = null,
-                onClick = { StorageInfo.openUsageAccess(context) },
+                onClick = allowUsage,
             )
         }
 
@@ -182,7 +188,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
         Group {
             CheckRow(
                 title = "Quick guide",
-                subtitle = "How Storage Compressor works, in 5 short steps",
+                subtitle = "A short tour of the buttons on the home screen",
                 checked = false,
                 locked = false,
                 lockLabel = null,

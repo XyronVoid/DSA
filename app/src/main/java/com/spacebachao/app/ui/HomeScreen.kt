@@ -59,8 +59,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -122,6 +123,25 @@ fun HomeScreen(
     var autoScroll by remember { mutableFloatStateOf(0f) }
     var confirmFreeUp by remember { mutableStateOf(false) }
 
+    // ----- Quick guide (tour of the buttons) -----
+    val tourTargets = remember { TourTargets() }
+    var tourOn by remember { mutableStateOf(false) }
+    var tourSelected by remember { mutableStateOf(false) }
+    LaunchedEffect(state.showGuide) {
+        if (state.showGuide) {
+            gridState.scrollToItem(0)
+            delay(500)
+            tourOn = true
+        } else {
+            tourOn = false
+        }
+    }
+    BackHandler(enabled = tourOn) {
+        if (tourSelected) vm.setSelected(emptySet())
+        tourSelected = false
+        vm.closeGuide()
+    }
+
     fun indexAt(pos: Offset): Int? {
         val key = gridState.keyAt(pos) as? String ?: return null
         val idx = currentList.indexOfFirst { it.key == key }
@@ -146,6 +166,7 @@ fun HomeScreen(
         }
     }
 
+    CompositionLocalProvider(LocalTourTargets provides tourTargets) {
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = gridState,
@@ -200,27 +221,31 @@ fun HomeScreen(
         ) {
             item(key = "h_title", span = { GridItemSpan(maxLineSpan) }) {
                 LargeTitle("Storage Compressor", brand = true) {
-                    ProPill(state.tier, onClick = { vm.openPro() })
-                    GlassIconButton(
-                        Icons.Outlined.Delete,
-                        "Bin",
-                        onOpenBin,
-                        badge = if (state.binEntries.isNotEmpty()) "${state.binEntries.size}" else null,
-                    )
-                    GlassIconButton(Icons.Outlined.Settings, "Settings", onOpenSettings)
+                    Box(Modifier.tourTarget("plan")) { ProPill(state.tier, onClick = { vm.openPro() }) }
+                    Box(Modifier.tourTarget("bin")) {
+                        GlassIconButton(
+                            Icons.Outlined.Delete,
+                            "Bin",
+                            onOpenBin,
+                            badge = if (state.binEntries.isNotEmpty()) "${state.binEntries.size}" else null,
+                        )
+                    }
+                    Box(Modifier.tourTarget("settings")) { GlassIconButton(Icons.Outlined.Settings, "Settings", onOpenSettings) }
                 }
             }
             item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) {
                 val storage = state.storage
-                if (storage != null) {
-                    StorageRingCard(
-                        storage = storage,
-                        onFreeUpBin = { confirmFreeUp = true },
-                        binSize = state.binSize,
-                        totalSaved = state.totalSaved,
-                    )
-                } else {
-                    StorageCard(state)
+                Box(Modifier.tourTarget("ring")) {
+                    if (storage != null) {
+                        StorageRingCard(
+                            storage = storage,
+                            onFreeUpBin = { confirmFreeUp = true },
+                            binSize = state.binSize,
+                            totalSaved = state.totalSaved,
+                        )
+                    } else {
+                        StorageCard(state)
+                    }
                 }
             }
             item(key = "h_controls", span = { GridItemSpan(maxLineSpan) }) {
@@ -231,12 +256,15 @@ fun HomeScreen(
                         options = kinds.map { it.plural },
                         selected = kinds.indexOf(state.tab),
                         onSelect = { vm.setTab(kinds[it]) },
+                        modifier = Modifier.tourTarget("tabs"),
                     )
                     Spacer(Modifier.height(12.dp))
-                    ProgressCard(state)
+                    Box(Modifier.tourTarget("progress")) { ProgressCard(state) }
                     if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
-                        PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
+                        Box(Modifier.tourTarget("planUsage")) {
+                            PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -280,7 +308,9 @@ fun HomeScreen(
                     item(key = "h_listhead", span = { GridItemSpan(maxLineSpan) }) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                            modifier = Modifier
+                                .padding(top = 6.dp, bottom = 6.dp)
+                                .tourTarget("select"),
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -320,6 +350,35 @@ fun HomeScreen(
         ) {
             ActionPanel(state, vm)
         }
+
+        if (tourOn) {
+            val steps = remember(state.tier, state.tab, list.isEmpty()) { tourSteps(state, hasFiles = list.isNotEmpty()) }
+            TourOverlay(
+                steps = steps,
+                targets = tourTargets,
+                onStep = { step ->
+                    when (step.id) {
+                        "plan", "bin", "settings", "ring" -> gridState.animateScrollToItem(0)
+                        "tabs", "progress", "planUsage" -> gridState.animateScrollToItem(1)
+                        "select" -> gridState.animateScrollToItem(2)
+                        else -> {
+                            // The Compress panel only shows with a file selected: pick the biggest one for the tour
+                            if (state.selected.isEmpty() && list.isNotEmpty()) {
+                                vm.setSelected(setOf(list.first().key))
+                                tourSelected = true
+                            }
+                        }
+                    }
+                },
+                onFinish = {
+                    if (tourSelected) vm.setSelected(emptySet())
+                    tourSelected = false
+                    tourOn = false
+                    vm.closeGuide()
+                },
+            )
+        }
+    }
     }
 
     if (confirmFreeUp) {
@@ -641,8 +700,7 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .fillMaxWidth()
-            .shadow(24.dp, RoundedCornerShape(32.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
-            .glass(p, RoundedCornerShape(32.dp), strong = true)
+            .glass(p, RoundedCornerShape(28.dp), strong = true)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
@@ -662,14 +720,21 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
-        QualitySlider(state.quality, onChange = { vm.setQuality(it) })
+        QualitySlider(
+            state.effectiveQuality,
+            onChange = { vm.setQuality(it) },
+            modifier = Modifier.tourTarget("quality"),
+            locked = !state.canPickQuality,
+            onLockedTap = { vm.openQualityPlans() },
+        )
         Spacer(Modifier.height(8.dp))
-        EstimateRow(state.estimate, state.estimating, state.selectedSize)
+        EstimateRow(state.estimate, state.estimating, state.selectedSize, Modifier.tourTarget("estimate"))
         Spacer(Modifier.height(12.dp))
         IOSSegmented(
             options = listOf("Replace", "Keep both"),
             selected = if (state.mode == Mode.REPLACE) 0 else 1,
             onSelect = { vm.setMode(if (it == 0) Mode.REPLACE else Mode.KEEP_BOTH) },
+            modifier = Modifier.tourTarget("mode"),
         )
         val days = state.effectiveBinDays
         val heicPhotos = state.heic && state.heicSupported &&
@@ -691,8 +756,60 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
         GlossyButton(
             "Compress · ${state.selectedSize.readableSize()}",
             onClick = { vm.startCompress() },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tourTarget("compress"),
             icon = Icons.Filled.Compress,
         )
+    }
+}
+
+/** The quick guide's stops on the home screen, in order (only the ones that exist right now). */
+private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = buildList {
+    add(TourStep("plan", "Your plan", "Shows the plan you're on. Tap it to compare Free, Pro and Unlimited."))
+    add(TourStep("bin", "Bin", "Originals of replaced files wait here. Preview a photo or play a video, restore it, or free up the space."))
+    add(TourStep("settings", "Settings", "Quality, how long the Bin keeps originals, HEIC photos, your coupon code, and this guide again."))
+    add(
+        TourStep(
+            "ring",
+            "What fills your phone",
+            "Photos, videos, apps, system and free space. Tap any row to see what's inside. Free up empties the Bin.",
+        )
+    )
+    add(TourStep("tabs", "Photos, Videos, PDFs", "Choose what to compress. On PDFs, tap Add PDFs and pick your files."))
+    add(TourStep("progress", "Progress", "How many files are already compressed and how many are left."))
+    if (state.tier.limitBytes != null) {
+        add(TourStep("planUsage", "Space left on your plan", "How much you can still compress on your plan. Tap the button for more."))
+    }
+    if (hasFiles && state.tab != Kind.PDF) {
+        add(
+            TourStep(
+                "select",
+                "Pick files",
+                "Biggest files come first. Tap a file to select it, hold and slide over files to select many, or tap Select all.",
+            )
+        )
+    }
+    if (hasFiles) {
+        add(
+            TourStep(
+                "quality",
+                "Quality",
+                if (state.canPickQuality) {
+                    "Slide to choose how much quality to keep, for all the selected files. 75% looks the same as the original; lower means smaller files."
+                } else {
+                    "Free and Pro use Balanced (75%), which looks the same as the original. With Unlimited you can choose any level from 10% to 95%."
+                },
+            )
+        )
+        add(TourStep("estimate", "Size now and after", "How big the selected files are now, and about how big they'll be. Nothing changes until you tap Compress."))
+        add(
+            TourStep(
+                "mode",
+                "Replace or Keep both",
+                "Replace frees space: the smaller file takes the original's place and the original waits in the Bin. Keep both saves a smaller copy.",
+            )
+        )
+        add(TourStep("compress", "Compress", "Starts compressing. When it's done you'll see how much space you saved."))
     }
 }

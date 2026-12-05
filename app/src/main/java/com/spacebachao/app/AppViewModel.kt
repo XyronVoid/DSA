@@ -152,9 +152,12 @@ data class UiState(
     val isPro: Boolean
         get() = tier != Tier.FREE
 
-    /** Every plan can use every quality level. */
+    /** Choosing the quality is an Unlimited feature; Free and Pro use Balanced (75%). */
+    val canPickQuality: Boolean
+        get() = tier.atLeast(Tier.PRO_PLUS)
+
     val effectiveQuality: Quality
-        get() = quality
+        get() = if (canPickQuality) quality else Quality.BALANCED
     val effectiveBinDays: Int
         get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
 
@@ -261,6 +264,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             s.copy(tier = tier, coupon = coupon, tampered = !trusted, freeUsed = prefs.freeUsed, monthUsed = prefs.monthUsed)
         }
+        // The plan decides the quality used, so the size estimate may change
+        if (_state.value.selected.isNotEmpty()) scheduleEstimate()
     }
 
     init {
@@ -320,6 +325,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     photosBytes = photosBytes,
                     videosBytes = videosBytes,
                     selected = s.selected.filter { it in valid }.toSet(),
+                    storage = rawStorage?.let { r -> StorageInfo.compose(r, photosBytes, videosBytes) } ?: s.storage,
                 )
             }
             refreshBinAndStorage()
@@ -327,12 +333,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Last phone-wide storage numbers; photos and videos are added from the state when they change. */
+    @Volatile
+    private var rawStorage: StorageInfo.Raw? = null
+
     private fun refreshBinAndStorage() {
-        val s = _state.value
-        val storage = runCatching { StorageInfo.read(ctx, s.photosBytes, s.videosBytes) }.getOrNull()
+        val raw = runCatching { StorageInfo.readRaw(ctx) }.getOrNull()
+        if (raw != null) rawStorage = raw
         val stat = StatFs(Environment.getDataDirectory().path)
         val entries = bin.list()
         _state.update {
+            // Photo/video totals are read from the state at this moment, so a slower, older read can't
+            // overwrite them with zeros
+            val storage = rawStorage?.let { r -> StorageInfo.compose(r, it.photosBytes, it.videosBytes) }
             it.copy(
                 binEntries = entries,
                 storage = storage ?: it.storage,
@@ -363,7 +376,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val st = _state.value
             val files = st.selectedFiles.take(MAX_BATCH)
             val result = runCatching {
-                Estimator.estimate(ctx, files, st.quality, st.heic && st.heicSupported, st.mode)
+                Estimator.estimate(ctx, files, st.effectiveQuality, st.heic && st.heicSupported, st.mode)
             }.getOrNull()
             if (!isActive) return@launch
             _state.update { it.copy(estimate = result ?: it.estimate, estimating = false) }
@@ -415,14 +428,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scheduleEstimate()
     }
 
-    /** Quality level 10–95 (every plan). */
+    /** Quality level 10–95 (Unlimited). */
     fun setQuality(level: Int) {
+        if (!_state.value.canPickQuality) {
+            openQualityPlans()
+            return
+        }
         val q = Quality.of(level)
         if (q == _state.value.quality) return
         prefs.quality = q
         _state.update { it.copy(quality = q) }
         scheduleEstimate()
     }
+
+    /** Opens the plans with Unlimited picked, explaining the quality slider. */
+    fun openQualityPlans() =
+        openPro("Choose any quality from ${Quality.MIN}% to ${Quality.MAX}% with Unlimited. Free and Pro use Balanced (75%).", Tier.PRO_PLUS)
 
     fun setBinDays(days: Int) {
         prefs.binDays = days.coerceIn(0, MAX_BIN_DAYS_ALL)

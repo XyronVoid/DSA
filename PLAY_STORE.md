@@ -8,7 +8,7 @@ Everything you need to copy-paste into Play Console.
 - **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.1.0 (versionCode 16). Every new upload needs a higher versionCode.
+- **Version:** 2.2.0 (versionCode 17). Every new upload needs a higher versionCode.
 
 ---
 
@@ -46,17 +46,16 @@ See exactly which photos and videos eat your space, select them and tap Compress
 ★ SEE WHAT FILLS YOUR PHONE
 A storage ring shows photos, videos, apps, system and other space. Tap any part to see what it holds and what can be freed.
 
-★ CHOOSE THE QUALITY, SEE THE SIZE FIRST
-Move the quality slider and the app shows the size now and after, in MB or KB, before anything changes.
+★ SEE THE SIZE FIRST
+The app shows the size now and after, in MB or KB, before anything changes. With Unlimited, move the quality slider and pick any level.
 
 ★ BIN WITH PREVIEW
 Originals wait in the Bin: preview photos, play videos, restore in one tap, or Free up the space.
 
 ★ PLANS
-Every feature is free. Plans only add space.
 FREE: compress up to 2 GB of files.
 PRO (₹149 a month): 50 GB every month. Cancel any time in Google Play.
-UNLIMITED (₹599, pay once): no limit, forever.
+UNLIMITED (₹599, pay once): no limit, forever, and choose any quality from 10% to 95%.
 
 **Category:** Tools
 **Tags:** Storage, File management, Photo compressor
@@ -72,7 +71,7 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 ---
 
 ## 3. Pro (monthly) and Unlimited (one-time)
-Every feature is in every plan; plans only change how much space can be compressed.
+Plans change how much space can be compressed; Unlimited can also choose the quality (Free and Pro use Balanced, 75%).
 
 **Pro – subscription.** Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription:
 - Product ID (exact): `storage_pro_monthly`, name "Pro"

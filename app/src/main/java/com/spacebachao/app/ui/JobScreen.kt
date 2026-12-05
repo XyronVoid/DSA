@@ -193,10 +193,9 @@ private fun ResultView(
                 Spacer(Modifier.height(20.dp))
                 Box(
                     Modifier
-                        .size(92.dp)
-                        .clip(CookieShape)
-                        .background(Brush.linearGradient(p.brand))
-                        .matte(0.45f),
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(p.brand)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(46.dp))

@@ -26,7 +26,7 @@ const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 const val MAX_BIN_DAYS = 30
 
 /**
- * Plans. Every feature is in every plan; plans only change how much space can be compressed.
+ * Plans: how much space can be compressed; Unlimited can also choose the quality.
  * PRO_PLUS is shown as "Unlimited" (the name stays PRO_PLUS so saved purchases and coupons keep working).
  */
 enum class Tier(val label: String) {
@@ -52,7 +52,8 @@ enum class Tier(val label: String) {
 data class CouponGrant(val hash: String, val tier: Tier, val until: Long)
 
 /**
- * How much quality to keep, from 10% to 95% (in steps of 5). Every plan can use every level.
+ * How much quality to keep, from 10% to 95% (in steps of 5). Choosing it is an Unlimited feature;
+ * Free and Pro use BALANCED.
  * Each engine setting follows the level smoothly. Below 50%, photos also get a smaller resolution.
  */
 data class Quality(val level: Int) {

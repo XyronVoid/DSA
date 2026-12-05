@@ -80,6 +80,7 @@ fun StorageRingCard(storage: StorageBreakdown, onFreeUpBin: (() -> Unit)?, binSi
     )
     val parts = slices(storage, colors)
     var open by remember { mutableStateOf<String?>(null) }
+    val allowUsage = usageAccessOpener()
 
     GlassCard(shape = RoundedCornerShape(28.dp), padding = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +88,7 @@ fun StorageRingCard(storage: StorageBreakdown, onFreeUpBin: (() -> Unit)?, binSi
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 parts.forEach { s -> LegendRow(s.label, s.bytes, s.color) { open = s.key } }
-                LegendRow("Free", storage.free, p.track) { open = "free" }
+                LegendRow("Free", storage.free, p.tertiary.copy(alpha = 0.35f)) { open = "free" }
             }
         }
         if (!storage.hasUsageAccess) {
@@ -97,7 +98,7 @@ fun StorageRingCard(storage: StorageBreakdown, onFreeUpBin: (() -> Unit)?, binSi
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(p.gradB.copy(alpha = 0.12f))
-                    .clickable { StorageInfo.openUsageAccess(context) }
+                    .clickable(onClick = allowUsage)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -145,7 +146,7 @@ fun StorageRingCard(storage: StorageBreakdown, onFreeUpBin: (() -> Unit)?, binSi
         SecureLine()
     }
 
-    open?.let { key -> RingDetails(key, storage, parts) { open = null } }
+    open?.let { key -> RingDetails(key, storage, parts, allowUsage) { open = null } }
 }
 
 @Composable
@@ -220,7 +221,7 @@ private fun LegendRow(label: String, bytes: Long, color: Color, onClick: () -> U
 /** Explains one part of the ring, in plain words, and what (if anything) can be freed. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RingDetails(key: String, s: StorageBreakdown, parts: List<Slice>, onDismiss: () -> Unit) {
+private fun RingDetails(key: String, s: StorageBreakdown, parts: List<Slice>, onAllow: () -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -306,7 +307,7 @@ private fun RingDetails(key: String, s: StorageBreakdown, parts: List<Slice>, on
             }
             if ((key == "other" || key == "apps") && !s.hasUsageAccess) {
                 Spacer(Modifier.height(12.dp))
-                GlossyButton("Allow Usage access", { StorageInfo.openUsageAccess(context) }, Modifier.fillMaxWidth())
+                GlossyButton("Allow Usage access", onAllow, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(4.dp))
             Text(
@@ -319,5 +320,77 @@ private fun RingDetails(key: String, s: StorageBreakdown, parts: List<Slice>, on
                     .padding(top = 12.dp),
             )
         }
+    }
+}
+
+/**
+ * Returns what to do when the user taps "Allow" for app sizes. Apps installed from a file (not Google Play) on
+ * Android 13+ first need "Allow restricted settings" in their App info page, so a short how-to is shown.
+ */
+@Composable
+fun usageAccessOpener(): () -> Unit {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    var help by remember { mutableStateOf(false) }
+    if (help) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { help = false },
+            containerColor = p.card2,
+            title = { Text("Allow app sizes", color = p.label) },
+            text = {
+                Column {
+                    Text(
+                        "Android blocks this switch for apps installed from a file instead of Google Play. Two quick steps:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.secondary,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    HelpStep("1", "Tap Open app info. Tap ⋮ (top right), then Allow restricted settings, and confirm.")
+                    Spacer(Modifier.height(8.dp))
+                    HelpStep("2", "Come back, tap Open Usage access and turn on Storage Compressor.")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "When the app comes from Google Play, this extra step isn't needed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.tertiary,
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { StorageInfo.openUsageAccess(context) }) {
+                    Text("Open Usage access", color = p.accent)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { StorageInfo.openAppInfo(context) }) {
+                    Text("Open app info", color = p.accent)
+                }
+            },
+        )
+    }
+    return {
+        if (StorageInfo.needsRestrictedStep(context)) {
+            help = true
+        } else {
+            StorageInfo.openUsageAccess(context)
+        }
+    }
+}
+
+@Composable
+private fun HelpStep(n: String, text: String) {
+    val p = LocalPalette.current
+    Row(verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(p.gradB.copy(alpha = 0.25f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(n, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = p.label)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = p.label)
     }
 }

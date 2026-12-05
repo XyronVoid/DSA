@@ -102,7 +102,7 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            paywall.reason ?: "Every feature is free. Plans only give you more space to compress.",
+            paywall.reason ?: "Pro gives you more space every month. Unlimited has no limit and lets you choose the quality.",
             style = MaterialTheme.typography.bodyLarge,
             color = if (paywall.reason != null) p.label else p.secondary,
         )
@@ -222,7 +222,7 @@ private fun features(): List<Feature> {
                 }
             },
         ),
-        Feature("Every quality level", each { Cell.Yes }),
+        Feature("Choose any quality (10–95%)", each { if (it == Tier.PRO_PLUS) Cell.Yes else Cell.No }),
         Feature("Size preview before compressing", each { Cell.Yes }),
         Feature("Bin with photo & video preview", each { Cell.Yes }),
         Feature(
