@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="news"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_news"
+        android:shortcutShortLabel="@string/sc_news"
+        android:shortcutLongLabel="@string/sc_news_long">
+        <intent
+            android:action="com.xyron.jarvis.NEWS"
+            android:targetPackage="com.xyron.jarvis"
+            android:targetClass="com.xyron.jarvis.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_mic"
+        android:shortcutShortLabel="@string/sc_voice"
+        android:shortcutLongLabel="@string/sc_voice_long">
+        <intent
+            android:action="com.xyron.jarvis.VOICE"
+            android:targetPackage="com.xyron.jarvis"
+            android:targetClass="com.xyron.jarvis.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="sc_news">Aaj ki news</string>
+    <string name="sc_news_long">Top news briefing</string>
+    <string name="sc_voice">Bolo Jarvis</string>
+    <string name="sc_voice_long">Seedha voice command</string>
+    <string name="hint_input">Kuch bhi poocho ya bolo…</string>
+</resources>

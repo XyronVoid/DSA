@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="22dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="8dp">
+
+        <TextView style="@style/SettingLabel" android:text="TUMHARA NAAM" />
+
+        <EditText
+            android:id="@+id/etName"
+            style="@style/SettingInput"
+            android:hint="Sir"
+            android:importantForAutofill="no"
+            android:inputType="textPersonName|textCapWords" />
+
+        <TextView style="@style/SettingLabel" android:text="GEMINI API KEY (FREE)" />
+
+        <EditText
+            android:id="@+id/etKey"
+            style="@style/SettingInput"
+            android:fontFamily="monospace"
+            android:hint="AIza…"
+            android:importantForAutofill="no"
+            android:inputType="textVisiblePassword|textNoSuggestions"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btnGetKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="8dp"
+            android:paddingBottom="4dp"
+            android:text="Free key yahan se lo → aistudio.google.com/apikey"
+            android:textColor="@color/cyan"
+            android:textSize="12sp" />
+
+        <TextView style="@style/SettingLabel" android:text="JAWAB KI BHASHA" />
+
+        <RadioGroup
+            android:id="@+id/rgLang"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbHinglish"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Hinglish"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rbHindi"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="हिंदी"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rbEnglish"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="English"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+        </RadioGroup>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swSpeak"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Jawab bol ke sunao"
+            android:textColor="@color/text"
+            android:textSize="14sp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swConvo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Baat-cheet mode (jawab ke baad khud sune)"
+            android:textColor="@color/text"
+            android:textSize="14sp" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swGreet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="App khulte hi greet kare"
+            android:textColor="@color/text"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/tvRate"
+            style="@style/SettingLabel"
+            android:text="BOLNE KI SPEED" />
+
+        <SeekBar
+            android:id="@+id/seekRate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:max="100" />
+
+        <TextView style="@style/SettingLabel" android:text="AI MODEL (ADVANCED)" />
+
+        <EditText
+            android:id="@+id/etModel"
+            style="@style/SettingInput"
+            android:fontFamily="monospace"
+            android:importantForAutofill="no"
+            android:inputType="textNoSuggestions"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:text="Default chhod do. Limit error aaye to try karo: gemini-flash-lite-latest"
+            android:textColor="@color/text3"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

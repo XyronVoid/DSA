@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#03070C</color>
+    <color name="bg2">#07111B</color>
+    <color name="card">#0B1824</color>
+    <color name="card2">#0E2030</color>
+    <color name="stroke">#16324A</color>
+    <color name="cyan">#2BE3FF</color>
+    <color name="cyan_dim">#1A8FA8</color>
+    <color name="cyan_soft">#1A2BE3FF</color>
+    <color name="amber">#FFB547</color>
+    <color name="red">#FF4D6A</color>
+    <color name="text">#E8F6FF</color>
+    <color name="text2">#8FA9BD</color>
+    <color name="text3">#5A7488</color>
+</resources>
