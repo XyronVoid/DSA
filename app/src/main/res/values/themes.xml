@@ -17,7 +17,6 @@
     <style name="JarvisDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorPrimary">@color/cyan</item>
         <item name="colorSurface">@color/card</item>
-        <item name="android:background">@color/card</item>
     </style>
 
     <style name="Chip" parent="">

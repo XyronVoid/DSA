@@ -647,7 +647,7 @@ class MainActivity : AppCompatActivity() {
     private fun color(id: Int) = ContextCompat.getColor(this, id)
 
     private fun scrollDown() {
-        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        scroll.post { scroll.smoothScrollTo(0, msgList.height) }
     }
 
     private fun addUser(text: String) {
