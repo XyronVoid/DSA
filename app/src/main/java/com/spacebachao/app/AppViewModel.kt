@@ -233,7 +233,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Works out the plan in use: paid plan or coupon, whichever is higher. */
     private fun updateTier() {
         val nowMs = System.currentTimeMillis()
-        val coupon = prefs.coupons().filter { it.until > nowMs }.maxByOrNull { it.tier }
+        // A code removed in an update, or past its end date, no longer counts
+        val coupon = prefs.coupons()
+            .map { it.copy(until = Coupons.clampUntil(it.hash, it.until)) }
+            .filter { it.until > nowMs }
+            .maxByOrNull { it.tier }
         _state.update { s ->
             val tier = if (BuildConfig.DEV_PRO) prefs.previewTier else maxOf(s.paidTier, coupon?.tier ?: Tier.FREE)
             s.copy(tier = tier, coupon = coupon, freeUsed = prefs.freeUsed, monthUsed = prefs.monthUsed)
@@ -399,11 +403,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val nowMs = System.currentTimeMillis()
+            if (match.endsAtMs in 1..nowMs) {
+                onDone("This code has expired.")
+                return@launch
+            }
             val existing = prefs.coupons().firstOrNull { it.hash == match.hash }
             val grant = existing ?: CouponGrant(
                 hash = match.hash,
                 tier = match.tier,
-                until = if (match.days <= 0) Long.MAX_VALUE else nowMs + match.days * 24L * 60 * 60 * 1000,
+                until = when {
+                    match.endsAtMs > 0 && match.days <= 0 -> match.endsAtMs
+                    match.days <= 0 -> Long.MAX_VALUE
+                    else -> nowMs + match.days * 24L * 60 * 60 * 1000
+                },
             ).also { prefs.addCoupon(it) }
             if (grant.until <= nowMs) {
                 onDone("This code has already been used up on this phone.")

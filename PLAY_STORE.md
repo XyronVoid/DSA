@@ -5,10 +5,10 @@ Everything you need to copy-paste into Play Console.
 ---
 
 ## 1. Upload file
-- **File:** `StorageCompressor-1.9.2-signed.aab` (signed with your upload key)
+- **File:** `StorageCompressor-1.9.3-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 1.9.2 (versionCode 13). Every new upload needs a higher versionCode.
+- **Version:** 1.9.3 (versionCode 14). Every new upload needs a higher versionCode.
 
 ---
 
@@ -84,7 +84,7 @@ Play Console → **Monetize with Play → Products → One-time products** → C
 ## 3b. Free access for testers
 Two ways, use both:
 
-1. **Coupon codes (in the app):** Plans → "Have a coupon code?" (also in Settings). Each tester code gives **Pro+ for 90 days**; the owner code gives Pro+ with no end date. The codes are in `storage-compressor-coupons.txt` (kept by you, **not** in the GitHub repo). Give each tester their own code and never post codes publicly: a code works on any phone that types it. To add or block codes, generate a new list and ship an update.
+1. **Coupon code (in the app):** Plans → "Have a coupon code?" (also in Settings). Only **one** code works: it gives Pro+ until **4 January 2027**, then stops working and its Pro+ ends on every phone. The code is in `storage-compressor-coupons.txt` (kept by you, **not** in the GitHub repo). Older codes were removed, so they no longer work. For a new code or a new end date, generate one and ship an update.
 2. **License testing (tests the real Google Play payment):** Play Console → **Settings → License testing** → add the testers' Gmail addresses. They pay with Google's test card and are never charged.
 
 > Google Play promo codes also work for one-time products (Monetize → Promotions), but they are limited per quarter. The in-app coupons above are simpler for testers.
