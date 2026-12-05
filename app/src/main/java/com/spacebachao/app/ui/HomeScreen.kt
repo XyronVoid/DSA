@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -616,7 +617,8 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .fillMaxWidth()
-            .glass(p, RoundedCornerShape(28.dp), strong = true)
+            .shadow(24.dp, RoundedCornerShape(32.dp), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            .glass(p, RoundedCornerShape(32.dp), strong = true)
             .padding(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {

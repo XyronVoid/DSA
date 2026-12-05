@@ -5,10 +5,10 @@ Everything you need to copy-paste into Play Console.
 ---
 
 ## 1. Upload file
-- **File:** `StorageCompressor-1.9.3-signed.aab` (signed with your upload key)
+- **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 1.9.3 (versionCode 14). Every new upload needs a higher versionCode.
+- **Version:** 2.0.0 (versionCode 15). Every new upload needs a higher versionCode.
 
 ---
 
