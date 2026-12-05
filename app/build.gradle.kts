@@ -23,10 +23,16 @@ android {
         applicationId = "com.spacebachao.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 15
-        versionName = "2.0.0"
+        versionCode = 16
+        versionName = "2.1.0"
         // Test builds unlock Pro for the developer. Always false in the Play Store build.
         buildConfigField("boolean", "DEV_PRO", "false")
+        // Anti-tamper: Google Play's public licensing key and app-signing certificate (see gradle.properties)
+        val playLicenseKey = (project.findProperty("playLicenseKey") as String?)?.trim().orEmpty()
+        val playCertSha256 = (project.findProperty("playCertSha256") as String?)
+            ?.replace(":", "")?.trim()?.uppercase().orEmpty()
+        buildConfigField("String", "PLAY_LICENSE_KEY", "\"$playLicenseKey\"")
+        buildConfigField("String", "PLAY_CERT_SHA256", "\"$playCertSha256\"")
     }
 
     signingConfigs {
@@ -90,10 +96,10 @@ android {
 
 // ----- App size -----
 // The app's own code is only ~4 MB (compression runs on the phone's built-in encoders).
-// A very small app can look untrustworthy on the Play Store, so the owner chose to ship it at ~48 MB:
+// A very small app can look untrustworthy on the Play Store, so the owner chose to ship it at ~76 MB:
 // this adds one asset of filler data the app never reads. Change PAD_MB to make the app bigger or smaller
 // (0 = no filler).
-val PAD_MB = 45
+val PAD_MB = 69
 
 abstract class PadAssetTask : DefaultTask() {
     @get:OutputDirectory

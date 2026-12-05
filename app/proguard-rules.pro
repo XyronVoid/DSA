@@ -5,3 +5,17 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.checkerframework.**
 -dontwarn javax.annotation.**
+
+# ----- Harder to read and modify -----
+# Put every class in one flat, meaningless package and drop source file names and line numbers.
+-repackageclasses 'o'
+-allowaccessmodification
+-renamesourcefileattribute ''
+# Strip log calls so they can't be used as landmarks.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+    public static int e(...);
+}

@@ -1,6 +1,7 @@
 package com.spacebachao.app.data
 
 import android.content.Context
+import com.spacebachao.app.security.Seal
 import java.time.YearMonth
 
 class Prefs(context: Context) {
@@ -11,10 +12,22 @@ class Prefs(context: Context) {
             .getOrDefault(Mode.REPLACE)
         set(value) = sp.edit().putString("mode", value.name).apply()
 
+    /** Quality level (10–95). Older versions saved a mode name, which is turned into a level. */
     var quality: Quality
-        get() = runCatching { Quality.valueOf(sp.getString("quality", null) ?: Quality.BALANCED.name) }
-            .getOrDefault(Quality.BALANCED)
-        set(value) = sp.edit().putString("quality", value.name).apply()
+        get() {
+            if (sp.contains("qualityLevel")) return Quality.of(sp.getInt("qualityLevel", 75))
+            return when (sp.getString("quality", null)) {
+                "HIGH" -> Quality.HIGH
+                "MAX_SAVING" -> Quality.MAX_SAVING
+                else -> Quality.BALANCED
+            }
+        }
+        set(value) = sp.edit().putInt("qualityLevel", value.level).apply()
+
+    /** The quick guide was shown (first launch). */
+    var guideSeen: Boolean
+        get() = sp.getBoolean("guideSeen", false)
+        set(value) = sp.edit().putBoolean("guideSeen", value).apply()
 
     /** 0 = Bin off (replace directly). */
     var binDays: Int
@@ -26,10 +39,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("heic", true)
         set(value) = sp.edit().putBoolean("heic", value).apply()
 
-    /** Last known paid plan, so it keeps working if Play is briefly unreachable. */
+    /**
+     * Last known paid plan, so it keeps working if Play is briefly unreachable. Sealed with a hardware key:
+     * a hand-edited value is ignored (Google Play confirms the real plan again on every launch).
+     */
     var paidTier: Tier
-        get() = runCatching { Tier.valueOf(sp.getString("paidTier", null) ?: Tier.FREE.name) }.getOrDefault(Tier.FREE)
-        set(value) = sp.edit().putString("paidTier", value.name).apply()
+        get() {
+            val name = sp.getString("paidTier", null) ?: return Tier.FREE
+            val tier = runCatching { Tier.valueOf(name) }.getOrDefault(Tier.FREE)
+            return if (Seal.matches("tier:$name", sp.getString("paidTierSeal", null))) tier else Tier.FREE
+        }
+        set(value) = sp.edit()
+            .putString("paidTier", value.name)
+            .putString("paidTierSeal", Seal.of("tier:${value.name}"))
+            .apply()
 
     /** Developer build only: which plan the app behaves like. */
     var previewTier: Tier
@@ -37,8 +60,16 @@ class Prefs(context: Context) {
             .getOrDefault(Tier.PRO_PLUS)
         set(value) = sp.edit().putString("previewTier", value.name).apply()
 
-    /** Coupons redeemed on this phone. */
-    fun coupons(): List<CouponGrant> = (sp.getStringSet("coupons", emptySet()) ?: emptySet()).mapNotNull { line ->
+    private fun couponSealText(set: Set<String>): String = "coupons:" + set.sorted().joinToString(",")
+
+    /** Coupons redeemed on this phone (ignored if the saved list was edited by hand). */
+    fun coupons(): List<CouponGrant> {
+        val set = sp.getStringSet("coupons", emptySet()) ?: emptySet()
+        if (set.isEmpty() || !Seal.matches(couponSealText(set), sp.getString("couponsSeal", null))) return emptyList()
+        return parseCoupons(set)
+    }
+
+    private fun parseCoupons(set: Set<String>): List<CouponGrant> = set.mapNotNull { line ->
         val parts = line.split('|')
         // "hash|PLAN|until", or "hash|until" from version 1.8 (all codes were Pro+)
         val tier = if (parts.size == 2) Tier.PRO_PLUS
@@ -49,9 +80,13 @@ class Prefs(context: Context) {
     }
 
     fun addCoupon(grant: CouponGrant) {
-        val set = HashSet(sp.getStringSet("coupons", emptySet()) ?: emptySet())
+        // Start from the trusted list only, so an edited list can't be sealed by accident
+        val set = HashSet(coupons().map { "${it.hash}|${it.tier.name}|${it.until}" })
         set.add("${grant.hash}|${grant.tier.name}|${grant.until}")
-        sp.edit().putStringSet("coupons", set).apply()
+        sp.edit()
+            .putStringSet("coupons", set)
+            .putString("couponsSeal", Seal.of(couponSealText(set)))
+            .apply()
     }
 
     /** Total bytes saved since install. */
@@ -93,12 +128,12 @@ class Prefs(context: Context) {
         sp.edit().putStringSet(name, set).apply()
     }
 
-    /** Original size of all files compressed on the free plan (limit: 2 GB). */
+    /** Original size of all files compressed on the free plan (limit: FREE_LIMIT_BYTES). */
     var freeUsed: Long
         get() = sp.getLong("freeUsed", 0L)
         set(value) = sp.edit().putLong("freeUsed", value).apply()
 
-    /** Original size of files compressed on Pro in the current calendar month (limit: 50 GB). */
+    /** Original size of files compressed on Pro in the current calendar month (limit: PRO_MONTH_LIMIT_BYTES). */
     var monthUsed: Long
         get() = if (sp.getString("monthKey", null) == thisMonth()) sp.getLong("monthUsed", 0L) else 0L
         set(value) = sp.edit().putString("monthKey", thisMonth()).putLong("monthUsed", value).apply()

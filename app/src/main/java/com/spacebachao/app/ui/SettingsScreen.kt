@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,8 @@ import com.spacebachao.app.AppViewModel
 import com.spacebachao.app.BuildConfig
 import com.spacebachao.app.UiState
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
-import com.spacebachao.app.data.Quality
+import com.spacebachao.app.billing.ProBilling
+import com.spacebachao.app.data.StorageInfo
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.wholeGb
 import com.spacebachao.app.ui.theme.LocalPalette
@@ -94,10 +96,11 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 )
                 Text(
                     when {
+                        state.tampered -> "Paid plans work only in the original app from Google Play"
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
                         state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
-                        state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Pro+ has no limit"
-                        else -> "Pay once, use forever: more space, all quality modes, longer Bin"
+                        state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Unlimited has no limit"
+                        else -> "Every feature is free. Plans give you more space"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -132,15 +135,13 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
 
         SectionLabel("QUALITY")
         Group {
-            Quality.entries.forEachIndexed { i, q ->
-                if (i > 0) Hairline(Modifier.padding(start = 16.dp))
-                CheckRow(
-                    title = q.label,
-                    subtitle = q.description,
-                    checked = state.effectiveQuality == q,
-                    locked = !state.tier.atLeast(q.minTier),
-                    lockLabel = q.minTier.label,
-                    onClick = { vm.setQuality(q) },
+            Column(Modifier.padding(16.dp)) {
+                QualitySlider(state.quality, onChange = { vm.setQuality(it) }, showDescription = true)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "You can also change it each time, on the Compress panel. It shows the size before and after.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.tertiary,
                 )
             }
         }
@@ -160,6 +161,35 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             }
         }
 
+        SectionLabel("STORAGE RING")
+        Group {
+            val context = LocalContext.current
+            CheckRow(
+                title = "App sizes",
+                subtitle = if (state.storage?.hasUsageAccess == true) {
+                    "On. The ring shows how much apps take. Only sizes are read, on your phone."
+                } else {
+                    "Off. Tap to allow Usage access so the ring can show apps separately."
+                },
+                checked = state.storage?.hasUsageAccess == true,
+                locked = false,
+                lockLabel = null,
+                onClick = { StorageInfo.openUsageAccess(context) },
+            )
+        }
+
+        SectionLabel("HELP")
+        Group {
+            CheckRow(
+                title = "Quick guide",
+                subtitle = "How Storage Compressor works, in 5 short steps",
+                checked = false,
+                locked = false,
+                lockLabel = null,
+                onClick = { vm.openGuide() },
+            )
+        }
+
         SectionLabel("SECURITY")
         Group {
             Column(Modifier.padding(16.dp)) {
@@ -167,6 +197,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "• No internet permission: your files can never be uploaded.\n" +
+                        "• Paid plans are checked against Google Play and a key stored in your phone's secure chip.\n" +
                         "• Compression runs on your phone's own chip.\n" +
                         "• Dates, locations and camera info are kept.\n" +
                         "• Motion and portrait photos are skipped so their effects never break.",
@@ -184,6 +215,19 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             }
         }
 
+        if (state.paidTier == Tier.PRO) {
+            val context = LocalContext.current
+            Text(
+                "Manage or cancel Pro (monthly)",
+                style = MaterialTheme.typography.titleSmall,
+                color = p.accent,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { openUrl(context, ProBilling.manageUrl(context.packageName)) }
+                    .padding(10.dp),
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Text(
                 "Restore purchases",

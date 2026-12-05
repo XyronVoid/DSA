@@ -84,6 +84,7 @@ fun AppRoot(vm: AppViewModel) {
 
     val job = state.job
     val paywall = state.paywall
+    BackHandler(enabled = state.showGuide) { vm.closeGuide() }
     BackHandler(enabled = paywall != null) { vm.dismissPaywall() }
     BackHandler(enabled = paywall == null && screen != Screen.HOME && job == null) { screen = Screen.HOME }
     // Back must not close the app while compressing
@@ -94,6 +95,7 @@ fun AppRoot(vm: AppViewModel) {
     AppBackground {
         CompositionLocalProvider(LocalContentColor provides LocalPalette.current.label) {
             when {
+                state.showGuide && job == null -> GuideScreen(onDone = vm::closeGuide)
                 !state.hasPermission -> PermissionScreen(onGrant = { permissionLauncher.launch(Perms.required()) })
                 paywall != null -> ProScreen(state, paywall, vm)
                 job != null -> JobScreen(

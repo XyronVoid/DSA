@@ -1,6 +1,8 @@
 package com.spacebachao.app.data
 
 import android.net.Uri
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 enum class Kind(val label: String, val plural: String) {
     IMAGE("Photo", "Photos"),
@@ -11,7 +13,8 @@ enum class Kind(val label: String, val plural: String) {
 /** REPLACE = compressed file takes the original's place. KEEP_BOTH = a separate smaller copy. */
 enum class Mode { REPLACE, KEEP_BOTH }
 
-private const val GB = 1024L * 1024 * 1024
+/** Sizes are shown the way Android shows them (1 GB = 1000 MB), so they match the phone's own settings. */
+private const val GB = 1_000_000_000L
 
 /** Free plan: files up to this total (original size, all types together) can be compressed. */
 const val FREE_LIMIT_BYTES = 2 * GB
@@ -19,11 +22,17 @@ const val FREE_LIMIT_BYTES = 2 * GB
 /** Pro plan: files up to this size (original size) every calendar month. */
 const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 
-/** Plans. A higher plan includes everything of the lower ones. */
+/** How long originals can stay in the Bin (every plan). */
+const val MAX_BIN_DAYS = 30
+
+/**
+ * Plans. Every feature is in every plan; plans only change how much space can be compressed.
+ * PRO_PLUS is shown as "Unlimited" (the name stays PRO_PLUS so saved purchases and coupons keep working).
+ */
 enum class Tier(val label: String) {
     FREE("Free"),
     PRO("Pro"),
-    PRO_PLUS("Pro+");
+    PRO_PLUS("Unlimited");
 
     /** FREE: in total. PRO: per calendar month. null = no limit. */
     val limitBytes: Long?
@@ -34,11 +43,7 @@ enum class Tier(val label: String) {
         }
 
     val maxBinDays: Int
-        get() = when (this) {
-            FREE -> 7
-            PRO -> 15
-            PRO_PLUS -> 30
-        }
+        get() = MAX_BIN_DAYS
 
     fun atLeast(other: Tier): Boolean = ordinal >= other.ordinal
 }
@@ -46,34 +51,51 @@ enum class Tier(val label: String) {
 /** A coupon this phone has redeemed. until = Long.MAX_VALUE means no end date. */
 data class CouponGrant(val hash: String, val tier: Tier, val until: Long)
 
-enum class Quality(
-    val label: String,
-    val description: String,
-    /** Lowest plan that can use this mode. */
-    val minTier: Tier,
-    val jpegQuality: Int,
-    val heicQuality: Int,
-    val hevcRatio: Double,
-    val avcRatio: Double,
-    val floorFactor: Double,
-    val pdfDpi: Int,
-    val pdfJpegQuality: Int,
-) {
-    HIGH(
-        "High quality", "Smaller savings, looks identical even when zoomed", minTier = Tier.PRO,
-        jpegQuality = 90, heicQuality = 90, hevcRatio = 0.60, avcRatio = 0.80, floorFactor = 1.3,
-        pdfDpi = 200, pdfJpegQuality = 85,
-    ),
-    BALANCED(
-        "Balanced", "Recommended. No visible difference, great savings", minTier = Tier.FREE,
-        jpegQuality = 85, heicQuality = 80, hevcRatio = 0.40, avcRatio = 0.65, floorFactor = 1.0,
-        pdfDpi = 150, pdfJpegQuality = 80,
-    ),
-    MAX_SAVING(
-        "Max saving", "Biggest savings, slight softness when zoomed in", minTier = Tier.PRO_PLUS,
-        jpegQuality = 78, heicQuality = 68, hevcRatio = 0.30, avcRatio = 0.50, floorFactor = 0.75,
-        pdfDpi = 120, pdfJpegQuality = 70,
-    ),
+/**
+ * How much quality to keep, from 10% to 95% (in steps of 5). Every plan can use every level.
+ * Each engine setting follows the level smoothly. Below 50%, photos also get a smaller resolution.
+ */
+data class Quality(val level: Int) {
+    private val l: Int get() = level.coerceIn(MIN, MAX)
+
+    val jpegQuality: Int get() = (l + 8).coerceIn(35, 95)
+    val heicQuality: Int get() = l.coerceIn(20, 95)
+    val hevcRatio: Double get() = 0.10 + 0.50 * (l / 100.0).pow(1.5)
+    val avcRatio: Double get() = (hevcRatio + 0.22).coerceAtMost(0.85)
+    val floorFactor: Double get() = 0.3 + l / 100.0
+    val pdfDpi: Int get() = 60 + (l * 1.2).roundToInt()
+    val pdfJpegQuality: Int get() = (l + 5).coerceIn(35, 92)
+
+    /** Longest side of a photo in pixels after compression. null = same resolution. */
+    val maxLongSide: Int? get() = if (l >= 50) null else 1600 + (l - 10) * 60
+
+    val label: String
+        get() = when {
+            l >= 88 -> "High quality"
+            l >= 65 -> "Balanced"
+            l >= 40 -> "Max saving"
+            else -> "Smallest size"
+        }
+
+    val description: String
+        get() = when {
+            l >= 88 -> "Looks identical, even when zoomed in"
+            l >= 65 -> "No visible difference, great savings"
+            l >= 50 -> "Big savings, slight softness when zoomed in"
+            else -> "Smallest files. Photos also get a lower resolution"
+        }
+
+    companion object {
+        const val MIN = 10
+        const val MAX = 95
+        const val STEP = 5
+
+        fun of(level: Int): Quality = Quality(((level + STEP / 2) / STEP * STEP).coerceIn(MIN, MAX))
+
+        val HIGH = of(90)
+        val BALANCED = of(75)
+        val MAX_SAVING = of(50)
+    }
 }
 
 data class MediaFile(

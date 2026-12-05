@@ -77,7 +77,7 @@ object ImageCompressor {
      * @param out the compressed JPEG is written here
      */
     fun compress(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File) {
-        val (srcExif, bitmap) = prepare(context, file, readUri)
+        val (srcExif, bitmap) = prepare(context, file, readUri, quality.maxLongSide)
         try {
             FileOutputStream(out).use { os ->
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality.jpegQuality, os)) {
@@ -117,7 +117,7 @@ object ImageCompressor {
      */
     fun compressHeic(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File): Boolean {
         if (!heicSupported) return false
-        val (srcExif, bitmap) = prepare(context, file, readUri)
+        val (srcExif, bitmap) = prepare(context, file, readUri, quality.maxLongSide)
         try {
             val rotation = when (srcExif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
                 ExifInterface.ORIENTATION_NORMAL, ExifInterface.ORIENTATION_UNDEFINED -> 0
@@ -148,8 +148,8 @@ object ImageCompressor {
         return true
     }
 
-    /** Checks + EXIF + decoded pixels (same resolution). */
-    private fun prepare(context: Context, file: MediaFile, readUri: Uri): Pair<ExifInterface, Bitmap> {
+    /** Checks + EXIF + decoded pixels (same resolution, or longest side = maxLongSide when smaller). */
+    private fun prepare(context: Context, file: MediaFile, readUri: Uri, maxLongSide: Int?): Pair<ExifInterface, Bitmap> {
         val resolver = context.contentResolver
 
         if (looksLikeMotionPhoto(file.name)) throw SkipException("Motion photo, left as is")
@@ -167,12 +167,38 @@ object ImageCompressor {
         val pixels = bounds.outWidth.toLong() * bounds.outHeight
         if (pixels > MAX_PIXELS) throw SkipException("Very large photo (${pixels / 1_000_000}MP), not supported yet")
 
+        // Low quality levels also lower the resolution: decode smaller first (saves memory), then scale exactly
+        val longSide = maxOf(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        if (maxLongSide != null && longSide > maxLongSide) {
+            while (longSide / (sample * 2) >= maxLongSide) sample *= 2
+        }
         val decoded: Bitmap? = try {
-            resolver.openInputStream(file.uri)?.use { BitmapFactory.decodeStream(it) }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            resolver.openInputStream(file.uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
         } catch (e: OutOfMemoryError) {
             throw SkipException("Not enough memory on this phone")
         }
-        val bitmap = decoded ?: throw SkipException("Could not read this photo")
+        var bitmap = decoded ?: throw SkipException("Could not read this photo")
+        if (maxLongSide != null) {
+            val current = maxOf(bitmap.width, bitmap.height)
+            if (current > maxLongSide) {
+                val scale = maxLongSide.toFloat() / current
+                val scaled = try {
+                    Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * scale).roundToInt().coerceAtLeast(1),
+                        (bitmap.height * scale).roundToInt().coerceAtLeast(1),
+                        true,
+                    )
+                } catch (e: OutOfMemoryError) {
+                    bitmap.recycle()
+                    throw SkipException("Not enough memory on this phone")
+                }
+                if (scaled !== bitmap) bitmap.recycle()
+                bitmap = scaled
+            }
+        }
         return srcExif to bitmap
     }
 

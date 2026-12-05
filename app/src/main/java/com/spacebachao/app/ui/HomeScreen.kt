@@ -120,6 +120,7 @@ fun HomeScreen(
     var dragAdds by remember { mutableStateOf(true) }
     var lastPointer by remember { mutableStateOf<Offset?>(null) }
     var autoScroll by remember { mutableFloatStateOf(0f) }
+    var confirmFreeUp by remember { mutableStateOf(false) }
 
     fun indexAt(pos: Offset): Int? {
         val key = gridState.keyAt(pos) as? String ?: return null
@@ -153,7 +154,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = top + 4.dp,
-                bottom = bottom + if (hasSelection) 210.dp else 28.dp,
+                bottom = bottom + if (hasSelection) 380.dp else 28.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -209,7 +210,19 @@ fun HomeScreen(
                     GlassIconButton(Icons.Outlined.Settings, "Settings", onOpenSettings)
                 }
             }
-            item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) { StorageCard(state) }
+            item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) {
+                val storage = state.storage
+                if (storage != null) {
+                    StorageRingCard(
+                        storage = storage,
+                        onFreeUpBin = { confirmFreeUp = true },
+                        binSize = state.binSize,
+                        totalSaved = state.totalSaved,
+                    )
+                } else {
+                    StorageCard(state)
+                }
+            }
             item(key = "h_controls", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
                     Spacer(Modifier.height(16.dp))
@@ -308,6 +321,17 @@ fun HomeScreen(
             ActionPanel(state, vm)
         }
     }
+
+    if (confirmFreeUp) {
+        ConfirmDialog(
+            title = "Free up ${state.binSize.readableSize()}?",
+            text = "The ${state.binEntries.size} originals in the Bin will be deleted forever. " +
+                "Your compressed files stay in your gallery.",
+            confirmLabel = "Free up",
+            onConfirm = { vm.emptyBin() },
+            onDismiss = { confirmFreeUp = false },
+        )
+    }
 }
 
 @Composable
@@ -329,7 +353,7 @@ private fun ProPill(tier: Tier, onClick: () -> Unit) {
             when (tier) {
                 Tier.FREE -> "Get Pro"
                 Tier.PRO -> "PRO"
-                Tier.PRO_PLUS -> "PRO+"
+                Tier.PRO_PLUS -> "UNLIMITED"
             },
             color = p.gold,
             style = MaterialTheme.typography.labelLarge,
@@ -460,7 +484,7 @@ private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
                 )
             }
             Text(
-                if (state.tier == Tier.FREE) "Upgrade" else "Get Pro+",
+                if (state.tier == Tier.FREE) "Upgrade" else "Go Unlimited",
                 style = MaterialTheme.typography.titleMedium,
                 color = p.gold,
                 modifier = Modifier
@@ -621,7 +645,7 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
             .glass(p, RoundedCornerShape(32.dp), strong = true)
             .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
             Text(
                 "${state.selected.size} selected",
                 style = MaterialTheme.typography.titleMedium,
@@ -638,6 +662,10 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
+        QualitySlider(state.quality, onChange = { vm.setQuality(it) })
+        Spacer(Modifier.height(8.dp))
+        EstimateRow(state.estimate, state.estimating, state.selectedSize)
+        Spacer(Modifier.height(12.dp))
         IOSSegmented(
             options = listOf("Replace", "Keep both"),
             selected = if (state.mode == Mode.REPLACE) 0 else 1,
@@ -649,10 +677,10 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
         Text(
             when {
                 state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
-                days > 0 -> "The smaller file replaces the original. The original is kept in the Bin for $days days."
-                else -> "The smaller file replaces the original. Bin is off, so it can't be restored."
+                days > 0 -> "The smaller file takes the original's place. The original waits in the Bin for $days days."
+                else -> "The smaller file takes the original's place. Bin is off, so it can't be restored."
             } + if (heicPhotos && state.mode == Mode.REPLACE) {
-                " Photos become HEIC (same quality, smaller); you'll confirm once to remove the old JPEGs."
+                " Photos become HEIC; you'll confirm once to remove the old JPEGs."
             } else {
                 ""
             },

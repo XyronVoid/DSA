@@ -159,6 +159,22 @@ object VideoCompressor {
         }
     }
 
+    /**
+     * Expected size after compression, without compressing: new video bitrate x length, plus the sound
+     * (copied as it is, about 160 kbps). Returns the original size when the video would be left alone.
+     */
+    fun estimateSize(context: Context, file: MediaFile, quality: Quality): Long {
+        val probe = runCatching { probe(context, file.uri) }.getOrNull() ?: return file.size
+        if (!probe.hasVideo) return file.size
+        val durationMs = if (probe.durationMs > 0) probe.durationMs else file.durationMs
+        if (durationMs <= 0) return file.size
+        val originalBitrate = if (probe.bitrate > 0) probe.bitrate else file.size * 8_000L / durationMs
+        if (originalBitrate <= 0) return file.size
+        val target = targetBitrate(originalBitrate, probe.width, probe.height, hevcSupported, quality) ?: return file.size
+        val estimate = (target + 160_000L) * durationMs / 8_000L + 64L * 1024
+        return if (estimate > file.size * 0.90) file.size else estimate
+    }
+
     /** null = not worth compressing (bitrate already low). */
     private fun targetBitrate(original: Long, width: Int, height: Int, hevc: Boolean, q: Quality): Int? {
         val pixels = width.toLong() * height

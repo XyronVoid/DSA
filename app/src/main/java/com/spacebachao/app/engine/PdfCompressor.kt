@@ -23,6 +23,55 @@ object PdfCompressor {
 
     private const val MAX_SIDE_PX = 2600
 
+    /**
+     * Expected size after compression: renders up to two pages the same way compress() does and
+     * multiplies by the number of pages. Returns the original size when the PDF would be left alone.
+     */
+    fun estimateSize(context: Context, file: MediaFile, quality: Quality): Long {
+        val pfd = runCatching { context.contentResolver.openFileDescriptor(file.uri, "r") }.getOrNull() ?: return file.size
+        val renderer = try {
+            PdfRenderer(pfd)
+        } catch (e: Exception) {
+            pfd.close()
+            return file.size
+        }
+        return try {
+            renderer.use { r ->
+                val count = r.pageCount
+                if (count == 0) return file.size
+                val samples = listOf(0, count / 2).distinct()
+                var bytes = 0L
+                for (i in samples) bytes += encodePage(r, i, quality).size
+                val estimate = bytes * count / samples.size + count * 600L + 1024
+                if (estimate > file.size * 0.75) file.size else estimate
+            }
+        } catch (e: Throwable) {
+            file.size
+        }
+    }
+
+    private fun encodePage(r: PdfRenderer, index: Int, quality: Quality): ByteArray {
+        r.openPage(index).use { page ->
+            val ptW = page.width
+            val ptH = page.height
+            var scale = quality.pdfDpi / 72f
+            val longest = max(ptW, ptH) * scale
+            if (longest > MAX_SIDE_PX) scale *= MAX_SIDE_PX / longest
+            val w = (ptW * scale).roundToInt().coerceAtLeast(1)
+            val h = (ptH * scale).roundToInt().coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            try {
+                bmp.eraseColor(Color.WHITE)
+                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                val jpeg = ByteArrayOutputStream()
+                bmp.compress(Bitmap.CompressFormat.JPEG, quality.pdfJpegQuality, jpeg)
+                return jpeg.toByteArray()
+            } finally {
+                bmp.recycle()
+            }
+        }
+    }
+
     fun compress(context: Context, file: MediaFile, quality: Quality, out: File, onProgress: (Float) -> Unit) {
         val pfd = context.contentResolver.openFileDescriptor(file.uri, "r")
             ?: throw SkipException("Could not open this PDF")

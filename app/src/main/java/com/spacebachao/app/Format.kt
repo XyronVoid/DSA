@@ -2,9 +2,10 @@ package com.spacebachao.app
 
 import java.util.Locale
 
-private const val KB = 1024.0
-private const val MB = KB * 1024
-private const val GB = MB * 1024
+// Same units as Android's own Settings and Files app (1 KB = 1000 bytes)
+private const val KB = 1000.0
+private const val MB = KB * 1000
+private const val GB = MB * 1000
 
 fun Long.readableSize(): String {
     val b = this.toDouble().coerceAtLeast(0.0)
@@ -27,4 +28,4 @@ fun formatDuration(ms: Long): String {
 }
 
 /** Whole gigabytes, e.g. "50 GB" (for plan limits). */
-fun Long.wholeGb(): String = "${this / (1024L * 1024 * 1024)} GB"
+fun Long.wholeGb(): String = "${this / 1_000_000_000L} GB"

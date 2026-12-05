@@ -235,9 +235,9 @@ private fun ResultView(
                     Text(
                         if (job.limitTier == Tier.FREE) {
                             "The remaining files were not touched. Pro gives you " +
-                                "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Pro+ has no limit."
+                                "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Unlimited has no limit."
                         } else {
-                            "The remaining files were not touched. Pro+ has no limit, or Pro starts again next month."
+                            "The remaining files were not touched. Unlimited has no limit, or Pro starts again next month."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = p.secondary,

@@ -13,16 +13,18 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 
 - **Replace** mode: smaller file takes the original's place, original kept in the Bin (7/15/30 days), one-tap restore. Original file dates are put back so the gallery order doesn't change.
 - **Keep both** mode: smaller copy in `Pictures/StorageCompressor`, `Movies/StorageCompressor` or `Download/StorageCompressor`.
-- **Plans** (Google Play Billing 8, one-time "lifetime" purchases, nothing renews):
-  | | Free | Pro (`storage_pro_lifetime`) | Pro+ (`storage_pro_plus_lifetime`) |
+- **Quality slider** (10–95%): every engine setting follows the level; below 50% photos also get a smaller resolution. The Compress panel shows the size now and after (`engine/Estimator.kt`: sample photos are really encoded from 4 crops, videos use bitrate × length, PDFs render 1–2 pages).
+- **Storage ring** (`data/StorageInfo.kt`): photos, videos, apps, docs & audio, system, other, free. App sizes need the user to allow Usage access (`PACKAGE_USAGE_STATS`); without it the ring shows "Apps & other".
+- **Bin**: thumbnails, full-screen photo/PDF preview with zoom, video playback, restore, Free up.
+- **Plans** (Google Play Billing 8). Every feature is free; plans only add space:
+  | | Free | Pro (`storage_pro_monthly`, subscription) | Unlimited (`storage_pro_plus_lifetime`) |
   |---|---|---|---|
-  | Price | ₹0 | ₹249 once | ₹999 once (₹750 upgrade from Pro: `storage_pro_plus_upgrade`) |
+  | Price | ₹0 | ₹149 a month | ₹599 once |
   | Space you can compress | 2 GB in total | 50 GB every month | No limit |
-  | Quality modes | Balanced | + High quality | + Max saving |
-  | Bin | 7 days | 15 days | 30 days |
-- **App size:** the code is ~4 MB; the build adds one ~45 MB filler asset (`generatePadAsset` in `app/build.gradle.kts`, `PAD_MB`) so the Play Store shows ~48 MB. Set `PAD_MB = 0` to ship the small app.
+- **Anti-mod** (`security/`): signing-certificate check, installer check, debuggable/debugger and Frida/Xposed/LSPosed detection, purchase signatures checked with the Play licensing key, saved plan and coupons sealed with an Android Keystore HMAC key, R8 repackaging. A modified copy keeps the free plan only. See `PLAY_STORE.md` §3a for the two Play Console values to add.
+- **App size:** the code is ~4 MB; the build adds one ~72 MB filler asset (`generatePadAsset` in `app/build.gradle.kts`, `PAD_MB`) so the Play Store shows ~76 MB. Set `PAD_MB = 0` to ship the small app.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.
-- Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Pro+" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
+- Test builds (`preview`, `debug`) have a "Preview as Free / Pro / Unlimited" switch on the plans screen (`BuildConfig.DEV_PRO`); the Play Store `release` build never does.
 
 ## Builds
 GitHub Actions (`.github/workflows/build.yml`) builds on every push to `space-bachao`:
@@ -35,5 +37,5 @@ To sign the bundle directly, set `SB_KEYSTORE_PATH`, `SB_KEYSTORE_PASSWORD`, `SB
 Targets Android 16 (API 36), min Android 10 (API 29).
 
 ## Play Store
-See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, lifetime purchases, testers, release steps) and `PRIVACY.md`.
+See `PLAY_STORE.md` (listing text, data safety, photo/video permission declaration, products, anti-mod setup, testers, release steps) and `PRIVACY.md`.
 Store graphics are in `playstore/`.
