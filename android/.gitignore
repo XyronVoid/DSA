@@ -1,0 +1,10 @@
+.gradle
+build
+/local.properties
+# The signing key and its password never go into version control.
+/keystore.properties
+*.jks
+# Copied in from ../dist by "npm run android:sync".
+/app/src/main/assets
+# Filler for the padded build variant.
+/padding

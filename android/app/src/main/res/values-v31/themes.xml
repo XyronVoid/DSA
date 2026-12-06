@@ -1,0 +1,10 @@
+<resources>
+    <!-- Android 12+ shows its own launch screen: the app icon on this colour. -->
+    <style name="Theme.Teer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowSplashScreenBackground">@color/bg</item>
+    </style>
+</resources>

@@ -1,0 +1,74 @@
+name: Build Teer APK
+
+on:
+  push:
+    branches: [teer-app]
+    paths-ignore: ["build-log.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build the game and copy it into the Android project
+        run: |
+          npm ci || npm install
+          npm test
+          npm run android:sync
+
+      - name: Build APKs (normal and 73 MB)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          cd android
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../build-log.txt
+          cp app/build/outputs/apk/debug/app-debug.apk ../Teer-small.apk
+          node ../scripts/make-padding.mjs 73
+          ./gradlew -Ppadded assembleDebug --no-daemon --console=plain 2>&1 | tee -a ../build-log.txt
+          cp app/build/outputs/apk/debug/app-debug.apk ../Teer.apk
+          ls -la ../Teer*.apk
+
+      - name: Save build log if the build failed
+        if: failure()
+        run: |
+          git config user.name "teer-build"
+          git config user.email "teer-build@users.noreply.github.com"
+          tail -c 60000 build-log.txt > /tmp/log.txt || echo "no log" > /tmp/log.txt
+          cp /tmp/log.txt build-log.txt
+          git add -f build-log.txt
+          git commit -m "Build log (failed) [skip ci]" || true
+          git push origin HEAD:teer-app || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Teer-APK
+          path: |
+            Teer.apk
+            Teer-small.apk
+
+      - name: Publish APKs as a release (direct download links)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete teer-latest --yes --cleanup-tag || true
+          gh release create teer-latest Teer.apk Teer-small.apk \
+            --target "${{ github.sha }}" \
+            --title "Teer Arrow Puzzle APK" \
+            --notes "Teer.apk is the 73 MB build, Teer-small.apk the same game at about 0.3 MB. Test builds signed with a debug key: uninstall any older Teer first."

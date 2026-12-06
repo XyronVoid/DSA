@@ -1,0 +1,13 @@
+node_modules/
+dist/
+release/
+.env
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/
+android/padding/
