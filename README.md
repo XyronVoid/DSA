@@ -13,8 +13,9 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 
 - **Replace** mode: smaller file takes the original's place, original kept in the Bin (7/15/30 days), one-tap restore. Original file dates are put back so the gallery order doesn't change.
 - **Keep both** mode: smaller copy in `Pictures/StorageCompressor`, `Movies/StorageCompressor` or `Download/StorageCompressor`.
-- **Quality slider** (10–95%, Unlimited only; Free and Pro use Balanced 75%): every engine setting follows the level; below 50% photos also get a smaller resolution. The Compress panel shows the size now and after (`engine/Estimator.kt`: sample photos are really encoded from 4 crops, videos use bitrate × length, PDFs render 1–2 pages).
-- **Storage ring** (`data/StorageInfo.kt`): photos, videos, apps, docs & audio, system, other, free. App sizes need the user to allow Usage access (`PACKAGE_USAGE_STATS`); without it the ring shows "Apps & other".
+- **Size preview:** the Compress panel shows the size now and after (`engine/Estimator.kt`: sample photos are really encoded from 4 crops, videos use bitrate × length, PDFs render 1–2 pages). Every file uses Balanced quality (75%).
+- **Storage card** (`ui/StorageRing.kt`): used/free with a bar; swipe for a donut of photos, videos, system and "Apps & other" (no Usage access permission).
+- **Opening animation** (`ui/Splash.kt`) and a "please turn on the internet" request before compressing on the free plan (`ui/NetPrompt.kt`, test builds only until ads are added: `NET_PROMPT`).
 - **Quick guide**: Teji-style tour that dims the screen and explains each real button (`ui/Tour.kt`), on first launch and from Settings.
 - **Bin**: thumbnails, full-screen photo/PDF preview with zoom, video playback, restore, Free up.
 - **Plans** (Google Play Billing 8):
@@ -22,7 +23,6 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
   |---|---|---|---|
   | Price | ₹0 | ₹149 a month | ₹599 once |
   | Space you can compress | 2 GB in total | 50 GB every month | No limit |
-  | Choose the quality | – | – | ✓ |
 - **Anti-mod** (`security/`): signing-certificate check, installer check, debuggable/debugger and Frida/Xposed/LSPosed detection, purchase signatures checked with the Play licensing key, saved plan and coupons sealed with an Android Keystore HMAC key, R8 repackaging. A modified copy keeps the free plan only. See `PLAY_STORE.md` §3a for the two Play Console values to add.
 - **App size:** the code is ~4 MB; the build adds one ~72 MB filler asset (`generatePadAsset` in `app/build.gradle.kts`, `PAD_MB`) so the Play Store shows ~76 MB. Set `PAD_MB = 0` to ship the small app.
 - **Coupon codes** (offline, in-app "Have a coupon code?"): only PBKDF2 hashes are in `billing/Coupons.kt`; the codes themselves are kept privately by the owner, not in this repo.

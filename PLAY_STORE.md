@@ -8,7 +8,7 @@ Everything you need to copy-paste into Play Console.
 - **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.2.0 (versionCode 17). Every new upload needs a higher versionCode.
+- **Version:** 2.3.0 (versionCode 18). Every new upload needs a higher versionCode.
 
 ---
 
@@ -44,10 +44,10 @@ Dates, locations and camera details are kept, so your photos stay in the same pl
 See exactly which photos and videos eat your space, select them and tap Compress. Track how many are done and how many are left.
 
 ★ SEE WHAT FILLS YOUR PHONE
-A storage ring shows photos, videos, apps, system and other space. Tap any part to see what it holds and what can be freed.
+See used and free space at a glance, then swipe for a circle of photos, videos, system and other space. Tap any part to see what it holds and what can be freed.
 
 ★ SEE THE SIZE FIRST
-The app shows the size now and after, in MB or KB, before anything changes. With Unlimited, move the quality slider and pick any level.
+The app shows the size now and after, in MB or KB, before anything changes.
 
 ★ BIN WITH PREVIEW
 Originals wait in the Bin: preview photos, play videos, restore in one tap, or Free up the space.
@@ -55,7 +55,7 @@ Originals wait in the Bin: preview photos, play videos, restore in one tap, or F
 ★ PLANS
 FREE: compress up to 2 GB of files.
 PRO (₹149 a month): 50 GB every month. Cancel any time in Google Play.
-UNLIMITED (₹599, pay once): no limit, forever, and choose any quality from 10% to 95%.
+UNLIMITED (₹599, pay once): no limit, forever.
 
 **Category:** Tools
 **Tags:** Storage, File management, Photo compressor
@@ -71,7 +71,7 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 ---
 
 ## 3. Pro (monthly) and Unlimited (one-time)
-Plans change how much space can be compressed; Unlimited can also choose the quality (Free and Pro use Balanced, 75%).
+Plans change how much space can be compressed. Every file is compressed at Balanced quality (75%).
 
 **Pro – subscription.** Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription:
 - Product ID (exact): `storage_pro_monthly`, name "Pro"
@@ -132,8 +132,6 @@ Two ways, use both:
 - Attach a short screen recording (30–60 s): open app → Photos list sorted by size → select → Compress → Result → gallery shows same photo.
 
 **Location permission (ACCESS_MEDIA_LOCATION):** used only to preserve the existing location metadata inside photos/videos during compression. No location is collected.
-
-**Usage access (PACKAGE_USAGE_STATS):** optional, turned on by the user from the storage ring. Used only to read how much storage apps take (StorageStatsManager) to draw the ring. Nothing is collected or sent.
 
 ---
 

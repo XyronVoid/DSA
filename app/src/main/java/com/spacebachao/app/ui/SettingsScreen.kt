@@ -46,7 +46,6 @@ import com.spacebachao.app.BuildConfig
 import com.spacebachao.app.UiState
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.billing.ProBilling
-import com.spacebachao.app.data.StorageInfo
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.wholeGb
 import com.spacebachao.app.ui.theme.LocalPalette
@@ -100,7 +99,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
                         state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
                         state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Unlimited has no limit"
-                        else -> "More space every month, or no limit and your own quality"
+                        else -> "More space every month, or no limit at all"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -133,25 +132,6 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             )
         }
 
-        SectionLabel("QUALITY")
-        Group {
-            Column(Modifier.padding(16.dp)) {
-                QualitySlider(
-                    state.effectiveQuality,
-                    onChange = { vm.setQuality(it) },
-                    showDescription = true,
-                    locked = !state.canPickQuality,
-                    onLockedTap = { vm.openQualityPlans() },
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Used for every file you select. The Compress panel shows the size before and after.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.tertiary,
-                )
-            }
-        }
-
         SectionLabel("KEEP ORIGINALS IN THE BIN FOR")
         Group {
             listOf(7, 15, 30, 0).forEachIndexed { i, d ->
@@ -165,23 +145,6 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     onClick = { vm.setBinDays(d) },
                 )
             }
-        }
-
-        SectionLabel("STORAGE RING")
-        Group {
-            val allowUsage = usageAccessOpener()
-            CheckRow(
-                title = "App sizes",
-                subtitle = if (state.storage?.hasUsageAccess == true) {
-                    "On. The ring shows how much apps take. Only sizes are read, on your phone."
-                } else {
-                    "Off. Tap to allow Usage access so the ring can show apps separately."
-                },
-                checked = state.storage?.hasUsageAccess == true,
-                locked = false,
-                lockLabel = null,
-                onClick = allowUsage,
-            )
         }
 
         SectionLabel("HELP")

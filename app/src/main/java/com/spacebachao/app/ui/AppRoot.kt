@@ -9,6 +9,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +32,8 @@ fun AppRoot(vm: AppViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    // Logo animation once per app start (not again after rotating the phone)
+    var splashDone by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -95,6 +100,7 @@ fun AppRoot(vm: AppViewModel) {
     // Soft colourful background behind glass; text colour set for light and dark mode
     AppBackground {
         CompositionLocalProvider(LocalContentColor provides LocalPalette.current.label) {
+          Box(Modifier.fillMaxSize()) {
             when {
                 !state.hasPermission -> PermissionScreen(onGrant = { permissionLauncher.launch(Perms.required()) })
                 paywall != null -> ProScreen(state, paywall, vm)
@@ -117,6 +123,11 @@ fun AppRoot(vm: AppViewModel) {
                     onOpenSettings = { screen = Screen.SETTINGS },
                 )
             }
+            if (state.netPrompt) {
+                NetPromptDialog(online = state.online, onContinue = vm::continueAfterNetPrompt, onDismiss = vm::dismissNetPrompt)
+            }
+            if (!splashDone) LogoSplash(onDone = { splashDone = true })
+          }
         }
     }
 }

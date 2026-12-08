@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.ContentUris
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -109,6 +112,10 @@ data class UiState(
     val estimating: Boolean = false,
     /** First launch: the quick guide is shown. */
     val showGuide: Boolean = false,
+    /** Wi-Fi or mobile data is on. */
+    val online: Boolean = true,
+    /** "Please turn on the internet" is showing (free users, before compressing). */
+    val netPrompt: Boolean = false,
     /** This copy of the app was modified by someone else: paid plans are off. */
     val tampered: Boolean = false,
     val storageFree: Long = 0,
@@ -152,12 +159,9 @@ data class UiState(
     val isPro: Boolean
         get() = tier != Tier.FREE
 
-    /** Choosing the quality is an Unlimited feature; Free and Pro use Balanced (75%). */
-    val canPickQuality: Boolean
-        get() = tier.atLeast(Tier.PRO_PLUS)
-
+    /** Every file is compressed at Balanced (75%): looks the same as the original, big savings. */
     val effectiveQuality: Quality
-        get() = if (canPickQuality) quality else Quality.BALANCED
+        get() = Quality.BALANCED
     val effectiveBinDays: Int
         get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
 
@@ -428,23 +432,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scheduleEstimate()
     }
 
-    /** Quality level 10–95 (Unlimited). */
-    fun setQuality(level: Int) {
-        if (!_state.value.canPickQuality) {
-            openQualityPlans()
-            return
-        }
-        val q = Quality.of(level)
-        if (q == _state.value.quality) return
-        prefs.quality = q
-        _state.update { it.copy(quality = q) }
-        scheduleEstimate()
-    }
-
-    /** Opens the plans with Unlimited picked, explaining the quality slider. */
-    fun openQualityPlans() =
-        openPro("Choose any quality from ${Quality.MIN}% to ${Quality.MAX}% with Unlimited. Free and Pro use Balanced (75%).", Tier.PRO_PLUS)
-
     fun setBinDays(days: Int) {
         prefs.binDays = days.coerceIn(0, MAX_BIN_DAYS_ALL)
         _state.update { it.copy(binDays = prefs.binDays) }
@@ -578,7 +565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Compress ----------
 
-    fun startCompress() {
+    fun startCompress(skipNetCheck: Boolean = false) {
         val s = _state.value
         if (s.job != null) return
         var items = s.selectedFiles
@@ -617,7 +604,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO_PLUS)) }
             return
         }
+        // Free plan: ask for internet first (a short ad will be shown there). "Not now" still compresses.
+        if (!skipNetCheck && BuildConfig.NET_PROMPT && s.tier == Tier.FREE && !s.online) {
+            _state.update { it.copy(netPrompt = true) }
+            return
+        }
         launchCompress(items)
+    }
+
+    /** From the internet dialog: "Continue" (connected) or "Not now". */
+    fun continueAfterNetPrompt() {
+        _state.update { it.copy(netPrompt = false) }
+        startCompress(skipNetCheck = true)
+    }
+
+    fun dismissNetPrompt() = _state.update { it.copy(netPrompt = false) }
+
+    // ---------- Internet on/off (only needs ACCESS_NETWORK_STATE; the app itself has no internet permission) ----------
+
+    private val connectivity: ConnectivityManager? = ctx.getSystemService(ConnectivityManager::class.java)
+
+    private val netCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = updateOnline()
+        override fun onLost(network: Network) = updateOnline()
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = updateOnline()
+    }
+
+    private fun updateOnline() {
+        val cm = connectivity ?: return
+        val on = runCatching {
+            cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        }.getOrDefault(true)
+        _state.update { it.copy(online = on) }
+    }
+
+    init {
+        runCatching { connectivity?.registerDefaultNetworkCallback(netCallback) }
+        updateOnline()
+    }
+
+    override fun onCleared() {
+        runCatching { connectivity?.unregisterNetworkCallback(netCallback) }
+        super.onCleared()
     }
 
     private fun launchCompress(items: List<MediaFile>) {

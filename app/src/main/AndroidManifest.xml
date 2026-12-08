@@ -12,11 +12,8 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
-    <!-- Storage ring: lets Android share how much space apps take (user turns it on in "Usage access").
-         Only sizes are read, on the phone. -->
-    <uses-permission
-        android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
+    <!-- Only to know if Wi-Fi or mobile data is on (no internet access for the app itself) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keep photo/video location info (GPS) after compression -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 

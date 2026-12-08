@@ -234,18 +234,8 @@ fun HomeScreen(
                 }
             }
             item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) {
-                val storage = state.storage
                 Box(Modifier.tourTarget("ring")) {
-                    if (storage != null) {
-                        StorageRingCard(
-                            storage = storage,
-                            onFreeUpBin = { confirmFreeUp = true },
-                            binSize = state.binSize,
-                            totalSaved = state.totalSaved,
-                        )
-                    } else {
-                        StorageCard(state)
-                    }
+                    StorageCard(state, onFreeUpBin = { confirmFreeUp = true })
                 }
             }
             item(key = "h_controls", span = { GridItemSpan(maxLineSpan) }) {
@@ -422,86 +412,6 @@ private fun ProPill(tier: Tier, onClick: () -> Unit) {
 }
 
 /** How full the phone is: used / free, split into photos, videos and everything else. */
-@Composable
-private fun StorageCard(state: UiState) {
-    val p = LocalPalette.current
-    val total = state.storageTotal.coerceAtLeast(1L)
-    val free = state.storageFree.coerceIn(0L, total)
-    val used = total - free
-    val photos = state.photosBytes.coerceIn(0L, used)
-    val videos = state.videosBytes.coerceIn(0L, used - photos)
-    val other = (used - photos - videos).coerceAtLeast(0L)
-    val usedPct = (used * 100 / total).toInt()
-
-    GlassCard(shape = RoundedCornerShape(26.dp), padding = PaddingValues(22.dp)) {
-        Row {
-            Column(Modifier.weight(1f)) {
-                Caps("Used")
-                Text(used.readableSize(), style = MaterialTheme.typography.headlineLarge, color = p.label)
-                Text("$usedPct% full", style = MaterialTheme.typography.bodySmall, color = p.secondary)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Caps("Free")
-                GradientText(free.readableSize(), MaterialTheme.typography.headlineLarge)
-                Text("of ${total.readableSize()}", style = MaterialTheme.typography.bodySmall, color = p.secondary)
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        SegmentBar(
-            listOf(
-                photos.toFloat() / total to p.gradA,
-                videos.toFloat() / total to p.gradC,
-                other.toFloat() / total to p.tertiary,
-            )
-        )
-        Spacer(Modifier.height(12.dp))
-        Row {
-            Legend("Photos", photos.readableSize(), p.gradA, Modifier.weight(1f))
-            Legend("Videos", videos.readableSize(), p.gradC, Modifier.weight(1f))
-            Legend("Other", other.readableSize(), p.tertiary, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(16.dp))
-        Hairline()
-        Spacer(Modifier.height(14.dp))
-        Row {
-            Column(Modifier.weight(1f)) {
-                Caps("Saved so far")
-                Text(state.totalSaved.readableSize(), style = MaterialTheme.typography.titleLarge, color = p.green)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Caps("In Bin")
-                Text(state.binSize.readableSize(), style = MaterialTheme.typography.titleLarge, color = p.orange)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        SecureLine()
-    }
-}
-
-@Composable
-private fun Legend(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.bodySmall, color = p.secondary, maxLines = 1)
-        }
-        Text(
-            value,
-            style = MaterialTheme.typography.labelLarge,
-            color = p.label,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 14.dp),
-        )
-    }
-}
-
 @Composable
 private fun ProgressCard(state: UiState) {
     val p = LocalPalette.current
@@ -720,14 +630,6 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
-        QualitySlider(
-            state.effectiveQuality,
-            onChange = { vm.setQuality(it) },
-            modifier = Modifier.tourTarget("quality"),
-            locked = !state.canPickQuality,
-            onLockedTap = { vm.openQualityPlans() },
-        )
-        Spacer(Modifier.height(8.dp))
         EstimateRow(state.estimate, state.estimating, state.selectedSize, Modifier.tourTarget("estimate"))
         Spacer(Modifier.height(12.dp))
         IOSSegmented(
@@ -768,12 +670,12 @@ private fun ActionPanel(state: UiState, vm: AppViewModel) {
 private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = buildList {
     add(TourStep("plan", "Your plan", "Shows the plan you're on. Tap it to compare Free, Pro and Unlimited."))
     add(TourStep("bin", "Bin", "Originals of replaced files wait here. Preview a photo or play a video, restore it, or free up the space."))
-    add(TourStep("settings", "Settings", "Quality, how long the Bin keeps originals, HEIC photos, your coupon code, and this guide again."))
+    add(TourStep("settings", "Settings", "How long the Bin keeps originals, HEIC photos, your coupon code, and this guide again."))
     add(
         TourStep(
             "ring",
-            "What fills your phone",
-            "Photos, videos, apps, system and free space. Tap any row to see what's inside. Free up empties the Bin.",
+            "Your phone's storage",
+            "Used and free space. Swipe the card left to see a circle of what fills your phone, and tap a row for details. Free up empties the Bin.",
         )
     )
     add(TourStep("tabs", "Photos, Videos, PDFs", "Choose what to compress. On PDFs, tap Add PDFs and pick your files."))
@@ -791,17 +693,6 @@ private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = build
         )
     }
     if (hasFiles) {
-        add(
-            TourStep(
-                "quality",
-                "Quality",
-                if (state.canPickQuality) {
-                    "Slide to choose how much quality to keep, for all the selected files. 75% looks the same as the original; lower means smaller files."
-                } else {
-                    "Free and Pro use Balanced (75%), which looks the same as the original. With Unlimited you can choose any level from 10% to 95%."
-                },
-            )
-        )
         add(TourStep("estimate", "Size now and after", "How big the selected files are now, and about how big they'll be. Nothing changes until you tap Compress."))
         add(
             TourStep(

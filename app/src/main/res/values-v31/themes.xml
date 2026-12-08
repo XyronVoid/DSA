@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android 12+: plain background on launch, so only the app's own logo animation is seen -->
+    <style name="Theme.SpaceBachao" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/window_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+    </style>
+</resources>
