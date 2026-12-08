@@ -234,18 +234,9 @@ class MainActivity : Activity() {
             runOnUiThread { applyBars(dark) }
         }
 
-        /** The web app hands over its stop losses, targets, liquidation levels and pending orders. */
+        /** Kept so the web app's calls still work; orders are only watched while Teji is open. */
         @JavascriptInterface
         fun syncTriggers(part: String, json: String) {
-            synchronized(lastSync) {
-                if (lastSync[part] == json) return
-                lastSync[part] = json
-            }
-            TriggerStore.setTriggers(this@MainActivity, part, json)
-            if (json.length > 2) runOnUiThread {
-                if (!TriggerService.isRunning) TriggerService.ensureRunning(this@MainActivity)
-                askBackgroundPermissions()
-            }
         }
 
         /** Light or dark follows the phone's own setting. */
@@ -284,10 +275,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun batteryRestricted(): Boolean {
-            val pm = getSystemService(PowerManager::class.java) ?: return false
-            return !pm.isIgnoringBatteryOptimizations(packageName)
-        }
+        fun batteryRestricted(): Boolean = false
 
         @JavascriptInterface
         fun openBatterySettings() {
@@ -300,21 +288,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun hasEvents(part: String): Boolean = TriggerStore.hasEvents(this@MainActivity, part)
+        fun hasEvents(part: String): Boolean = false
 
         @JavascriptInterface
-        fun takeEvents(part: String): String = TriggerStore.takeEvents(this@MainActivity, part)
-    }
-
-    /** Once: allow order alerts (Android 13+). */
-    private fun askBackgroundPermissions() {
-        val prefs = getSharedPreferences("teji_bg", Context.MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notif", false)) {
-            prefs.edit().putBoolean("asked_notif", true).apply()
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 11)
-            }
-        }
+        fun takeEvents(part: String): String = "[]"
     }
 
     @Deprecated("Used only below Android 13; newer versions use OnBackInvokedCallback")
@@ -324,12 +301,9 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        TriggerService.appVisible = true
     }
 
     override fun onStop() {
-        TriggerService.appVisible = false
-        if (TriggerStore.total(this) > 0 && !TriggerService.isRunning) TriggerService.ensureRunning(this)
         super.onStop()
     }
 

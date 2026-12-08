@@ -988,10 +988,8 @@ function openPrivacy(){
   <p>To show live prices and charts, your phone requests public market data from <b>Yahoo Finance</b> (stocks) and <b>Binance</b> (crypto). These requests contain only the symbols being looked up. Like any internet request they reveal your IP address to those services, which handle it under their own privacy policies. Your trades and balance are never sent. Coin logos and lessons are built into the app.</p>
   <h4>Subscriptions</h4>
   <p>Pro and Pro+ are sold through <b>Google Play Billing</b>. Google processes the payment; the developer never sees your card, UPI or bank details. The app only asks Google Play whether your Google account has an active Teji subscription. See the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google Privacy Policy</a>.</p>
-  <h4>Notifications and background checks</h4>
-  <p>If you allow notifications, Teji alerts you when a stop loss, target or pending order fills while the app is closed (Pro and Pro+). These checks run on your phone using the market data requests above.</p>
   <h4>Permissions</h4>
-  <ul><li><b>Internet:</b> live prices and charts</li><li><b>Notifications:</b> alerts when a paper order fills</li><li><b>Foreground service, wake lock:</b> watch stop losses and targets in the background</li><li><b>Google Play billing:</b> subscribe to Pro or Pro+</li></ul>
+  <ul><li><b>Internet:</b> live prices and charts</li><li><b>Google Play billing:</b> subscribe to Pro or Pro+</li></ul>
   <h4>Children</h4>
   <p>Teji is meant for users aged 18 and over and is not directed at children.</p>
   <h4>Not financial advice</h4>
@@ -1059,7 +1057,6 @@ function planRows(){return [
   ['Orders a day',['10','∞','∞']],
   ['All indicators',[0,1,1]],
   ['All 24 drawing tools',[0,1,1]],
-  ['SL and target when app is closed',[0,1,1]],
   ['F&O trading',[0,0,1]],
   ['Bar Replay',['BTC','All','All']],
   ['Crypto leverage',['5×','25×','100×']],
@@ -1276,7 +1273,8 @@ function renderFeed(){
 const NATIVE=!!(window.TejiNative&&window.TejiNative.syncTriggers);
 function syncNative(){
   if(!NATIVE) return;
-  if(!can('bg')){try{window.TejiNative.syncTriggers(PART,'[]');}catch(e){}return;}
+  /* background order watching removed: stop loss, target and pending orders run while Teji is open */
+  if(true){try{window.TejiNative.syncTriggers(PART,'[]');}catch(e){}return;}
   const trig=[], mk=CRYPTO?'crypto':'nse';
   S.positions.forEach(p=>{const i=getInst(p.sym); if(!i||i.kind==='opt') return; const dir=Math.sign(p.qty), base={ref:'p'+p.id,sym:p.sym,m:mk,dir};
     if(p.sl!=null) trig.push({...base,id:'p'+p.id+':sl',kind:'sl',price:p.sl});
@@ -2329,7 +2327,7 @@ function nudge(kind){
   const pr=priceFor('pro','monthly');
   const body=kind==='orders'
     ?`<div class="nd-t">${ordersLeft()} free orders left today</div><p class="nd-s">Go unlimited with Pro. Exits are always free.</p>`
-    :`<div class="nd-t">Trade like a pro</div><ul class="nd-l"><li>Unlimited orders</li><li>All indicators and 24 drawing tools</li><li>SL and target work when the app is closed</li></ul>`;
+    :`<div class="nd-t">Trade like a pro</div><ul class="nd-l"><li>Unlimited orders</li><li>All indicators and 24 drawing tools</li><li>Up to 25× crypto leverage</li></ul>`;
   openSheet('nudge',`<div class="nudge">${body}<button class="btn acc big" data-plans="">${pr.trial?'Try Pro free for 7 days':'See plans'}</button><button class="btn ghost" data-close>Not now</button></div>`);
 }
 function billingAction(a){
@@ -2406,7 +2404,6 @@ function renderOT(){
   <button class="linkb" id="otRisk1">Size quantity to risk 1% of equity</button>
   <div class="tg-row"><label class="sw"><input type="checkbox" id="otSlOn" ${ot.slOn?'checked':''}> Stop loss</label><div><input class="inp" id="otSl" inputmode="decimal" value="${fpx(ot.sl)}" ${ot.slOn?'':'disabled'}><span class="hint" id="otSlNote"></span></div></div>
   <div class="tg-row"><label class="sw"><input type="checkbox" id="otTgtOn" ${ot.tgtOn?'checked':''}> Target</label><div><input class="inp" id="otTgt" inputmode="decimal" value="${fpx(ot.tgt)}" ${ot.tgtOn?'':'disabled'}><span class="hint" id="otTgtNote"></span></div></div>
-  ${NATIVE&&!can('bg')&&(ot.slOn||ot.tgtOn)?`<p class="note">On the Free plan, stop loss and target work while Teji is open. <button class="linkb" data-plans="bg" style="display:inline;padding:0">Pro keeps them running in the background.</button></p>`:''}
   <div class="sum" id="otSum"></div>
   <div id="otWarn" style="display:flex;flex-direction:column;gap:8px"></div>
   <details class="check"><summary>Pre-trade checklist</summary>
