@@ -19,11 +19,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.priyanshu.teer"
+        applicationId = "arrowlightpicturepuzzle.app"
         minSdk = 24
         targetSdk = 36
         // Raise versionCode by one for every upload to Play.
-        versionCode = 7
+        versionCode = 8
         versionName = "1.2.4"
     }
 

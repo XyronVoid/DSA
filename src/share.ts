@@ -1,6 +1,6 @@
 import { isNative } from './native'
 
-export const STORE_LINK = 'https://play.google.com/store/apps/details?id=com.priyanshu.teer'
+export const STORE_LINK = 'https://play.google.com/store/apps/details?id=arrowlightpicturepuzzle.app'
 
 /**
  * Sends a message to WhatsApp (or the phone's share sheet in a browser). In the Android app any
