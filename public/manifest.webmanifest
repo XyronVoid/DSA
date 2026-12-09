@@ -1,7 +1,7 @@
 {
-  "name": "Teer · Arrow Lines Puzzle",
-  "short_name": "Teer",
-  "description": "An arrow puzzle game. Tap the arrows in the right order to clear the board.",
+  "name": "Arrowlight: Picture Puzzle",
+  "short_name": "Arrowlight",
+  "description": "A picture puzzle game. Tap the arrows out in the right order and reveal the hidden picture.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

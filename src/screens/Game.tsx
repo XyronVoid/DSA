@@ -299,27 +299,27 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
     if (mode.kind === 'daily') {
       const streak = currentStreak(currentSave())
       text = [
-        `🏏 Teer Daily Chase · ${shortDate(mode.date)}`,
+        `🏏 Arrowlight Daily Chase · ${shortDate(mode.date)}`,
         result.won
           ? `Target ${target} chased! ${score} in ${inn.balls} balls ⏱ ${clock(result.secs)}`
           : `All out for ${score} chasing ${target} 😬`,
         `6️⃣ ×${inn.sixes}   4️⃣ ×${inn.fours}`,
-        ...(result.won && streak > 1 ? [`🔥 ${streak} din ki streak`] : []),
-        'Kya tum kam wicket me chase kar sakte ho? 🏹',
+        ...(result.won && streak > 1 ? [`🔥 ${streak}-day streak`] : []),
+        'Can you chase it with fewer wickets? 🏹',
         STORE_LINK,
       ].join('\n')
     } else if (picture) {
       text = [
-        `🏹 Teer · ${title} ${stars}`,
-        `Arrows hataye aur ${picture.name} nikal aaya! 🖼️`,
-        'Tum kitni tasveerein jama kar paoge?',
+        `🏹 Arrowlight · ${title} ${stars}`,
+        `Picture revealed: ${picture.name}! 🖼️`,
+        'How many pictures can you collect?',
         STORE_LINK,
       ].join('\n')
     } else {
       text = [
-        `🏹 Teer · ${title} ${stars} ⏱ ${clock(result.secs)}`,
-        'Har arrow ke neeche chhupi rangoli 🌸 maine poori bana di!',
-        'Tum kitne star loge?',
+        `🏹 Arrowlight · ${title} ${stars} ⏱ ${clock(result.secs)}`,
+        'I lit up the hidden rangoli 🌸 under every arrow!',
+        'How many stars can you get?',
         STORE_LINK,
       ].join('\n')
     }

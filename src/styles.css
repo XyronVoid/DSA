@@ -264,10 +264,19 @@ svg {
 
 .home-name {
   margin: 16px 0 0;
-  font-size: 54px;
+  font-size: clamp(38px, 12.5vw, 50px);
   font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.05em;
+}
+
+.home-sub {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 /* Progress from one boss level to the next: one pip per level, the boss at the end. */
@@ -413,7 +422,7 @@ svg {
 }
 
 .splash-name {
-  font-size: 46px;
+  font-size: clamp(36px, 11vw, 44px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.055em;

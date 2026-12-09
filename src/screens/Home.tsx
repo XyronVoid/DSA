@@ -72,7 +72,8 @@ export function Home({ nav }: { nav: Nav }) {
 
       <div className="home-mid">
         <Mark className="home-mark" />
-        <h1 className="home-name">Teer</h1>
+        <h1 className="home-name">Arrowlight</h1>
+        <p className="home-sub">Picture Puzzle</p>
 
         <div className="stretch">
           <div className="stretch-head">

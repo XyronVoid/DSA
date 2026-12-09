@@ -23,8 +23,8 @@ android {
         minSdk = 23
         targetSdk = 36
         // Raise versionCode by one for every upload to Play.
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
     }
 
     signingConfigs {

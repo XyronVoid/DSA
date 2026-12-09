@@ -1,5 +1,5 @@
 // Offline cache: the app shell and assets are cached on first use.
-const CACHE = 'teer-v2'
+const CACHE = 'arrowlight-v3'
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {

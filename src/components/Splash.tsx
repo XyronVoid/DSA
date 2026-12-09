@@ -35,7 +35,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
           })}
         </div>
       </div>
-      <strong className="splash-name">Teer</strong>
+      <strong className="splash-name">Arrowlight</strong>
     </div>
   )
 }

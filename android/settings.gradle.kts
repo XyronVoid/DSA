@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Teer"
+rootProject.name = "Arrowlight"
 include(":app")
