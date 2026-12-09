@@ -1,3 +1,12 @@
+/* The game's name is set in DM Sans Black (SIL Open Font License, see fonts/DM-Sans-OFL.txt),
+   cut down to just the letters of "ArrowLight". */
+@font-face {
+  font-family: 'ArrowLight Wordmark';
+  src: url('./fonts/dm-sans-black-wordmark.woff') format('woff');
+  font-weight: 900;
+  font-display: block;
+}
+
 :root {
   --bg: #0b0b0f;
   --panel: #16161d;
@@ -264,10 +273,11 @@ svg {
 
 .home-name {
   margin: 16px 0 0;
+  font-family: 'ArrowLight Wordmark', var(--display);
   font-size: clamp(38px, 12.5vw, 50px);
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
 }
 
 .home-sub {
@@ -422,10 +432,11 @@ svg {
 }
 
 .splash-name {
+  font-family: 'ArrowLight Wordmark', var(--display);
   font-size: clamp(36px, 11vw, 44px);
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   animation: splash-name 0.5s 1.1s both;
 }
 
@@ -1378,9 +1389,10 @@ button.theme-btn:active {
 
 .boot strong {
   color: var(--text);
+  font-family: 'ArrowLight Wordmark', var(--display);
   font-size: 44px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
+  font-weight: 900;
+  letter-spacing: -0.04em;
 }
 
 .boot span {
