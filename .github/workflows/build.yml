@@ -41,9 +41,11 @@ jobs:
           ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../build-log.txt
           cp app/build/outputs/apk/debug/app-debug.apk ../ArrowLight-small.apk
           node ../scripts/make-padding.mjs 73
-          ./gradlew -Ppadded assembleDebug --no-daemon --console=plain 2>&1 | tee -a ../build-log.txt
+          ./gradlew -Ppadded assembleDebug bundleRelease --no-daemon --console=plain 2>&1 | tee -a ../build-log.txt
           cp app/build/outputs/apk/debug/app-debug.apk ../ArrowLight.apk
-          ls -la ../ArrowLight*.apk
+          # Play Store bundle, left unsigned on purpose: it is signed with the upload key off GitHub.
+          cp app/build/outputs/bundle/release/app-release.aab ../ArrowLight-unsigned.aab
+          ls -la ../ArrowLight*
 
       - name: Save build log if the build failed
         if: failure()
@@ -62,13 +64,14 @@ jobs:
           path: |
             ArrowLight.apk
             ArrowLight-small.apk
+            ArrowLight-unsigned.aab
 
       - name: Publish APKs as a release (direct download links)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete teer-latest --yes --cleanup-tag || true
-          gh release create teer-latest ArrowLight.apk ArrowLight-small.apk \
+          gh release create teer-latest ArrowLight.apk ArrowLight-small.apk ArrowLight-unsigned.aab \
             --target "${{ github.sha }}" \
             --title "ArrowLight: Picture Puzzle APK" \
-            --notes "ArrowLight.apk is the 73 MB build, ArrowLight-small.apk the same game at under 2 MB. Test builds signed with a debug key: uninstall any older Teer or ArrowLight build first."
+            --notes "ArrowLight.apk is the 73 MB build, ArrowLight-small.apk the same game at under 2 MB. Test builds signed with a debug key: uninstall any older Teer or ArrowLight build first. ArrowLight-unsigned.aab is the Play Store bundle before signing."
