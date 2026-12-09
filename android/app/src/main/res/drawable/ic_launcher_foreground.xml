@@ -1,0 +1,40 @@
+<!-- The logo from public/icons/icon.svg, scaled into the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.145"
+        android:scaleY="0.145"
+        android:translateX="18.19"
+        android:translateY="18.19">
+        <path
+            android:pathData="M140,372V256h116V140h74"
+            android:strokeColor="#F2EFE6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="44" />
+        <path
+            android:fillColor="#FFB23E"
+            android:pathData="M412,140l-90,-62v124z" />
+        <path
+            android:pathData="M140,186V150"
+            android:strokeColor="#F2EFE6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="44" />
+        <path
+            android:fillColor="#F2EFE6"
+            android:pathData="M140,64l-58,90h116z" />
+        <path
+            android:pathData="M372,244V372H292"
+            android:strokeColor="#F2EFE6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="44" />
+        <path
+            android:fillColor="#F2EFE6"
+            android:pathData="M206,372l86,-58v116z" />
+    </group>
+</vector>

@@ -1,23 +1,20 @@
-<!-- Status bar icon: the logo's arrow in plain white, as Android requires for notifications. -->
+<!-- Status bar icon: the logo in plain white, as Android requires for notifications. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="360"
-    android:viewportHeight="360">
+    android:viewportWidth="340"
+    android:viewportHeight="372">
     <group
-        android:translateX="-98"
-        android:translateY="-44">
+        android:translateX="-96"
+        android:translateY="-40">
         <path
-            android:pathData="M138,380V256H256V138H322"
+            android:pathData="M140,372V256h116V140h74"
             android:strokeColor="#FFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
-            android:strokeWidth="54" />
+            android:strokeWidth="44" />
         <path
             android:fillColor="#FFFFFF"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineJoin="round"
-            android:strokeWidth="12"
-            android:pathData="M440,138L316,56V220Z" />
+            android:pathData="M412,140l-90,-62v124z" />
     </group>
 </vector>

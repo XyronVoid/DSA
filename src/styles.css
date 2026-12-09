@@ -247,37 +247,25 @@ svg {
 .logo3d svg {
   fill: none;
   stroke: var(--line);
-  stroke-width: 54;
+  stroke-width: 44;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.home-mark .tile,
-.logo3d .tile {
+.home-mark .tip,
+.logo3d .tip {
+  fill: var(--accent);
   stroke: none;
 }
 
-.home-mark .tile.blank,
-.logo3d .tile.blank {
-  fill: color-mix(in srgb, var(--line) 18%, transparent);
-}
-
-/* The head keeps the logo's gold on every theme. */
-.home-mark .tip,
-.logo3d .tip {
-  fill: #ffc23d;
-  stroke: #ffc23d;
-  stroke-width: 12;
-}
-
-.home-mark .spark,
-.logo3d .spark {
+.home-mark .head,
+.logo3d .head {
   fill: var(--line);
   stroke: none;
 }
 
 .home-mark {
-  width: 78px;
+  width: 64px;
 }
 
 .home-name {
