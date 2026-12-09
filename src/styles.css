@@ -247,19 +247,37 @@ svg {
 .logo3d svg {
   fill: none;
   stroke: var(--line);
-  stroke-width: 42;
+  stroke-width: 54;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.home-mark .tile,
+.logo3d .tile {
+  stroke: none;
+}
+
+.home-mark .tile.blank,
+.logo3d .tile.blank {
+  fill: color-mix(in srgb, var(--line) 18%, transparent);
+}
+
+/* The head keeps the logo's gold on every theme. */
 .home-mark .tip,
 .logo3d .tip {
-  fill: var(--accent);
+  fill: #ffc23d;
+  stroke: #ffc23d;
+  stroke-width: 12;
+}
+
+.home-mark .spark,
+.logo3d .spark {
+  fill: var(--line);
   stroke: none;
 }
 
 .home-mark {
-  width: 54px;
+  width: 78px;
 }
 
 .home-name {
@@ -1501,7 +1519,7 @@ button.theme-btn:active {
   position: relative;
 }
 
-/* Rangoli Reveal and Bharat Album */
+/* Pattern reveal and Picture Album */
 
 .sheet-name {
   margin: -6px 0 12px;

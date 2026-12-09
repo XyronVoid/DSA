@@ -112,7 +112,7 @@ export const Share = () => (
   </Svg>
 )
 
-/** An open album with a flower: the Bharat Album. */
+/** An open album with a flower: the Picture Album. */
 export const Album = () => (
   <Svg>
     <path d="M3 5.500c3-1.300 6-1.300 9 .5 3-1.800 6-1.800 9-.5V19c-3-1.300-6-1.300-9 .5-3-1.800-6-1.800-9-.5z" />

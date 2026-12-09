@@ -8,7 +8,7 @@ import type { Nav } from '../nav'
 import { claimSet, useProgress } from '../store/progress'
 import { THEMES } from '../theme'
 
-/** The Bharat Album: pictures collected from every 5th level, in themed pages with rewards. */
+/** The Picture Album: pictures collected from every 5th level, in themed pages with rewards. */
 export function Album({ nav }: { nav: Nav }) {
   const save = useProgress()
   const [note, setNote] = useState('')
@@ -35,7 +35,7 @@ export function Album({ nav }: { nav: Nav }) {
           <Back />
         </button>
         <div className="bar-title">
-          <strong>Bharat Album</strong>
+          <strong>Picture Album</strong>
         </div>
         <span className="chip">
           {collectedCount(save)}/{PICTURES.length}

@@ -318,7 +318,7 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
     } else {
       text = [
         `🏹 Arrowlight · ${title} ${stars} ⏱ ${clock(result.secs)}`,
-        'I lit up the hidden rangoli 🌸 under every arrow!',
+        'I lit up the hidden pattern ✨ under every arrow!',
         'How many stars can you get?',
         STORE_LINK,
       ].join('\n')
@@ -406,7 +406,7 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
         )}
         {!chase && !save.seenHelp && game.moves === 0 && (
           <div className="coach">
-            <b>Tap an arrow.</b> It slides the way it points and paints the rangoli hidden under it. If another arrow is in the way, you lose a
+            <b>Tap an arrow.</b> It slides the way it points and lights up the pattern hidden under it. If another arrow is in the way, you lose a
             heart.
           </div>
         )}
@@ -462,7 +462,7 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
           <div
             className={`win-art${result.collected ? ' new' : ''}`}
             style={{ aspectRatio: `${level.w} / ${level.h}` }}
-            aria-label={picture ? picture.name : 'Your finished rangoli'}
+            aria-label={picture ? picture.name : 'Your finished pattern'}
           >
             <ArtThumb art={art} w={level.w} h={level.h} />
           </div>

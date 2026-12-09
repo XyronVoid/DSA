@@ -1,0 +1,32 @@
+<!-- Themed-icon version of the logo: Android tints it, so only its shape and opacity matter. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:scaleX="0.56"
+        android:scaleY="0.56"
+        android:translateX="112.64"
+        android:translateY="112.64">
+        <path
+            android:fillAlpha="0.35"
+            android:fillColor="#FFFFFF"
+            android:pathData="M110,86h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM228,86h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM346,86h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM110,204h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM228,204h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM346,204h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM110,322h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM228,322h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24zM346,322h56a24,24 0,0 1,24,24v56a24,24 0,0 1,-24,24h-56a24,24 0,0 1,-24,-24v-56a24,24 0,0 1,24,-24z" />
+        <path
+            android:pathData="M138,380V256H256V138H322"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="54" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round"
+            android:strokeWidth="12"
+            android:pathData="M440,138L316,56V220Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M452,300l9,-27 9,27 27,9 -27,9 -9,27 -9,-27 -27,-9z" />
+    </group>
+</vector>

@@ -2,7 +2,7 @@ import { MAX_LEVEL } from './difficulty'
 import { PICTURES, type Picture } from './pictures'
 
 /**
- * The Bharat Album: every picture belongs to one page. A picture joins the album when the player
+ * The Picture Album: every picture belongs to one page. A picture joins the album when the player
  * clears its campaign level (every 5th level) or plays it from the album.
  */
 export interface AlbumSet {
@@ -20,17 +20,21 @@ export const SET_REWARD_HINTS = 5
 export const ALBUM: AlbumSet[] = [
   {
     id: 'desi',
-    name: 'Desi Dil',
-    blurb: 'Mango, chai, samosa and the Taj',
+    name: 'Taste of India',
+    blurb: 'Mango, tea, samosa and the Taj Mahal',
     pictures: ['mango', 'diya', 'bat', 'lotus', 'feather', 'kite', 'chai', 'samosa', 'taj'],
     theme: 'diwali',
   },
-  { id: 'jashn', name: 'Jashn', blurb: 'Things to celebrate with', pictures: ['heart', 'star', 'bell', 'gift', 'balloon', 'cupcake', 'moon', 'trophy'] },
-  { id: 'khana', name: 'Khana Khazana', blurb: 'Sweet, juicy and crunchy', pictures: ['icecream', 'apple', 'strawberry', 'carrot', 'pineapple', 'pumpkin', 'watermelon'] },
-  { id: 'janwar', name: 'Janwar', blurb: 'Furry and feathered friends', pictures: ['cat', 'dog', 'rabbit', 'panda', 'owl', 'penguin', 'bird', 'paw'] },
-  { id: 'bagiya', name: 'Bagiya', blurb: 'Down by the pond', pictures: ['butterfly', 'bee', 'frog', 'turtle', 'fish', 'duck', 'tulip', 'mushroom'] },
-  { id: 'prakriti', name: 'Prakriti', blurb: 'Sun, rain and everything green', pictures: ['tree', 'leaf', 'sun', 'drop', 'cactus', 'rain', 'umbrella', 'snowman'] },
-  { id: 'safar', name: 'Safar', blurb: 'Rockets, robots and treasure', pictures: ['rocket', 'car', 'boat', 'house', 'robot', 'ghost', 'gem', 'lightning', 'crown'] },
+  { id: 'jashn', name: 'Party Time', blurb: 'Things to celebrate with', pictures: ['heart', 'star', 'bell', 'gift', 'balloon', 'cupcake', 'moon', 'trophy'] },
+  { id: 'khana', name: 'Fruit Basket', blurb: 'Sweet, juicy and crunchy', pictures: ['icecream', 'apple', 'strawberry', 'carrot', 'pineapple', 'pumpkin', 'watermelon'] },
+  { id: 'janwar', name: 'Animal Friends', blurb: 'Furry and feathered friends', pictures: ['cat', 'dog', 'rabbit', 'panda', 'owl', 'penguin', 'bird', 'paw'] },
+  { id: 'bagiya', name: 'Garden Pond', blurb: 'Down by the pond', pictures: ['butterfly', 'bee', 'frog', 'turtle', 'fish', 'duck', 'tulip', 'mushroom'] },
+  { id: 'prakriti', name: 'Nature', blurb: 'Sun, rain and everything green', pictures: ['tree', 'leaf', 'sun', 'drop', 'cactus', 'rain', 'umbrella', 'snowman'] },
+  { id: 'safar', name: 'Adventure', blurb: 'Rockets, robots and treasure', pictures: ['rocket', 'car', 'boat', 'house', 'robot', 'ghost', 'gem', 'lightning', 'crown'] },
+  { id: 'ocean', name: 'Under the Sea', blurb: 'Whales, crabs and a yellow submarine', pictures: ['whale', 'octopus', 'crab', 'starfish', 'jellyfish', 'shell', 'anchor', 'submarine'] },
+  { id: 'snacks', name: 'Snack Bar', blurb: 'Donuts, pizza and something sweet', pictures: ['donut', 'pizza', 'burger', 'lollipop', 'cherries', 'cookie', 'popsicle', 'candy'] },
+  { id: 'play', name: 'Play Time', blurb: 'Music, games and a camera', pictures: ['guitar', 'note', 'headphones', 'gamepad', 'dice', 'basketball', 'cube', 'camera'] },
+  { id: 'space', name: 'Outer Space', blurb: 'Planets, aliens and a moon rover', pictures: ['saturn', 'alien', 'ufo', 'comet', 'earth', 'satellite', 'astronaut', 'rover'] },
 ]
 
 const INDEX = new Map(PICTURES.map((p, i) => [p.id, i]))

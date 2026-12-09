@@ -151,8 +151,8 @@ export function Settings({ nav }: { nav: Nav }) {
             <li>If another arrow blocks its path, it collides and you lose a heart.</li>
             <li>Clear every arrow before your three hearts run out.</li>
             <li>Each heart remaining at the end earns one star. Pinch or scroll to zoom on larger boards.</li>
-            <li>Every board hides a rangoli under its arrows. Each arrow you clear paints the cells it was lying on.</li>
-            <li>Every 5th level hides a picture instead. Clear it to collect the picture in your Bharat Album.</li>
+            <li>Every board hides a glowing pattern under its arrows. Each arrow you clear lights up the cells it was lying on.</li>
+            <li>Every 5th level hides a picture instead. Clear it to collect the picture in your Picture Album.</li>
             <li>The Daily Chase is a cricket run chase: long arrows score fours and sixes, and a blocked arrow is a wicket.</li>
             <li>Hints carry over between levels. When you run out, you can refill {AD_CONFIG.rewardHints} at a time.</li>
           </ol>
