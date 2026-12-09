@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
 
     private void showNoWebView() {
         TextView msg = new TextView(this);
-        msg.setText("Arrowlight needs Android System WebView. Please update it from the Play Store, then open the game again.");
+        msg.setText("ArrowLight needs Android System WebView. Please update it from the Play Store, then open the game again.");
         msg.setTextColor(0xFFF2EFE6);
         msg.setTextSize(16);
         msg.setGravity(Gravity.CENTER);

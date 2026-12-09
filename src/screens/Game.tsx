@@ -299,7 +299,7 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
     if (mode.kind === 'daily') {
       const streak = currentStreak(currentSave())
       text = [
-        `🏏 Arrowlight Daily Chase · ${shortDate(mode.date)}`,
+        `🏏 ArrowLight Daily Chase · ${shortDate(mode.date)}`,
         result.won
           ? `Target ${target} chased! ${score} in ${inn.balls} balls ⏱ ${clock(result.secs)}`
           : `All out for ${score} chasing ${target} 😬`,
@@ -310,14 +310,14 @@ export function Game({ mode, nav }: { mode: Mode; nav: Nav }) {
       ].join('\n')
     } else if (picture) {
       text = [
-        `🏹 Arrowlight · ${title} ${stars}`,
+        `🏹 ArrowLight · ${title} ${stars}`,
         `Picture revealed: ${picture.name}! 🖼️`,
         'How many pictures can you collect?',
         STORE_LINK,
       ].join('\n')
     } else {
       text = [
-        `🏹 Arrowlight · ${title} ${stars} ⏱ ${clock(result.secs)}`,
+        `🏹 ArrowLight · ${title} ${stars} ⏱ ${clock(result.secs)}`,
         'I lit up the hidden pattern ✨ under every arrow!',
         'How many stars can you get?',
         STORE_LINK,

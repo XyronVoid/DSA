@@ -2,8 +2,4 @@
   <rect width="512" height="512" rx="112" fill="#0b0b0f"/>
   <path d="M140 372V256h116V140h74" stroke="#f2efe6" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <path d="M412 140l-90-62v124z" fill="#ffb23e"/>
-  <path d="M140 186V150" stroke="#f2efe6" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M140 64l-58 90h116z" fill="#f2efe6"/>
-  <path d="M372 244V372H292" stroke="#f2efe6" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M206 372l86-58v116z" fill="#f2efe6"/>
 </svg>

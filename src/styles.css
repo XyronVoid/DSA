@@ -247,7 +247,7 @@ svg {
 .logo3d svg {
   fill: none;
   stroke: var(--line);
-  stroke-width: 44;
+  stroke-width: 42;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -258,14 +258,8 @@ svg {
   stroke: none;
 }
 
-.home-mark .head,
-.logo3d .head {
-  fill: var(--line);
-  stroke: none;
-}
-
 .home-mark {
-  width: 64px;
+  width: 54px;
 }
 
 .home-name {

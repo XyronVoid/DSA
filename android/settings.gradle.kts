@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Arrowlight"
+rootProject.name = "ArrowLight"
 include(":app")

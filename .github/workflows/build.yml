@@ -1,4 +1,4 @@
-name: Build Arrowlight APK
+name: Build ArrowLight APK
 
 on:
   push:
@@ -39,11 +39,11 @@ jobs:
           chmod +x gradlew
           set -o pipefail
           ./gradlew assembleDebug --no-daemon --console=plain 2>&1 | tee ../build-log.txt
-          cp app/build/outputs/apk/debug/app-debug.apk ../Arrowlight-small.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../ArrowLight-small.apk
           node ../scripts/make-padding.mjs 73
           ./gradlew -Ppadded assembleDebug --no-daemon --console=plain 2>&1 | tee -a ../build-log.txt
-          cp app/build/outputs/apk/debug/app-debug.apk ../Arrowlight.apk
-          ls -la ../Arrowlight*.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../ArrowLight.apk
+          ls -la ../ArrowLight*.apk
 
       - name: Save build log if the build failed
         if: failure()
@@ -58,17 +58,17 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Arrowlight-APK
+          name: ArrowLight-APK
           path: |
-            Arrowlight.apk
-            Arrowlight-small.apk
+            ArrowLight.apk
+            ArrowLight-small.apk
 
       - name: Publish APKs as a release (direct download links)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete teer-latest --yes --cleanup-tag || true
-          gh release create teer-latest Arrowlight.apk Arrowlight-small.apk \
+          gh release create teer-latest ArrowLight.apk ArrowLight-small.apk \
             --target "${{ github.sha }}" \
-            --title "Arrowlight: Picture Puzzle APK" \
-            --notes "Arrowlight.apk is the 73 MB build, Arrowlight-small.apk the same game at under 2 MB. Test builds signed with a debug key: uninstall any older Teer or Arrowlight build first."
+            --title "ArrowLight: Picture Puzzle APK" \
+            --notes "ArrowLight.apk is the 73 MB build, ArrowLight-small.apk the same game at under 2 MB. Test builds signed with a debug key: uninstall any older Teer or ArrowLight build first."

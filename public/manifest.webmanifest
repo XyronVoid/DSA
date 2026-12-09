@@ -1,6 +1,6 @@
 {
-  "name": "Arrowlight: Picture Puzzle",
-  "short_name": "Arrowlight",
+  "name": "ArrowLight: Picture Puzzle",
+  "short_name": "ArrowLight",
   "description": "A picture puzzle game. Tap the arrows out in the right order and reveal the hidden picture.",
   "start_url": "/",
   "display": "standalone",

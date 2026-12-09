@@ -175,7 +175,7 @@ export function Settings({ nav }: { nav: Nav }) {
             Privacy Policy
           </a>
           <button className="version" onClick={tapVersion}>
-            Arrowlight v{APP_VERSION}
+            ArrowLight v{APP_VERSION}
             {save.dev ? ' · developer' : ''}
           </button>
         </section>
