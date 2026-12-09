@@ -20,11 +20,11 @@ android {
 
     defaultConfig {
         applicationId = "com.priyanshu.teer"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         // Raise versionCode by one for every upload to Play.
-        versionCode = 6
-        versionName = "1.2.3"
+        versionCode = 7
+        versionName = "1.2.4"
     }
 
     signingConfigs {
