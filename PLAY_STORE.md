@@ -8,7 +8,7 @@ Everything you need to copy-paste into Play Console.
 - **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.3.0 (versionCode 18). Every new upload needs a higher versionCode.
+- **Version:** 2.4.0 (versionCode 19). Every new upload needs a higher versionCode.
 
 ---
 
@@ -54,8 +54,10 @@ Originals wait in the Bin: preview photos, play videos, restore in one tap, or F
 
 ★ PLANS
 FREE: compress up to 2 GB of files.
-PRO (₹149 a month): 50 GB every month. Cancel any time in Google Play.
-UNLIMITED (₹599, pay once): no limit, forever.
+PRO (₹149 a year): no limit. Cancel any time in Google Play.
+
+★ SMART PICKS & DUPLICATES
+One tap selects big videos, screenshots, WhatsApp media or old photos. The duplicate finder spots exact copies of photos and videos so you can remove them.
 
 **Category:** Tools
 **Tags:** Storage, File management, Photo compressor
@@ -70,20 +72,16 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 
 ---
 
-## 3. Pro (monthly) and Unlimited (one-time)
-Plans change how much space can be compressed. Every file is compressed at Balanced quality (75%).
+## 3. Pro (one yearly subscription)
+There is one paid plan. Free compresses up to 2 GB in total; Pro has no limit.
 
-**Pro – subscription.** Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription:
-- Product ID (exact): `storage_pro_monthly`, name "Pro"
-- Add a **base plan**: Auto-renewing, billing period **1 month**, price **₹149**. Activate it.
-- Gives 50 GB every calendar month. When someone cancels, Pro stays until the end of the paid month, then the app goes back to Free by itself.
-
-**Unlimited – one-time.** **Monetize with Play → Products → One-time products** → Create:
-- Product ID (exact): `storage_pro_plus_lifetime`, name "Unlimited", price **₹599**. Activate it.
-- No limit, forever. Someone on Pro who buys Unlimited is told in the app to cancel Pro (with a link to Google Play).
+Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription:
+- Product ID (exact): `storage_pro_yearly`, name "Pro"
+- Add a **base plan**: Auto-renewing, billing period **1 year**, price **₹149**. Activate it.
+- When someone cancels, Pro stays until the end of the paid year, then the app goes back to Free by itself.
 
 - The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.
-- Don't create other products. If you created `storage_pro_lifetime`, `storage_pro_plus_upgrade`, `storage_pro`, `space_bachao_pro` or any `gb_…` product earlier, deactivate them (an existing `storage_pro_lifetime` purchase still counts as Pro).
+- Don't create other products. If you created `storage_pro_monthly`, `storage_pro_lifetime`, `storage_pro_plus_lifetime`, `storage_pro_plus_upgrade` or any other product earlier, deactivate them (anyone who already owns one of them still gets Pro).
 - UPI payments that are still pending unlock the plan only after they complete. Purchases are acknowledged by the app (otherwise Google refunds them after 3 days).
 - Refunded purchases are removed automatically the next time the app checks with Google Play.
 
@@ -100,7 +98,7 @@ The app already switches off paid plans and coupons in a modified copy (re-signe
 ## 3b. Free access for testers
 Two ways, use both:
 
-1. **Coupon code (in the app):** Plans → "Have a coupon code?" (also in Settings). Only **one** code works: it gives Unlimited until **4 January 2027**, then stops working and its Unlimited ends on every phone. (After updating to 2.1.0 the code has to be entered once more, because saved coupons are now sealed.) The code is in `storage-compressor-coupons.txt` (kept by you, **not** in the GitHub repo). Older codes were removed, so they no longer work. For a new code or a new end date, generate one and ship an update.
+1. **Coupon code (in the app):** Plans → "Have a coupon code?" (also in Settings). Only **one** code works: it gives Pro until **4 January 2027**, then stops working and its Pro ends on every phone. (After updating to 2.1.0 the code has to be entered once more, because saved coupons are now sealed.) The code is in `storage-compressor-coupons.txt` (kept by you, **not** in the GitHub repo). Older codes were removed, so they no longer work. For a new code or a new end date, generate one and ship an update.
 2. **License testing (tests the real Google Play payment):** Play Console → **Settings → License testing** → add the testers' Gmail addresses. They pay with Google's test card and are never charged.
 
 > Google Play promo codes also work (Monetize → Promotions), but they are limited per quarter. The in-app coupon above is simpler for testers.
@@ -113,7 +111,7 @@ Two ways, use both:
 
 **Ads:** No, the app does not contain ads.
 
-**App access:** All functionality is available without login. (Reviewers can test Unlimited with the coupon code: give Google the tester code in the "App access" instructions, or use a license tester account.)
+**App access:** All functionality is available without login. (Reviewers can test Pro with the coupon code: give Google the tester code in the "App access" instructions, or use a license tester account.)
 
 **Content rating questionnaire:** Category "Utility, Productivity, Communication, or Other". Answer **No** to everything (no violence, no user content, no gambling...). Result should be "Everyone / 3+".
 
@@ -139,7 +137,7 @@ Two ways, use both:
 1. Play Console → Create app → name, language English, App, Free → accept.
 2. Fill **App content** (section 4) and **Store listing** (section 2).
 3. **Testing → Internal testing** → Create release → upload the signed AAB → add your own email as tester → roll out.
-4. Install from the internal test link on your phone. Test compressing, buying Pro (monthly) and Unlimited (add yourself under *License testing* so purchases are free; test subscriptions renew every few minutes).
+4. Install from the internal test link on your phone. Test compressing and buying Pro (add yourself under *License testing* so purchases are free; test subscriptions renew every few minutes).
 5. New personal developer accounts must run a **Closed test with at least 12 testers for 14 days** before production. Use friends/family, give each one a coupon code, and ask them to open the app a few times.
 6. Then **Production → Create release** → same AAB (or a newer one) → submit for review.
 

@@ -59,6 +59,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.draw.clip
@@ -103,6 +108,7 @@ fun HomeScreen(
     onPickPdf: () -> Unit,
     onOpenBin: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDuplicates: () -> Unit,
 ) {
     val p = LocalPalette.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -175,7 +181,7 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = top + 4.dp,
-                bottom = bottom + if (hasSelection) 380.dp else 28.dp,
+                bottom = bottom + if (hasSelection) 160.dp else 28.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -253,11 +259,22 @@ fun HomeScreen(
                     if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.tourTarget("planUsage")) {
-                            PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO_PLUS) })
+                            PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO) })
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+            }
+
+            item(key = "h_picks", span = { GridItemSpan(maxLineSpan) }) {
+                SmartPicksRow(
+                    state,
+                    onPick = { vm.selectPick(it.title, it.files, it.tab) },
+                    onDuplicates = onOpenDuplicates,
+                    modifier = Modifier
+                        .padding(top = 6.dp, bottom = 10.dp)
+                        .tourTarget("picks"),
+                )
             }
 
             when {
@@ -350,7 +367,8 @@ fun HomeScreen(
                     when (step.id) {
                         "plan", "bin", "settings", "ring" -> gridState.animateScrollToItem(0)
                         "tabs", "progress", "planUsage" -> gridState.animateScrollToItem(1)
-                        "select" -> gridState.animateScrollToItem(2)
+                        "picks" -> gridState.animateScrollToItem(2)
+                        "select" -> gridState.animateScrollToItem(3)
                         else -> {
                             // The Compress panel only shows with a file selected: pick the biggest one for the tour
                             if (state.selected.isEmpty() && list.isNotEmpty()) {
@@ -401,8 +419,7 @@ private fun ProPill(tier: Tier, onClick: () -> Unit) {
         Text(
             when (tier) {
                 Tier.FREE -> "Get Pro"
-                Tier.PRO -> "PRO"
-                Tier.PRO_PLUS -> "UNLIMITED"
+                Tier.PRO, Tier.PRO_PLUS -> "PRO"
             },
             color = p.gold,
             style = MaterialTheme.typography.labelLarge,
@@ -453,7 +470,7 @@ private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
                 )
             }
             Text(
-                if (state.tier == Tier.FREE) "Upgrade" else "Go Unlimited",
+                "Get Pro",
                 style = MaterialTheme.typography.titleMedium,
                 color = p.gold,
                 modifier = Modifier
@@ -605,70 +622,145 @@ private fun PdfRow(pdf: MediaFile, selected: Boolean, onToggle: () -> Unit, onRe
 @Composable
 private fun ActionPanel(state: UiState, vm: AppViewModel) {
     val p = LocalPalette.current
+    // Small by default so the photos stay visible; tap the sizes or the arrow (or swipe up) for details
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val est = state.estimate
+    val before = est?.before ?: state.selectedSize
     Column(
         Modifier
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .fillMaxWidth()
-            .glass(p, RoundedCornerShape(28.dp), strong = true)
-            .padding(16.dp)
+            .glass(p, RoundedCornerShape(24.dp), strong = true)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { _, dy ->
+                    if (dy > 8f) expanded = false else if (dy < -8f) expanded = true
+                }
+            }
+            .animateContentSize()
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
-            Text(
-                "${state.selected.size} selected",
-                style = MaterialTheme.typography.titleMedium,
-                color = p.label,
-                modifier = Modifier.weight(1f),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { expanded = !expanded }
+                    .tourTarget("estimate")
+                    .padding(vertical = 2.dp)
+            ) {
+                Text(
+                    "${state.selected.size} selected",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = p.label,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(before.readableSize(), style = MaterialTheme.typography.bodySmall, color = p.secondary)
+                    Text("  →  ", style = MaterialTheme.typography.bodySmall, color = p.tertiary)
+                    Text(
+                        est?.let { "~" + it.after.readableSize() } ?: "…",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = p.accent,
+                    )
+                    if (est != null && est.saved > 0) {
+                        Text(
+                            "  −${est.percent}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = p.green,
+                        )
+                    }
+                }
+            }
+            Icon(
+                if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                contentDescription = if (expanded) "Hide details" else "Show details",
+                tint = p.secondary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { expanded = !expanded }
+                    .padding(8.dp)
+                    .size(22.dp),
             )
-            Text(
-                "Clear",
-                style = MaterialTheme.typography.labelLarge,
-                color = p.secondary,
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = "Clear selection",
+                tint = p.secondary,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable { vm.setSelected(emptySet()) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(8.dp)
+                    .size(20.dp),
             )
         }
-        EstimateRow(state.estimate, state.estimating, state.selectedSize, Modifier.tourTarget("estimate"))
-        Spacer(Modifier.height(12.dp))
-        IOSSegmented(
-            options = listOf("Replace", "Keep both"),
-            selected = if (state.mode == Mode.REPLACE) 0 else 1,
-            onSelect = { vm.setMode(if (it == 0) Mode.REPLACE else Mode.KEEP_BOTH) },
-            modifier = Modifier.tourTarget("mode"),
-        )
-        val days = state.effectiveBinDays
-        val heicPhotos = state.heic && state.heicSupported &&
-            state.selectedFiles.any { it.kind == Kind.IMAGE }
-        Text(
-            when {
-                state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
-                days > 0 -> "The smaller file takes the original's place. The original waits in the Bin for $days days."
-                else -> "The smaller file takes the original's place. Bin is off, so it can't be restored."
-            } + if (heicPhotos && state.mode == Mode.REPLACE) {
-                " Photos become HEIC; you'll confirm once to remove the old JPEGs."
-            } else {
-                ""
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = p.secondary,
-            modifier = Modifier.padding(vertical = 10.dp),
-        )
-        GlossyButton(
-            "Compress · ${state.selectedSize.readableSize()}",
-            onClick = { vm.startCompress() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .tourTarget("compress"),
-            icon = Icons.Filled.Compress,
-        )
+        if (expanded) {
+            Spacer(Modifier.height(10.dp))
+            IOSSegmented(
+                options = listOf("Replace", "Keep both"),
+                selected = if (state.mode == Mode.REPLACE) 0 else 1,
+                onSelect = { vm.setMode(if (it == 0) Mode.REPLACE else Mode.KEEP_BOTH) },
+                modifier = Modifier.tourTarget("mode"),
+            )
+            val days = state.effectiveBinDays
+            val heicPhotos = state.heic && state.heicSupported &&
+                state.selectedFiles.any { it.kind == Kind.IMAGE }
+            Text(
+                when {
+                    state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
+                    days > 0 -> "The smaller file takes the original's place. The original waits in the Bin for $days days."
+                    else -> "The smaller file takes the original's place. Bin is off, so it can't be restored."
+                } + if (heicPhotos && state.mode == Mode.REPLACE) {
+                    " Photos become HEIC; you'll confirm once to remove the old JPEGs."
+                } else {
+                    ""
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = p.secondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!expanded) {
+                // Current mode; tap to change it (opens the details)
+                Row(
+                    Modifier
+                        .tourTarget("mode")
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(p.card)
+                        .border(1.dp, p.border, RoundedCornerShape(24.dp))
+                        .clickable { expanded = true }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (state.mode == Mode.REPLACE) "Replace" else "Keep both",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = p.label,
+                    )
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = p.secondary, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+            }
+            GlossyButton(
+                "Compress",
+                onClick = { vm.startCompress() },
+                modifier = Modifier
+                    .weight(1f)
+                    .tourTarget("compress"),
+                icon = Icons.Filled.Compress,
+                height = 48.dp,
+            )
+        }
     }
 }
 
 /** The quick guide's stops on the home screen, in order (only the ones that exist right now). */
 private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = buildList {
-    add(TourStep("plan", "Your plan", "Shows the plan you're on. Tap it to compare Free, Pro and Unlimited."))
+    add(TourStep("plan", "Your plan", "Shows the plan you're on. Tap it to compare Free and Pro."))
     add(TourStep("bin", "Bin", "Originals of replaced files wait here. Preview a photo or play a video, restore it, or free up the space."))
     add(TourStep("settings", "Settings", "How long the Bin keeps originals, HEIC photos, your coupon code, and this guide again."))
     add(
@@ -680,6 +772,13 @@ private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = build
     )
     add(TourStep("tabs", "Photos, Videos, PDFs", "Choose what to compress. On PDFs, tap Add PDFs and pick your files."))
     add(TourStep("progress", "Progress", "How many files are already compressed and how many are left."))
+    add(
+        TourStep(
+            "picks",
+            "Smart picks",
+            "One tap selects big videos, screenshots, WhatsApp media or old photos. Duplicates finds exact copies you can remove.",
+        )
+    )
     if (state.tier.limitBytes != null) {
         add(TourStep("planUsage", "Space left on your plan", "How much you can still compress on your plan. Tap the button for more."))
     }

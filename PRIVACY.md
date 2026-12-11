@@ -1,6 +1,6 @@
 # Storage Compressor – Privacy Policy
 
-_Last updated: 8 December 2026_
+_Last updated: 12 December 2026_
 
 Storage Compressor ("the app", formerly "Space Bachao") compresses photos, videos and PDF files on your Android phone to free up storage space.
 
@@ -20,7 +20,7 @@ Storage Compressor ("the app", formerly "Space Bachao") compresses photos, video
 All processing happens on your device. Original files that are replaced are kept in the app's private "Bin" on your phone for the period you choose (or not at all if you turn the Bin off), so you can restore them. You can empty the Bin at any time.
 
 ## Payments
-The Pro subscription and the one-time Unlimited purchase are handled entirely by **Google Play**. You can cancel Pro at any time in Google Play. The app never sees your payment details. Google's privacy policy applies to the payment: https://policies.google.com/privacy
+The yearly Pro subscription is handled entirely by **Google Play**. You can cancel Pro at any time in Google Play. The app never sees your payment details. Google's privacy policy applies to the payment: https://policies.google.com/privacy
 
 Coupon codes are checked on your phone. Nothing is sent anywhere when you enter one.
 

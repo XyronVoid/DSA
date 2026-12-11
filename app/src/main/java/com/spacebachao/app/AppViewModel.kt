@@ -413,6 +413,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scheduleEstimate()
     }
 
+    /** Smart picks: select a ready-made group (biggest first, up to the batch limit) and show its tab. */
+    fun selectPick(title: String, files: List<MediaFile>, tab: Kind) {
+        val keys = files.sortedByDescending { it.size }.take(MAX_BATCH).map { it.key }.toSet()
+        _state.update {
+            it.copy(tab = tab, selected = keys, message = "$title: ${keys.size} files selected")
+        }
+        scheduleEstimate()
+    }
+
     fun selectAllInTab() {
         _state.update { s -> s.copy(selected = s.selected + s.listFor(s.tab).map { it.key }) }
         scheduleEstimate()
@@ -468,7 +477,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toast("Checking your purchases…")
     }
 
-    /** Developer build only: see the app as a Free, Pro or Unlimited user. */
+    /** Developer build only: see the app as a Free or Pro user. */
     fun setPreviewTier(tier: Tier) {
         if (!BuildConfig.DEV_PRO) return
         prefs.previewTier = tier
@@ -589,19 +598,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val reason = when {
                 s.tier == Tier.FREE && left == 0L ->
-                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro gives you " +
-                        "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Unlimited has no limit."
+                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro has no limit."
                 s.tier == Tier.FREE ->
                     "The free plan compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. You have " +
                         "${left.readableSize()} left and selected ${total.readableSize()}."
-                left == 0L ->
-                    "You've used this month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()}. Unlimited has no limit, " +
-                        "or Pro starts again next month."
                 else ->
-                    "Pro compresses up to ${PRO_MONTH_LIMIT_BYTES.wholeGb()} a month. You have " +
-                        "${left.readableSize()} left and selected ${total.readableSize()}."
+                    "You have ${left.readableSize()} left and selected ${total.readableSize()}. Pro has no limit."
             }
-            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO_PLUS)) }
+            _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO)) }
             return
         }
         // Free plan: ask for internet first (a short ad will be shown there). "Not now" still compresses.

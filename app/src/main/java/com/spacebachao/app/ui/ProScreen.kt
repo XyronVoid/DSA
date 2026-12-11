@@ -62,6 +62,7 @@ import com.spacebachao.app.UiState
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
 import com.spacebachao.app.billing.ProBilling
+import com.spacebachao.app.data.PLAN_TIERS
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.ui.theme.LocalPalette
 import com.spacebachao.app.wholeGb
@@ -78,13 +79,13 @@ fun openUrl(context: Context, url: String) {
     }
 }
 
-/** Plans screen: Free / Pro / Unlimited side by side. Pro is monthly, Unlimited is a one-time purchase. */
+/** Plans screen: Free and Pro side by side. Pro is one yearly subscription. */
 @Composable
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val activity = context as? Activity
-    var picked by remember(paywall.highlight) { mutableStateOf(paywall.highlight ?: Tier.PRO_PLUS) }
+    var picked by remember(paywall.highlight) { mutableStateOf((paywall.highlight ?: Tier.PRO).plan) }
     var couponOpen by remember { mutableStateOf(false) }
 
     Column(
@@ -102,7 +103,7 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            paywall.reason ?: "Pro gives you more space every month. Unlimited has no limit, forever.",
+            paywall.reason ?: "Free compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. Pro has no limit, for one small price a year.",
             style = MaterialTheme.typography.bodyLarge,
             color = if (paywall.reason != null) p.label else p.secondary,
         )
@@ -161,8 +162,8 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Pro is billed every month through Google Play and renews until you cancel; cancel any time in " +
-                "Google Play › Payments & subscriptions. Unlimited is a one-time payment. Your files never leave your phone.",
+            "Pro is billed once a year through Google Play and renews until you cancel; cancel any time in " +
+                "Google Play › Payments & subscriptions. Your files never leave your phone.",
             style = MaterialTheme.typography.bodySmall,
             color = p.tertiary,
             textAlign = TextAlign.Center,
@@ -186,9 +187,9 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
                 Text("Preview as", style = MaterialTheme.typography.bodyMedium, color = p.secondary)
                 Spacer(Modifier.width(12.dp))
                 IOSSegmented(
-                    options = Tier.entries.map { it.label },
-                    selected = state.tier.ordinal,
-                    onSelect = { vm.setPreviewTier(Tier.entries[it]) },
+                    options = PLAN_TIERS.map { it.label },
+                    selected = PLAN_TIERS.indexOf(state.tier.plan).coerceAtLeast(0),
+                    onSelect = { vm.setPreviewTier(PLAN_TIERS[it]) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -210,30 +211,16 @@ private sealed interface Cell {
 private class Feature(val label: String, val cells: List<Cell>)
 
 private fun features(): List<Feature> {
-    fun each(f: (Tier) -> Cell) = Tier.entries.map(f)
+    fun each(f: (Tier) -> Cell) = PLAN_TIERS.map(f)
     return listOf(
         Feature(
             "Space you can compress",
-            each {
-                when (it) {
-                    Tier.FREE -> Cell.Txt(FREE_LIMIT_BYTES.wholeGb())
-                    Tier.PRO -> Cell.Txt("${PRO_MONTH_LIMIT_BYTES.wholeGb()}\na month")
-                    Tier.PRO_PLUS -> Cell.Txt("No limit")
-                }
-            },
+            each { if (it == Tier.FREE) Cell.Txt(FREE_LIMIT_BYTES.wholeGb()) else Cell.Txt("No limit") },
         ),
         Feature("Size preview before compressing", each { Cell.Yes }),
+        Feature("Smart picks & duplicate finder", each { Cell.Yes }),
         Feature("Bin with photo & video preview", each { Cell.Yes }),
-        Feature(
-            "You pay",
-            each {
-                when (it) {
-                    Tier.FREE -> Cell.Txt("Never")
-                    Tier.PRO -> Cell.Txt("Monthly")
-                    Tier.PRO_PLUS -> Cell.Txt("Once")
-                }
-            },
-        ),
+        Feature("You pay", each { if (it == Tier.FREE) Cell.Txt("Never") else Cell.Txt("Once a year") }),
     )
 }
 
@@ -260,7 +247,7 @@ private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
                 .height(IntrinsicSize.Min)
         ) {
             Spacer(Modifier.weight(LABEL_WEIGHT))
-            Tier.entries.forEach { t ->
+            PLAN_TIERS.forEach { t ->
                 val price = priceOf(state, t)
                 Column(
                     Modifier
@@ -272,12 +259,12 @@ private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val badge = when {
-                        t == state.tier -> "YOURS"
-                        t == Tier.PRO_PLUS -> "BEST"
+                        t == state.tier.plan -> "YOURS"
+                        t == Tier.PRO -> "BEST"
                         else -> null
                     }
                     Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                        if (badge != null) Badge(badge, mine = t == state.tier)
+                        if (badge != null) Badge(badge, mine = t == state.tier.plan)
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -315,7 +302,7 @@ private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
                         .weight(LABEL_WEIGHT)
                         .padding(horizontal = 8.dp, vertical = 13.dp),
                 )
-                Tier.entries.forEach { t ->
+                PLAN_TIERS.forEach { t ->
                     val shape = if (i == rows.lastIndex) bottom else RectangleShape
                     Box(
                         Modifier
@@ -325,7 +312,7 @@ private fun PlanTable(state: UiState, picked: Tier, onPick: (Tier) -> Unit) {
                             .clickable { onPick(t) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        CellView(f.cells[t.ordinal])
+                        CellView(f.cells[PLAN_TIERS.indexOf(t)])
                     }
                 }
             }
@@ -390,8 +377,7 @@ private class Price(val amount: String, val per: String)
 /** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees. */
 private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
-    Tier.PRO -> 149 // per month
-    Tier.PRO_PLUS -> 599 // one-time
+    Tier.PRO, Tier.PRO_PLUS -> 149 // a year
 }
 
 private fun money(micros: Long, currency: String): String {
@@ -407,8 +393,7 @@ private fun priceOf(state: UiState, t: Tier): Price {
     if (t == Tier.FREE) return Price(money(0, currency), "forever")
     val plan = state.planFor(t)
     val micros = plan?.priceMicros ?: (fallbackRupees(t) * 1_000_000)
-    val monthly = plan?.monthly ?: (t == Tier.PRO)
-    return Price(amount = money(micros, plan?.currency ?: "INR"), per = if (monthly) "a month" else "one-time")
+    return Price(amount = money(micros, plan?.currency ?: "INR"), per = plan?.periodLabel ?: "a year")
 }
 
 // ---------- Button ----------
@@ -417,41 +402,28 @@ private fun priceOf(state: UiState, t: Tier): Price {
 private fun Cta(
     state: UiState,
     picked: Tier,
-    onManage: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onManage: () -> Unit,
     onBuy: (com.spacebachao.app.billing.ProPlan?) -> Unit,
 ) {
     val p = LocalPalette.current
-    val current = state.tier
+    val current = state.tier.plan
     when {
         state.tampered -> DimButton("Get the app from Google Play")
         picked == current -> DimButton("${current.label} is your plan")
-        picked <= state.paidTier -> DimButton("Included in your ${state.paidTier.label}")
+        picked <= state.paidTier.plan -> DimButton("Included in your ${state.paidTier.plan.label}")
         picked == Tier.FREE -> DimButton("Free is always included")
         else -> {
-            val plan = state.planFor(picked)
-            val price = priceOf(state, picked)
-            val monthly = plan?.monthly ?: (picked == Tier.PRO)
-            GlossyButton(
-                if (monthly) "Get ${picked.label} · ${price.amount}/month" else "Get ${picked.label} · ${price.amount}",
-                { onBuy(plan) },
-                Modifier.fillMaxWidth(),
-            )
+            val plan = state.planFor(Tier.PRO)
+            val price = priceOf(state, Tier.PRO)
+            GlossyButton("Get Pro · ${price.amount} ${price.per}", { onBuy(plan) }, Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
             Text(
-                when {
-                    monthly -> "Renews every month until you cancel. Cancel any time in Google Play."
-                    state.paidTier == Tier.PRO ->
-                        "Pay once, use it forever. You have Pro monthly: after this, cancel Pro so it doesn't renew."
-                    else -> "Pay once, use it forever."
-                },
+                "Renews once a year until you cancel. Cancel any time in Google Play.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.secondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (!monthly && state.paidTier == Tier.PRO) {
-                LinkText("Manage Pro in Google Play", Modifier.fillMaxWidth(), onClick = onManage)
-            }
         }
     }
 }

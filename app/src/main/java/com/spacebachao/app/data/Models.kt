@@ -26,21 +26,24 @@ const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 const val MAX_BIN_DAYS = 30
 
 /**
- * Plans: how much space can be compressed; Unlimited can also choose the quality.
- * PRO_PLUS is shown as "Unlimited" (the name stays PRO_PLUS so saved purchases and coupons keep working).
+ * Plans: Free (2 GB in total) and Pro (no limit, ₹149 a year). There is one paid plan.
+ * PRO_PLUS is kept only so older purchases and coupons keep working; it is the same as Pro.
  */
 enum class Tier(val label: String) {
     FREE("Free"),
     PRO("Pro"),
-    PRO_PLUS("Unlimited");
+    PRO_PLUS("Pro");
 
-    /** FREE: in total. PRO: per calendar month. null = no limit. */
+    /** FREE: in total. null = no limit. */
     val limitBytes: Long?
         get() = when (this) {
             FREE -> FREE_LIMIT_BYTES
-            PRO -> PRO_MONTH_LIMIT_BYTES
-            PRO_PLUS -> null
+            PRO, PRO_PLUS -> null
         }
+
+    /** The plan as shown to the user (PRO_PLUS counts as Pro). */
+    val plan: Tier
+        get() = if (this == PRO_PLUS) PRO else this
 
     val maxBinDays: Int
         get() = MAX_BIN_DAYS
@@ -48,11 +51,14 @@ enum class Tier(val label: String) {
     fun atLeast(other: Tier): Boolean = ordinal >= other.ordinal
 }
 
+/** Plans shown on the plans screen. */
+val PLAN_TIERS = listOf(Tier.FREE, Tier.PRO)
+
 /** A coupon this phone has redeemed. until = Long.MAX_VALUE means no end date. */
 data class CouponGrant(val hash: String, val tier: Tier, val until: Long)
 
 /**
- * How much quality to keep, from 10% to 95% (in steps of 5). Choosing it is an Unlimited feature;
+ * How much quality to keep, from 10% to 95% (in steps of 5). The app always uses BALANCED;
  * Free and Pro use BALANCED.
  * Each engine setting follows the level smoothly. Below 50%, photos also get a smaller resolution.
  */

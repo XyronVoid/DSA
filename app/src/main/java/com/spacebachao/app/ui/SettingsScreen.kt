@@ -97,9 +97,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     when {
                         state.tampered -> "Paid plans work only in the original app from Google Play"
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
-                        state.tier == Tier.PRO_PLUS -> "No limits. Thank you for supporting!"
-                        state.tier == Tier.PRO -> "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month · Unlimited has no limit"
-                        else -> "More space every month, or no limit at all"
+                        state.tier != Tier.FREE -> "No limits. Thank you for supporting!"
+                        else -> "Pro removes the ${com.spacebachao.app.data.FREE_LIMIT_BYTES.wholeGb()} limit"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
@@ -187,7 +186,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
         if (state.paidTier == Tier.PRO) {
             val context = LocalContext.current
             Text(
-                "Manage or cancel Pro (monthly)",
+                "Manage or cancel Pro",
                 style = MaterialTheme.typography.titleSmall,
                 color = p.accent,
                 modifier = Modifier

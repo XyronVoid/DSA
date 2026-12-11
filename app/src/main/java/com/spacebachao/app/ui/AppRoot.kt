@@ -25,7 +25,7 @@ import com.spacebachao.app.AppViewModel
 import com.spacebachao.app.Perms
 import com.spacebachao.app.ui.theme.LocalPalette
 
-private enum class Screen { HOME, BIN, SETTINGS }
+private enum class Screen { HOME, BIN, SETTINGS, DUPLICATES }
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
@@ -115,12 +115,14 @@ fun AppRoot(vm: AppViewModel) {
                 )
                 screen == Screen.BIN -> BinScreen(state, vm, onBack = { screen = Screen.HOME })
                 screen == Screen.SETTINGS -> SettingsScreen(state, vm, onBack = { screen = Screen.HOME })
+                screen == Screen.DUPLICATES -> DuplicatesScreen(vm, onBack = { screen = Screen.HOME })
                 else -> HomeScreen(
                     state = state,
                     vm = vm,
                     onPickPdf = { pdfLauncher.launch(arrayOf("application/pdf")) },
                     onOpenBin = { screen = Screen.BIN },
                     onOpenSettings = { screen = Screen.SETTINGS },
+                    onOpenDuplicates = { screen = Screen.DUPLICATES },
                 )
             }
             if (state.netPrompt) {

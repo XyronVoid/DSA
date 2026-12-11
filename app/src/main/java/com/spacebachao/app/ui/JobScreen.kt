@@ -224,20 +224,14 @@ private fun ResultView(
                         Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.goldDeep)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            if (job.limitTier == Tier.FREE) "Your free ${FREE_LIMIT_BYTES.wholeGb()} is used up"
-                            else "This month's ${PRO_MONTH_LIMIT_BYTES.wholeGb()} is used up",
+                            "Your free ${FREE_LIMIT_BYTES.wholeGb()} is used up",
                             style = MaterialTheme.typography.titleMedium,
                             color = p.label,
                         )
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (job.limitTier == Tier.FREE) {
-                            "The remaining files were not touched. Pro gives you " +
-                                "${PRO_MONTH_LIMIT_BYTES.wholeGb()} every month, Unlimited has no limit."
-                        } else {
-                            "The remaining files were not touched. Unlimited has no limit, or Pro starts again next month."
-                        },
+                        "The remaining files were not touched. Pro has no limit.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = p.secondary,
                     )

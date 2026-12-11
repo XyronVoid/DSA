@@ -17,7 +17,7 @@ import com.spacebachao.app.BuildConfig
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.security.PurchaseCheck
 
-/** Something the user can buy: Pro (monthly subscription) or Unlimited (one-time). */
+/** Something the user can buy. There is one: Pro, a yearly subscription. */
 data class ProPlan(
     val productId: String,
     /** Plan the user gets. */
@@ -26,8 +26,10 @@ data class ProPlan(
     val price: String,
     val priceMicros: Long,
     val currency: String,
-    /** true = renews every month (subscription). */
-    val monthly: Boolean,
+    /** true = subscription (renews until cancelled). */
+    val renews: Boolean,
+    /** "a year", "a month"… for showing next to the price. */
+    val periodLabel: String,
     /** Needed to start a subscription purchase. */
     val offerToken: String? = null,
 )
@@ -39,10 +41,10 @@ data class Owned(val tier: Tier)
  * Google Play payments. The payment screen is shown by the Play Store app itself; this app never sees card or
  * UPI details.
  *
- * Play Console setup (Monetize with Play > Products):
- *  - Subscriptions: "storage_pro_monthly", base plan auto-renewing every 1 month, ₹149  → Pro
- *  - One-time products: "storage_pro_plus_lifetime", ₹599                             → Unlimited
- * "storage_pro_lifetime" (an older one-time Pro) is still honoured if someone owns it, but isn't sold.
+ * Play Console setup (Monetize with Play > Products > Subscriptions):
+ *  - "storage_pro_yearly", base plan auto-renewing every 1 year, ₹149  → Pro (no limit)
+ * Older products (storage_pro_monthly, storage_pro_lifetime, storage_pro_plus_lifetime) still count as Pro
+ * for anyone who owns them, but aren't sold any more.
  */
 class ProBilling(
     context: Context,
@@ -51,20 +53,18 @@ class ProBilling(
 ) : PurchasesUpdatedListener {
 
     companion object {
-        const val PRO_MONTHLY_ID = "storage_pro_monthly"
-        const val PRO_PLUS_ID = "storage_pro_plus_lifetime"
-        private const val OLD_PRO_LIFETIME_ID = "storage_pro_lifetime"
+        const val PRO_YEARLY_ID = "storage_pro_yearly"
+        private val OLD_PRO_IDS = setOf("storage_pro_monthly", "storage_pro_lifetime", "storage_pro_plus_lifetime")
 
         /** Plan given by a set of owned products. */
         fun tierOf(products: Collection<String>): Tier = when {
-            PRO_PLUS_ID in products -> Tier.PRO_PLUS
-            PRO_MONTHLY_ID in products || OLD_PRO_LIFETIME_ID in products -> Tier.PRO
+            PRO_YEARLY_ID in products || products.any { it in OLD_PRO_IDS } -> Tier.PRO
             else -> Tier.FREE
         }
 
-        /** Google Play page where the user can cancel the monthly plan. */
+        /** Google Play page where the user can cancel Pro. */
         fun manageUrl(packageName: String) =
-            "https://play.google.com/store/account/subscriptions?sku=$PRO_MONTHLY_ID&package=$packageName"
+            "https://play.google.com/store/account/subscriptions?sku=$PRO_YEARLY_ID&package=$packageName"
     }
 
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
@@ -99,8 +99,7 @@ class ProBilling(
 
     fun refresh() {
         if (!client.isReady) return
-        queryProducts(BillingClient.ProductType.INAPP, listOf(PRO_PLUS_ID))
-        queryProducts(BillingClient.ProductType.SUBS, listOf(PRO_MONTHLY_ID))
+        queryProducts(BillingClient.ProductType.SUBS, listOf(PRO_YEARLY_ID))
         queryOwned()
     }
 
@@ -119,7 +118,7 @@ class ProBilling(
                 synchronized(details) {
                     list.forEach { details[it.productId] = it }
                     if (type == BillingClient.ProductType.SUBS) {
-                        monthlyPlans = list.mapNotNull { monthlyPlanOf(it) }
+                        monthlyPlans = list.mapNotNull { subscriptionPlanOf(it) }
                     } else {
                         oneTimePlans = list.mapNotNull { oneTimePlanOf(it) }
                     }
@@ -133,21 +132,21 @@ class ProBilling(
     @Suppress("DEPRECATION")
     private fun oneTimePlanOf(d: ProductDetails): ProPlan? {
         val offer = d.oneTimePurchaseOfferDetails ?: return null
-        if (d.productId != PRO_PLUS_ID) return null
         return ProPlan(
             productId = d.productId,
-            tier = Tier.PRO_PLUS,
+            tier = Tier.PRO,
             price = offer.formattedPrice,
             priceMicros = offer.priceAmountMicros,
             currency = offer.priceCurrencyCode,
-            monthly = false,
+            renews = false,
+            periodLabel = "one-time",
         )
     }
 
-    private fun monthlyPlanOf(d: ProductDetails): ProPlan? {
-        if (d.productId != PRO_MONTHLY_ID) return null
+    private fun subscriptionPlanOf(d: ProductDetails): ProPlan? {
+        if (d.productId != PRO_YEARLY_ID) return null
         val offers = d.subscriptionOfferDetails ?: return null
-        // The base plan (no special offer) is the plain monthly price
+        // The base plan (no special offer) is the plain yearly price
         val offer = offers.firstOrNull { it.offerId == null } ?: offers.firstOrNull() ?: return null
         val phase = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return null
         return ProPlan(
@@ -156,7 +155,14 @@ class ProBilling(
             price = phase.formattedPrice,
             priceMicros = phase.priceAmountMicros,
             currency = phase.priceCurrencyCode,
-            monthly = true,
+            renews = true,
+            periodLabel = when (phase.billingPeriod) {
+                "P1M" -> "a month"
+                "P1W" -> "a week"
+                "P3M" -> "every 3 months"
+                "P6M" -> "every 6 months"
+                else -> "a year"
+            },
             offerToken = offer.offerToken,
         )
     }
