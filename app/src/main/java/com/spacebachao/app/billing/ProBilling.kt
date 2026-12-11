@@ -22,7 +22,7 @@ data class ProPlan(
     val productId: String,
     /** Plan the user gets. */
     val tier: Tier,
-    /** Price as Google Play shows it, e.g. "₹149.00" */
+    /** Price as Google Play shows it, e.g. "₹249.00" */
     val price: String,
     val priceMicros: Long,
     val currency: String,
@@ -42,7 +42,7 @@ data class Owned(val tier: Tier)
  * UPI details.
  *
  * Play Console setup (Monetize with Play > Products > Subscriptions):
- *  - "storage_pro_yearly", base plan auto-renewing every 1 year, ₹149  → Pro (no limit)
+ *  - "storage_pro_yearly", base plan auto-renewing every 1 year, ₹249  → Pro (no limit)
  * Older products (storage_pro_monthly, storage_pro_lifetime, storage_pro_plus_lifetime) still count as Pro
  * for anyone who owns them, but aren't sold any more.
  */
