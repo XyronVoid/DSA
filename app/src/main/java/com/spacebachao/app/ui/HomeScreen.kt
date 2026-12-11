@@ -59,6 +59,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -128,6 +131,9 @@ fun HomeScreen(
     var lastPointer by remember { mutableStateOf<Offset?>(null) }
     var autoScroll by remember { mutableFloatStateOf(0f) }
     var confirmFreeUp by remember { mutableStateOf(false) }
+    // Compress panel: full (slider, sizes, mode) or a small pill at the side while picking files
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var perFileOpen by remember { mutableStateOf(false) }
 
     // ----- Quick guide (tour of the buttons) -----
     val tourTargets = remember { TourTargets() }
@@ -146,6 +152,12 @@ fun HomeScreen(
         if (tourSelected) vm.setSelected(emptySet())
         tourSelected = false
         vm.closeGuide()
+    }
+    // Back: first it makes the panel small; pressing back again leaves the app as usual
+    BackHandler(enabled = hasSelection && panelOpen && !tourOn) { panelOpen = false }
+    // While files are being picked, the panel stays small at the side
+    LaunchedEffect(state.selected) {
+        if (state.selected.isNotEmpty() && !tourOn) panelOpen = false
     }
 
     fun indexAt(pos: Offset): Int? {
@@ -181,7 +193,11 @@ fun HomeScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = top + 4.dp,
-                bottom = bottom + if (hasSelection) 160.dp else 28.dp,
+                bottom = bottom + when {
+                    hasSelection && panelOpen -> 440.dp
+                    hasSelection -> 96.dp
+                    else -> 28.dp
+                },
             ),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -350,12 +366,23 @@ fun HomeScreen(
         }
 
         AnimatedVisibility(
-            visible = hasSelection,
+            visible = hasSelection && panelOpen,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            ActionPanel(state, vm)
+            ActionPanel(state, vm, onMinimize = { panelOpen = false }, onPerFile = { perFileOpen = true })
+        }
+        AnimatedVisibility(
+            visible = hasSelection && !panelOpen,
+            enter = slideInHorizontally { it } + fadeIn(),
+            exit = slideOutHorizontally { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) {
+            MiniPanel(state, onOpen = { panelOpen = true })
+        }
+        if (perFileOpen && hasSelection) {
+            PerFileQualitySheet(state, vm, onDismiss = { perFileOpen = false })
         }
 
         if (tourOn) {
@@ -375,6 +402,7 @@ fun HomeScreen(
                                 vm.setSelected(setOf(list.first().key))
                                 tourSelected = true
                             }
+                            panelOpen = true
                         }
                     }
                 },
@@ -382,6 +410,7 @@ fun HomeScreen(
                     if (tourSelected) vm.setSelected(emptySet())
                     tourSelected = false
                     tourOn = false
+                    panelOpen = false
                     vm.closeGuide()
                 },
             )
@@ -620,141 +649,125 @@ private fun PdfRow(pdf: MediaFile, selected: Boolean, onToggle: () -> Unit, onRe
 }
 
 @Composable
-private fun ActionPanel(state: UiState, vm: AppViewModel) {
+private fun ActionPanel(state: UiState, vm: AppViewModel, onMinimize: () -> Unit, onPerFile: () -> Unit) {
     val p = LocalPalette.current
-    // Small by default so the photos stay visible; tap the sizes or the arrow (or swipe up) for details
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val est = state.estimate
-    val before = est?.before ?: state.selectedSize
     Column(
         Modifier
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .fillMaxWidth()
-            .glass(p, RoundedCornerShape(24.dp), strong = true)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures { _, dy ->
-                    if (dy > 8f) expanded = false else if (dy < -8f) expanded = true
-                }
-            }
-            .animateContentSize()
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .glass(p, RoundedCornerShape(28.dp), strong = true)
+            // Swipe down to make it small
+            .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> if (dy > 10f) onMinimize() } }
+            .padding(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { expanded = !expanded }
-                    .tourTarget("estimate")
-                    .padding(vertical = 2.dp)
-            ) {
-                Text(
-                    "${state.selected.size} selected",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = p.label,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(before.readableSize(), style = MaterialTheme.typography.bodySmall, color = p.secondary)
-                    Text("  →  ", style = MaterialTheme.typography.bodySmall, color = p.tertiary)
-                    Text(
-                        est?.let { "~" + it.after.readableSize() } ?: "…",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = p.accent,
-                    )
-                    if (est != null && est.saved > 0) {
-                        Text(
-                            "  −${est.percent}%",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = p.green,
-                        )
-                    }
-                }
-            }
-            Icon(
-                if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                contentDescription = if (expanded) "Hide details" else "Show details",
-                tint = p.secondary,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { expanded = !expanded }
-                    .padding(8.dp)
-                    .size(22.dp),
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+            Text(
+                "${state.selected.size} selected",
+                style = MaterialTheme.typography.titleMedium,
+                color = p.label,
+                modifier = Modifier.weight(1f),
             )
-            Icon(
-                Icons.Filled.Close,
-                contentDescription = "Clear selection",
-                tint = p.secondary,
+            Text(
+                "Clear",
+                style = MaterialTheme.typography.labelLarge,
+                color = p.secondary,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable { vm.setSelected(emptySet()) }
-                    .padding(8.dp)
-                    .size(20.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
-        }
-        if (expanded) {
-            Spacer(Modifier.height(10.dp))
-            IOSSegmented(
-                options = listOf("Replace", "Keep both"),
-                selected = if (state.mode == Mode.REPLACE) 0 else 1,
-                onSelect = { vm.setMode(if (it == 0) Mode.REPLACE else Mode.KEEP_BOTH) },
-                modifier = Modifier.tourTarget("mode"),
-            )
-            val days = state.effectiveBinDays
-            val heicPhotos = state.heic && state.heicSupported &&
-                state.selectedFiles.any { it.kind == Kind.IMAGE }
-            Text(
-                when {
-                    state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
-                    days > 0 -> "The smaller file takes the original's place. The original waits in the Bin for $days days."
-                    else -> "The smaller file takes the original's place. Bin is off, so it can't be restored."
-                } + if (heicPhotos && state.mode == Mode.REPLACE) {
-                    " Photos become HEIC; you'll confirm once to remove the old JPEGs."
-                } else {
-                    ""
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = p.secondary,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!expanded) {
-                // Current mode; tap to change it (opens the details)
-                Row(
-                    Modifier
-                        .tourTarget("mode")
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(p.card)
-                        .border(1.dp, p.border, RoundedCornerShape(24.dp))
-                        .clickable { expanded = true }
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (state.mode == Mode.REPLACE) "Replace" else "Keep both",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = p.label,
-                    )
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = p.secondary, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-            }
-            GlossyButton(
-                "Compress",
-                onClick = { vm.startCompress() },
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = "Make small",
+                tint = p.secondary,
                 modifier = Modifier
-                    .weight(1f)
-                    .tourTarget("compress"),
-                icon = Icons.Filled.Compress,
-                height = 48.dp,
+                    .clip(CircleShape)
+                    .clickable(onClick = onMinimize)
+                    .padding(6.dp)
+                    .size(22.dp),
             )
         }
+        QualitySlider(
+            state.quality,
+            onChange = { vm.setQuality(it) },
+            modifier = Modifier.tourTarget("quality"),
+            onPerFile = onPerFile,
+            perFileCount = state.fileQuality.size,
+        )
+        Spacer(Modifier.height(8.dp))
+        EstimateRow(state.estimate, state.estimating, state.selectedSize, Modifier.tourTarget("estimate"))
+        Spacer(Modifier.height(12.dp))
+        IOSSegmented(
+            options = listOf("Replace", "Keep both"),
+            selected = if (state.mode == Mode.REPLACE) 0 else 1,
+            onSelect = { vm.setMode(if (it == 0) Mode.REPLACE else Mode.KEEP_BOTH) },
+            modifier = Modifier.tourTarget("mode"),
+        )
+        val days = state.effectiveBinDays
+        val heicPhotos = state.heic && state.heicSupported &&
+            state.selectedFiles.any { it.kind == Kind.IMAGE }
+        Text(
+            when {
+                state.mode == Mode.KEEP_BOTH -> "Original stays untouched. A smaller copy is saved in the StorageCompressor folder."
+                days > 0 -> "The smaller file takes the original's place. The original waits in the Bin for $days days."
+                else -> "The smaller file takes the original's place. Bin is off, so it can't be restored."
+            } + if (heicPhotos && state.mode == Mode.REPLACE) {
+                " Photos become HEIC; you'll confirm once to remove the old JPEGs."
+            } else {
+                ""
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = p.secondary,
+            modifier = Modifier.padding(vertical = 10.dp),
+        )
+        GlossyButton(
+            "Compress · ${state.selectedSize.readableSize()}",
+            onClick = { vm.startCompress() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .tourTarget("compress"),
+            icon = Icons.Filled.Compress,
+        )
+    }
+}
+
+/** The panel made small: a pill at the bottom right while picking files. Tap it for the full panel. */
+@Composable
+private fun MiniPanel(state: UiState, onOpen: () -> Unit) {
+    val p = LocalPalette.current
+    val est = state.estimate
+    Row(
+        Modifier
+            .navigationBarsPadding()
+            .padding(end = 16.dp, bottom = 16.dp)
+            .shadow(16.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = p.gradC, spotColor = p.gradC)
+            .clip(RoundedCornerShape(30.dp))
+            .background(Brush.linearGradient(p.brand))
+            .clickable(onClick = onOpen)
+            .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${state.selected.size}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("Compress", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                if (est != null && est.saved > 0) "saves ~${est.saved.readableSize()}" else state.selectedSize.readableSize(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Open", tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -792,6 +805,13 @@ private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = build
         )
     }
     if (hasFiles) {
+        add(
+            TourStep(
+                "quality",
+                "Quality",
+                "Slide to choose how much quality to keep for all selected files. Tap Per file to give one photo or video its own level.",
+            )
+        )
         add(TourStep("estimate", "Size now and after", "How big the selected files are now, and about how big they'll be. Nothing changes until you tap Compress."))
         add(
             TourStep(

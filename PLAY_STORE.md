@@ -8,7 +8,7 @@ Everything you need to copy-paste into Play Console.
 - **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.4.0 (versionCode 19). Every new upload needs a higher versionCode.
+- **Version:** 2.5.0 (versionCode 20). Every new upload needs a higher versionCode.
 
 ---
 
@@ -46,15 +46,16 @@ See exactly which photos and videos eat your space, select them and tap Compress
 ★ SEE WHAT FILLS YOUR PHONE
 See used and free space at a glance, then swipe for a circle of photos, videos, system and other space. Tap any part to see what it holds and what can be freed.
 
-★ SEE THE SIZE FIRST
-The app shows the size now and after, in MB or KB, before anything changes.
+★ CHOOSE THE QUALITY, SEE THE SIZE FIRST
+Move the quality slider (or give one photo or video its own level) and the app shows the size now and after, in MB or KB, before anything changes.
 
 ★ BIN WITH PREVIEW
 Originals wait in the Bin: preview photos, play videos, restore in one tap, or Free up the space.
 
 ★ PLANS
-FREE: compress up to 2 GB of files.
-PRO (₹149 a year): no limit. Cancel any time in Google Play.
+Every feature is in both plans; they differ only in space.
+FREE: compress up to 10 GB of files.
+PRO (₹249 a year): no limit. Cancel any time in Google Play.
 
 ★ SMART PICKS & DUPLICATES
 One tap selects big videos, screenshots, WhatsApp media or old photos. The duplicate finder spots exact copies of photos and videos so you can remove them.
@@ -73,11 +74,11 @@ https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 ---
 
 ## 3. Pro (one yearly subscription)
-There is one paid plan. Free compresses up to 2 GB in total; Pro has no limit.
+There is one paid plan. Plans differ only in space: Free compresses up to 10 GB in total; Pro has no limit.
 
 Play Console → **Monetize with Play → Products → Subscriptions** → Create subscription:
 - Product ID (exact): `storage_pro_yearly`, name "Pro"
-- Add a **base plan**: Auto-renewing, billing period **1 year**, price **₹149**. Activate it.
+- Add a **base plan**: Auto-renewing, billing period **1 year**, price **₹249**. Activate it. (If you already made it at ₹149, edit the base plan's price to ₹249.)
 - When someone cancels, Pro stays until the end of the paid year, then the app goes back to Free by itself.
 
 - The app reads prices from Google Play automatically; the ₹ prices above are only shown when Play isn't available.

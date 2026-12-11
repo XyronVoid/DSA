@@ -17,7 +17,7 @@ enum class Mode { REPLACE, KEEP_BOTH }
 private const val GB = 1_000_000_000L
 
 /** Free plan: files up to this total (original size, all types together) can be compressed. */
-const val FREE_LIMIT_BYTES = 2 * GB
+const val FREE_LIMIT_BYTES = 10 * GB
 
 /** Pro plan: files up to this size (original size) every calendar month. */
 const val PRO_MONTH_LIMIT_BYTES = 50 * GB
@@ -26,7 +26,7 @@ const val PRO_MONTH_LIMIT_BYTES = 50 * GB
 const val MAX_BIN_DAYS = 30
 
 /**
- * Plans: Free (2 GB in total) and Pro (no limit, ₹149 a year). There is one paid plan.
+ * Plans differ only in space: Free (10 GB in total) and Pro (no limit, ₹249 a year). Every feature is in both.
  * PRO_PLUS is kept only so older purchases and coupons keep working; it is the same as Pro.
  */
 enum class Tier(val label: String) {
@@ -58,8 +58,7 @@ val PLAN_TIERS = listOf(Tier.FREE, Tier.PRO)
 data class CouponGrant(val hash: String, val tier: Tier, val until: Long)
 
 /**
- * How much quality to keep, from 10% to 95% (in steps of 5). The app always uses BALANCED;
- * Free and Pro use BALANCED.
+ * How much quality to keep, from 10% to 95% (in steps of 5), on every plan. A file can also have its own level.
  * Each engine setting follows the level smoothly. Below 50%, photos also get a smaller resolution.
  */
 data class Quality(val level: Int) {

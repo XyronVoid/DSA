@@ -103,7 +103,7 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            paywall.reason ?: "Free compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. Pro has no limit, for one small price a year.",
+            paywall.reason ?: "Every feature is in both plans. Free compresses up to ${FREE_LIMIT_BYTES.wholeGb()}; Pro has no limit.",
             style = MaterialTheme.typography.bodyLarge,
             color = if (paywall.reason != null) p.label else p.secondary,
         )
@@ -217,6 +217,7 @@ private fun features(): List<Feature> {
             "Space you can compress",
             each { if (it == Tier.FREE) Cell.Txt(FREE_LIMIT_BYTES.wholeGb()) else Cell.Txt("No limit") },
         ),
+        Feature("Quality slider, also per file", each { Cell.Yes }),
         Feature("Size preview before compressing", each { Cell.Yes }),
         Feature("Smart picks & duplicate finder", each { Cell.Yes }),
         Feature("Bin with photo & video preview", each { Cell.Yes }),
@@ -377,7 +378,7 @@ private class Price(val amount: String, val per: String)
 /** Shown when Google Play prices aren't available (e.g. app not installed from Play). In rupees. */
 private fun fallbackRupees(t: Tier): Long = when (t) {
     Tier.FREE -> 0
-    Tier.PRO, Tier.PRO_PLUS -> 149 // a year
+    Tier.PRO, Tier.PRO_PLUS -> 249 // a year
 }
 
 private fun money(micros: Long, currency: String): String {

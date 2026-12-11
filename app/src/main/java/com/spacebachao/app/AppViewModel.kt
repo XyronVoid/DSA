@@ -103,6 +103,8 @@ data class UiState(
     val tab: Kind = Kind.IMAGE,
     val mode: Mode = Mode.REPLACE,
     val quality: Quality = Quality.BALANCED,
+    /** Files given their own quality (key → level) with the "Per file" button; the rest use [quality]. */
+    val fileQuality: Map<String, Int> = emptyMap(),
     val binDays: Int = Tier.FREE.maxBinDays,
     val binEntries: List<BinEntry> = emptyList(),
     /** What fills the phone (storage ring). null until it has been read. */
@@ -159,9 +161,12 @@ data class UiState(
     val isPro: Boolean
         get() = tier != Tier.FREE
 
-    /** Every file is compressed at Balanced (75%): looks the same as the original, big savings. */
+    /** Quality from the slider (every plan). */
     val effectiveQuality: Quality
-        get() = Quality.BALANCED
+        get() = quality
+
+    /** The level a file will be compressed at: its own one, or the slider's. */
+    fun qualityFor(file: MediaFile): Quality = fileQuality[file.key]?.let { Quality.of(it) } ?: quality
     val effectiveBinDays: Int
         get() = if (binDays > tier.maxBinDays) tier.maxBinDays else binDays
 
@@ -369,6 +374,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Works out the size after compression for the current selection and quality (waits for the user to settle). */
     private fun scheduleEstimate() {
         estimateJob?.cancel()
+        // Own levels only matter for files that are still selected
+        _state.update { st ->
+            if (st.fileQuality.keys.all { it in st.selected }) st
+            else st.copy(fileQuality = st.fileQuality.filterKeys { it in st.selected })
+        }
         val s = _state.value
         if (s.selected.isEmpty() || s.job != null) {
             _state.update { it.copy(estimate = null, estimating = false) }
@@ -380,7 +390,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val st = _state.value
             val files = st.selectedFiles.take(MAX_BATCH)
             val result = runCatching {
-                Estimator.estimate(ctx, files, st.effectiveQuality, st.heic && st.heicSupported, st.mode)
+                // Files are estimated in groups that share a quality level
+                var before = 0L
+                var after = 0L
+                for ((q, group) in files.groupBy { st.qualityFor(it) }) {
+                    val e = Estimator.estimate(ctx, group, q, st.heic && st.heicSupported, st.mode)
+                    before += e.before
+                    after += e.after
+                }
+                Estimate(before, after)
             }.getOrNull()
             if (!isActive) return@launch
             _state.update { it.copy(estimate = result ?: it.estimate, estimating = false) }
@@ -438,6 +456,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setMode(mode: Mode) {
         prefs.mode = mode
         _state.update { it.copy(mode = mode) }
+        scheduleEstimate()
+    }
+
+    /** Main quality slider: used by every selected file that has no level of its own. */
+    fun setQuality(level: Int) {
+        val q = Quality.of(level)
+        if (q == _state.value.quality) return
+        prefs.quality = q
+        _state.update { it.copy(quality = q) }
+        scheduleEstimate()
+    }
+
+    /** "Per file": give one file its own level, or null to make it follow the main slider again. */
+    fun setFileQuality(key: String, level: Int?) {
+        _state.update { s ->
+            val map = if (level == null) s.fileQuality - key else s.fileQuality + (key to Quality.of(level).level)
+            s.copy(fileQuality = map)
+        }
+        scheduleEstimate()
+    }
+
+    /** "Apply to all": every selected file uses this level. */
+    fun applyQualityToAll(level: Int) {
+        val q = Quality.of(level)
+        prefs.quality = q
+        _state.update { it.copy(quality = q, fileQuality = emptyMap()) }
         scheduleEstimate()
     }
 
@@ -742,6 +786,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val mode = s.mode
         val quality = s.effectiveQuality
+        val ownLevels = s.fileQuality
         val useBin = mode == Mode.REPLACE && s.effectiveBinDays > 0
         val hasLocation = s.hasLocation
         // Second, separate check: a modified copy only gets the free plan's limit
@@ -782,7 +827,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     val r = try {
-                        processOne(item, mode, quality, useBin, hasLocation, useHeic, tier) { p ->
+                        val itemQuality = ownLevels[item.key]?.let { Quality.of(it) } ?: quality
+                        processOne(item, mode, itemQuality, useBin, hasLocation, useHeic, tier) { p ->
                             _state.update { st -> st.copy(job = st.job?.copy(currentProgress = p.coerceIn(0f, 1f))) }
                         }
                     } catch (e: CancellationException) {

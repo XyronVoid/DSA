@@ -131,6 +131,19 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
             )
         }
 
+        SectionLabel("QUALITY")
+        Group {
+            Column(Modifier.padding(16.dp)) {
+                QualitySlider(state.quality, onChange = { vm.setQuality(it) }, showDescription = true)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Used for every selected file. On the Compress panel, Per file lets a photo or video have its own level.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.tertiary,
+                )
+            }
+        }
+
         SectionLabel("KEEP ORIGINALS IN THE BIN FOR")
         Group {
             listOf(7, 15, 30, 0).forEachIndexed { i, d ->
