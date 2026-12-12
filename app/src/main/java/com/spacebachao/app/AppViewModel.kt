@@ -18,6 +18,8 @@ import androidx.lifecycle.viewModelScope
 import com.spacebachao.app.billing.Coupons
 import com.spacebachao.app.billing.ProBilling
 import com.spacebachao.app.billing.ProPlan
+import com.spacebachao.app.data.UsageVault
+import com.spacebachao.app.data.Stamps
 import com.spacebachao.app.data.CouponGrant
 import com.spacebachao.app.data.FREE_LIMIT_BYTES
 import com.spacebachao.app.data.PRO_MONTH_LIMIT_BYTES
@@ -224,6 +226,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var estimateJob: Job? = null
     private var pendingAction: PendingAction? = null
 
+    // Free limit after uninstall + reinstall (declared before init, which already starts a refresh)
+    @Volatile
+    private var stampsChecked = false
+
+    @Volatile
+    private var vaultSynced = false
+    private val vaultReading = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val fileLookRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** A photo that now exists as a new HEIC file; its original is deleted after the user confirms. */
     private data class PendingReplace(
         val originalUri: Uri,
@@ -293,6 +304,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onResume() {
         updateTier()
         billing.connect()
+        syncVault()
         if (_state.value.job?.running == true) return
         checkPermissionAndLoad()
         viewModelScope.launch(Dispatchers.IO) { refreshBinAndStorage() }
@@ -311,6 +323,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.loading || !_state.value.hasPermission) return
         _state.update { it.copy(loading = true) }
         viewModelScope.launch(Dispatchers.IO) {
+            val freshInstall = prefs.processed().isEmpty()
+            var indexFound = 0
+            if (!stampsChecked) {
+                stampsChecked = true
+                val found = runCatching { Stamps.fromIndex(ctx) }.getOrDefault(emptyList())
+                indexFound = found.size
+                applyStamps(found)
+            }
             val processed = prefs.processed()
             val saved = prefs.saved()
             val allImages = runCatching { MediaScanner.scan(ctx, Kind.IMAGE) }.getOrDefault(emptyList())
@@ -339,6 +359,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             refreshBinAndStorage()
             scheduleEstimate()
+            if (freshInstall && indexFound == 0 && !prefs.stampScanDone) lookInsideFiles()
+        }
+    }
+
+    // ---------- Free limit after uninstall + reinstall ----------
+
+    /** Usage kept by Google Play services: take the higher of it and this install's own count. */
+    private fun syncVault() {
+        if (vaultSynced || !vaultReading.compareAndSet(false, true)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val kept = UsageVault.read(ctx) ?: return@launch // Play services not reachable, try again later
+                vaultSynced = true
+                val local = prefs.freeUsed
+                if (kept > local) {
+                    prefs.freeUsed = kept
+                    _state.update { it.copy(freeUsed = kept) }
+                } else if (kept < local) {
+                    UsageVault.save(ctx, local)
+                }
+            } finally {
+                vaultReading.set(false)
+            }
+        }
+    }
+
+    private fun saveVault() {
+        if (vaultSynced) UsageVault.save(ctx, prefs.freeUsed)
+    }
+
+    /** Compressed files found on the phone: never offered again, and free usage can't be lower than them. */
+    private fun applyStamps(found: List<Stamps.Found>) {
+        if (found.isEmpty()) return
+        prefs.markProcessed(found.map { it.key })
+        val counted = found.filter { it.counted }.sumOf { it.originalBytes }
+        if (counted > prefs.freeUsed) {
+            prefs.freeUsed = counted
+            saveVault()
+            _state.update { it.copy(freeUsed = counted) }
+        }
+    }
+
+    /** Fresh install on a phone whose media index doesn't read the tag: look inside the files once. */
+    private fun lookInsideFiles() {
+        if (!fileLookRunning.compareAndSet(false, true)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val found = runCatching { Stamps.fromFiles(ctx, System.currentTimeMillis() + 120_000L) }.getOrNull()
+                    ?: return@launch
+                prefs.stampScanDone = true
+                if (found.isNotEmpty()) {
+                    applyStamps(found)
+                    refresh()
+                }
+            } finally {
+                fileLookRunning.set(false)
+            }
         }
     }
 
@@ -780,6 +857,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.unmark(pr.newKey)
         prefs.totalSaved = (prefs.totalSaved - pr.gained).coerceAtLeast(0)
         prefs.addUsed(pr.countedTier, -pr.originalSize)
+        saveVault()
     }
 
     private fun runCompress(items: List<MediaFile>) {
@@ -847,6 +925,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         saved += gained
                         prefs.totalSaved = prefs.totalSaved + gained
                         prefs.addUsed(tier, item.size)
+                        if (tier == Tier.FREE && results.size % 10 == 0) saveVault()
                     }
                     val snapshot = results.toList()
                     val savedNow = saved
@@ -863,6 +942,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } finally {
+                if (tier == Tier.FREE) saveVault()
                 val cancelled = !isActive
                 val snapshot = results.toList()
                 val savedNow = saved
@@ -919,12 +999,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 throw SkipException("Not enough free space (${need.readableSize()} needed)", permanent = false)
             }
 
+            // Tag inside the new file, so it is recognised after a reinstall (see Stamps)
+            val stamp = if (item.kind == Kind.PDF) null else Stamps.newId(item.size, counted = tier.limitBytes != null)
             var madeHeic = false
             when (item.kind) {
                 Kind.IMAGE -> {
                     if (heicEligible) {
                         madeHeic = try {
-                            ImageCompressor.compressHeic(ctx, item, readUri, quality, heicTmp)
+                            ImageCompressor.compressHeic(ctx, item, readUri, quality, heicTmp, stamp)
                         } catch (e: SkipException) {
                             throw e
                         } catch (e: Exception) {
@@ -936,10 +1018,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             // We didn't ask to modify this original, so leave it untouched
                             throw SkipException("Couldn't convert this photo, original kept", permanent = false)
                         }
-                        ImageCompressor.compress(ctx, item, readUri, quality, tmp)
+                        ImageCompressor.compress(ctx, item, readUri, quality, tmp, stamp)
                     }
                 }
-                Kind.VIDEO -> VideoCompressor.compress(ctx, item, readUri, quality, tmp, onProgress)
+                Kind.VIDEO -> VideoCompressor.compress(ctx, item, readUri, quality, tmp, onProgress, stamp)
                 Kind.PDF -> PdfCompressor.compress(ctx, item, quality, tmp, onProgress)
             }
             val out = if (madeHeic) heicTmp else tmp

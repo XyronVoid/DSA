@@ -10,6 +10,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4LocationData
 import androidx.media3.container.Mp4TimestampData
+import androidx.media3.container.XmpData
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EncoderUtil
@@ -22,6 +23,7 @@ import androidx.media3.transformer.VideoEncoderSettings
 import com.spacebachao.app.data.MediaFile
 import com.spacebachao.app.data.Quality
 import com.spacebachao.app.data.SkipException
+import com.spacebachao.app.data.Stamps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -62,6 +64,7 @@ object VideoCompressor {
         quality: Quality,
         out: File,
         onProgress: (Float) -> Unit,
+        stamp: String? = null,
     ) {
         val probe = withContext(Dispatchers.IO) { probe(context, readUri) }
         if (!probe.hasVideo) throw SkipException("No video track in this file")
@@ -108,6 +111,11 @@ object VideoCompressor {
                         if (lat != null && lon != null) {
                             entries.removeAll { it is Mp4LocationData }
                             entries.add(Mp4LocationData(lat, lon))
+                        }
+                        // Tag: "compressed by Storage Compressor" (see Stamps)
+                        if (stamp != null) {
+                            entries.removeAll { it is XmpData }
+                            entries.add(XmpData(Stamps.xmp(stamp).toByteArray(Charsets.UTF_8)))
                         }
                     }
                     .build()

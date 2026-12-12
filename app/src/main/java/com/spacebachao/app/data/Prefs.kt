@@ -89,6 +89,11 @@ class Prefs(context: Context) {
             .apply()
     }
 
+    /** Looked inside the phone's files once for tags from an earlier install (fresh installs only). */
+    var stampScanDone: Boolean
+        get() = sp.getBoolean("stampScanDone", false)
+        set(value) = sp.edit().putBoolean("stampScanDone", value).apply()
+
     /** Total bytes saved since install. */
     var totalSaved: Long
         get() = sp.getLong("totalSaved", 0L)

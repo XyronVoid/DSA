@@ -23,8 +23,8 @@ android {
         applicationId = "com.spacebachao.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.5.0"
+        versionCode = 21
+        versionName = "2.6.0"
         // Test builds unlock Pro for the developer. Always false in the Play Store build.
         buildConfigField("boolean", "DEV_PRO", "false")
         // "Please turn on the internet" before compressing (free users). Off in the Play build until ads are added.
@@ -169,4 +169,7 @@ dependencies {
 
     // Pro unlock (Google Play payments go through the Play Store app)
     implementation("com.android.billingclient:billing:8.0.0")
+
+    // Free-plan usage that survives uninstall + reinstall (kept by Google Play services on the phone)
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
 }

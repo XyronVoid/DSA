@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import androidx.heifwriter.HeifWriter
 import com.spacebachao.app.data.MediaFile
+import com.spacebachao.app.data.Stamps
 import com.spacebachao.app.data.Quality
 import com.spacebachao.app.data.SkipException
 import java.io.File
@@ -76,7 +77,7 @@ object ImageCompressor {
      * @param readUri used to read the original (with location, if permission was given)
      * @param out the compressed JPEG is written here
      */
-    fun compress(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File) {
+    fun compress(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File, stamp: String? = null) {
         val (srcExif, bitmap) = prepare(context, file, readUri, quality.maxLongSide)
         try {
             FileOutputStream(out).use { os ->
@@ -96,6 +97,8 @@ object ImageCompressor {
         // Lock the date: add the time-zone offset if the camera didn't write one,
         // so Android can't guess a wrong date when it re-reads the file.
         lockDate(dstExif, file.dateTakenMs)
+        // Tag: "compressed by Storage Compressor" (see Stamps)
+        if (stamp != null) dstExif.setAttribute(ExifInterface.TAG_XMP, Stamps.xmp(stamp))
         dstExif.saveAttributes()
     }
 
@@ -115,7 +118,7 @@ object ImageCompressor {
      * Date, location and camera info are kept. Returns false if this photo should stay JPEG
      * (e.g. mirrored orientation), so the caller can fall back.
      */
-    fun compressHeic(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File): Boolean {
+    fun compressHeic(context: Context, file: MediaFile, readUri: Uri, quality: Quality, out: File, stamp: String? = null): Boolean {
         if (!heicSupported) return false
         val (srcExif, bitmap) = prepare(context, file, readUri, quality.maxLongSide)
         try {
@@ -126,7 +129,7 @@ object ImageCompressor {
                 ExifInterface.ORIENTATION_ROTATE_270 -> 270
                 else -> return false // mirrored photos stay JPEG
             }
-            val exifBlock = buildExifBlock(context, srcExif, file.dateTakenMs)
+            val exifBlock = buildExifBlock(context, srcExif, file.dateTakenMs, stamp)
             val writer = HeifWriter.Builder(out.absolutePath, bitmap.width, bitmap.height, HeifWriter.INPUT_MODE_BITMAP)
                 .setQuality(quality.heicQuality)
                 .setRotation(rotation)
@@ -206,7 +209,7 @@ object ImageCompressor {
      * EXIF block for HEIC ("Exif\0\0" + TIFF data). Built by writing the tags into a tiny
      * JPEG with ExifInterface and cutting out its EXIF segment.
      */
-    private fun buildExifBlock(context: Context, src: ExifInterface, takenMs: Long): ByteArray? {
+    private fun buildExifBlock(context: Context, src: ExifInterface, takenMs: Long, stamp: String?): ByteArray? {
         val tmp = File(context.cacheDir, "work_exif_${System.nanoTime()}.jpg")
         return try {
             val dot = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
@@ -217,6 +220,7 @@ object ImageCompressor {
             lockDate(e, takenMs)
             // Rotation is stored in the HEIC itself
             e.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+            if (stamp != null) e.setAttribute(ExifInterface.TAG_XMP, Stamps.xmp(stamp))
             e.saveAttributes()
             exifSegment(tmp.readBytes())
         } catch (e: Exception) {

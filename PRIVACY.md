@@ -19,13 +19,18 @@ Storage Compressor ("the app", formerly "Space Bachao") compresses photos, video
 
 All processing happens on your device. Original files that are replaced are kept in the app's private "Bin" on your phone for the period you choose (or not at all if you turn the Bin off), so you can restore them. You can empty the Bin at any time.
 
+## Free plan limit
+The free plan compresses up to 10 GB. So that this limit can't be reset by uninstalling and installing the app again:
+- Each compressed photo or video carries a small tag inside the file that says it was compressed by Storage Compressor, with the original file size. The tag contains no personal information.
+- The amount compressed on the free plan (one number) is also kept by Google Play services on your phone (Block Store). It is not uploaded by the app.
+
 ## Payments
 The yearly Pro subscription is handled entirely by **Google Play**. You can cancel Pro at any time in Google Play. The app never sees your payment details. Google's privacy policy applies to the payment: https://policies.google.com/privacy
 
 Coupon codes are checked on your phone. Nothing is sent anywhere when you enter one.
 
 ## Data deletion
-The app stores only its own settings and the Bin on your phone. Uninstalling the app deletes all of it.
+The app stores its own settings and the Bin on your phone; uninstalling the app deletes them. The free-plan usage number kept by Google Play services and the tags inside compressed files stay, so the free limit continues after a reinstall.
 
 ## Children
 The app is not directed at children under 13 and does not knowingly collect any data from anyone.
