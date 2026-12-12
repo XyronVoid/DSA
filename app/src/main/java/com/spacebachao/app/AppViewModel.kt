@@ -53,6 +53,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -74,6 +75,8 @@ data class JobState(
     val mode: Mode = Mode.REPLACE,
     val binUsed: Boolean = false,
     val totals: Map<Kind, Int> = emptyMap(),
+    /** Free plan: the internet was turned off, waiting before the next file. */
+    val waitingForNet: Boolean = false,
     /** Stopped because the plan's limit ran out. */
     val limitReached: Boolean = false,
     /** The plan whose limit ran out. */
@@ -120,6 +123,8 @@ data class UiState(
     val online: Boolean = true,
     /** "Please turn on the internet" is showing (free users, before compressing). */
     val netPrompt: Boolean = false,
+    /** Free plan: a batch just finished, show the full-screen ad (natural break). */
+    val adAfterJob: Boolean = false,
     /** This copy of the app was modified by someone else: paid plans are off. */
     val tampered: Boolean = false,
     val storageFree: Long = 0,
@@ -729,23 +734,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(paywall = Paywall(reason, fit, highlight = Tier.PRO)) }
             return
         }
-        // Free plan: ask for internet first (a short ad will be shown there). "Not now" still compresses.
-        if (!skipNetCheck && BuildConfig.NET_PROMPT && s.tier == Tier.FREE && !s.online) {
+        // Free plan: it is paid for by ads, so the internet must be on while compressing
+        if (!skipNetCheck && s.tier == Tier.FREE && !s.online) {
             _state.update { it.copy(netPrompt = true) }
             return
         }
         launchCompress(items)
     }
 
-    /** From the internet dialog: "Continue" (connected) or "Not now". */
+    /** The internet dialog saw a connection: start (checks again, in case it dropped). */
     fun continueAfterNetPrompt() {
         _state.update { it.copy(netPrompt = false) }
-        startCompress(skipNetCheck = true)
+        startCompress()
     }
 
     fun dismissNetPrompt() = _state.update { it.copy(netPrompt = false) }
 
-    // ---------- Internet on/off (only needs ACCESS_NETWORK_STATE; the app itself has no internet permission) ----------
+    fun netPromptGetPro() {
+        _state.update { it.copy(netPrompt = false) }
+        openPro("Pro has no ads and works without internet.", highlight = Tier.PRO)
+    }
+
+    /** The full-screen ad after a batch was shown (or there was none to show). */
+    fun adShown() = _state.update { it.copy(adAfterJob = false) }
+
+    /** HEIC copies: the ad waits until Android's "delete originals?" popup is answered. */
+    @Volatile
+    private var adAfterDeletePopup = false
+
+    // ---------- Internet on/off (free plan: needed for ads) ----------
 
     private val connectivity: ConnectivityManager? = ctx.getSystemService(ConnectivityManager::class.java)
 
@@ -811,7 +828,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** User answered "Allow Storage Compressor to delete these originals?" */
     fun onDeleteRequestResult(granted: Boolean) {
-        _state.update { it.copy(deleteRequest = null) }
+        val ad = adAfterDeletePopup
+        adAfterDeletePopup = false
+        _state.update { it.copy(deleteRequest = null, adAfterJob = it.adAfterJob || ad) }
         val list = synchronized(pendingReplaces) { pendingReplaces.toList().also { pendingReplaces.clear() } }
         if (list.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
@@ -890,6 +909,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for ((i, item) in items.withIndex()) {
                     ensureActive()
+                    // Free plan: internet turned off mid-batch. Pause before the next file, go on when it's back.
+                    if (tier == Tier.FREE && !_state.value.online) {
+                        _state.update { st -> st.copy(job = st.job?.copy(waitingForNet = true)) }
+                        _state.first { it.online }
+                        _state.update { st -> st.copy(job = st.job?.copy(waitingForNet = false)) }
+                    }
                     if (limit != null && prefs.usedFor(tier) + item.size > limit) {
                         limitHit = true
                         break
@@ -950,6 +975,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     st.copy(
                         job = st.job?.copy(
                             running = false,
+                            waitingForNet = false,
                             cancelled = cancelled,
                             savedSoFar = savedNow,
                             results = snapshot,
@@ -961,9 +987,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 val toDelete = synchronized(pendingReplaces) { pendingReplaces.map { it.originalUri } }
+                // Free plan: one full-screen ad once the batch is done (after Android's delete popup, if any)
+                val showAd = tier == Tier.FREE && !cancelled && snapshot.any { it.status == ItemStatus.SAVED }
                 if (toDelete.isNotEmpty()) {
                     // One system popup: "Allow Storage Compressor to delete these photos?"
+                    adAfterDeletePopup = showAd
                     _state.update { it.copy(deleteRequest = toDelete) }
+                } else if (showAd) {
+                    _state.update { it.copy(adAfterJob = true) }
                 }
                 refresh()
             }

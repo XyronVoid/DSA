@@ -2,8 +2,8 @@
 
 (Formerly "Space Bachao". Package name stays `com.spacebachao.app`.)
 
-Offline Android app that compresses photos, videos and scanned PDFs on the phone to free up storage.
-100% secure: the app has no INTERNET permission, so files never leave the phone.
+Android app that compresses photos, videos and scanned PDFs on the phone to free up storage.
+Files never leave the phone. Free plan: ads (AdMob), internet needed while compressing. Pro: no ads, works offline.
 
 | Type | How | Typical saving |
 |---|---|---|
@@ -15,7 +15,9 @@ Offline Android app that compresses photos, videos and scanned PDFs on the phone
 - **Keep both** mode: smaller copy in `Pictures/StorageCompressor`, `Movies/StorageCompressor` or `Download/StorageCompressor`.
 - **Size preview:** the Compress panel shows the size now and after (`engine/Estimator.kt`: sample photos are really encoded from 4 crops, videos use bitrate × length, PDFs render 1–2 pages). 
 - **Storage card** (`ui/StorageRing.kt`): used/free with a bar; swipe for a donut of photos, videos, system and "Apps & other" (no Usage access permission).
-- **Opening animation** (`ui/Splash.kt`) and a "please turn on the internet" request before compressing on the free plan (`ui/NetPrompt.kt`, test builds only until ads are added: `NET_PROMPT`).
+- **Opening animation** (`ui/Splash.kt`).
+- **Ads, free plan only** (`ads/Ads.kt`, `ui/AdBanner.kt`): banner on Home and on the Compressing screen, one full-screen ad after a batch (never on a button tap), EU/UK consent form. IDs in `gradle.properties` (empty = Google test ads; test builds always use test ads).
+- **Internet required on the free plan** (`ui/NetPrompt.kt`): "Internet connection needed" before compressing (continues by itself once connected, or Go Pro); if the internet goes off mid-batch the batch pauses and continues when it's back.
 - **Smart picks** (`ui/SmartPicks.kt`): one-tap groups (big videos, screenshots, WhatsApp media, photos over a year old). **Duplicates** (`data/Duplicates.kt`, `ui/DuplicatesScreen.kt`): exact copies found by size + SHA-1 fingerprint, extra copies moved to the system trash (Android 11+).
 - **Compress panel**: quality slider (10–95%, every plan) with **Per file** levels and "Apply to all", size now → after, Replace/Keep both. While picking files it shrinks to a pill at the side; back (or swipe down) makes it small first.
 - **Quick guide**: Teji-style tour that dims the screen and explains each real button (`ui/Tour.kt`), on first launch and from Settings.

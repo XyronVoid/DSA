@@ -1,5 +1,9 @@
 package com.spacebachao.app.ui
 
+import android.content.Context
+import android.content.ContextWrapper
+import com.spacebachao.app.ads.Ads
+import com.spacebachao.app.data.Tier
 import android.app.Activity
 import android.os.Build
 import android.provider.MediaStore
@@ -50,6 +54,21 @@ fun AppRoot(vm: AppViewModel) {
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris -> vm.addPdfs(uris) }
+
+    // Free plan: start ads after the logo animation (asks for consent first where the law needs it)
+    LaunchedEffect(state.tier, splashDone) {
+        if (state.tier == Tier.FREE && splashDone) context.findActivity()?.let { Ads.start(it) }
+    }
+    // Free plan: have the full-screen ad ready before the batch ends
+    LaunchedEffect(state.selected.isNotEmpty(), state.tier) {
+        if (state.tier == Tier.FREE && state.selected.isNotEmpty()) Ads.preload(context)
+    }
+    // Free plan: one full-screen ad after a batch is done
+    LaunchedEffect(state.adAfterJob) {
+        if (!state.adAfterJob) return@LaunchedEffect
+        val activity = context.findActivity()
+        if (activity == null || state.tier != Tier.FREE) vm.adShown() else Ads.showAfterBatch(activity) { vm.adShown() }
+    }
 
     // Android 11+: the system "Allow this app to modify these files?" popup
     LaunchedEffect(state.writeRequest) {
@@ -112,6 +131,7 @@ fun AppRoot(vm: AppViewModel) {
                     onDone = vm::dismissJob,
                     onEmptyBin = vm::emptyBin,
                     onGetPro = { vm.openPro() },
+                    showAds = state.tier == Tier.FREE && state.online,
                 )
                 screen == Screen.BIN -> BinScreen(state, vm, onBack = { screen = Screen.HOME })
                 screen == Screen.SETTINGS -> SettingsScreen(state, vm, onBack = { screen = Screen.HOME })
@@ -126,10 +146,21 @@ fun AppRoot(vm: AppViewModel) {
                 )
             }
             if (state.netPrompt) {
-                NetPromptDialog(online = state.online, onContinue = vm::continueAfterNetPrompt, onDismiss = vm::dismissNetPrompt)
+                NetPromptDialog(
+                    online = state.online,
+                    onContinue = vm::continueAfterNetPrompt,
+                    onGetPro = vm::netPromptGetPro,
+                    onDismiss = vm::dismissNetPrompt,
+                )
             }
             if (!splashDone) LogoSplash(onDone = { splashDone = true })
           }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

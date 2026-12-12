@@ -12,16 +12,12 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
-    <!-- Only to know if Wi-Fi or mobile data is on (no internet access for the app itself) -->
+    <!-- Free plan: ads. Photos, videos and PDFs are never uploaded: compression happens on the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To know if Wi-Fi or mobile data is on -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keep photo/video location info (GPS) after compression -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
-
-    <!-- TRUST: the app has NO internet permission, so files can never leave the phone.
-         Even if a library adds it, it is removed here. Payments go through the Play Store app. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
 
     <application
         android:allowBackup="false"
@@ -34,6 +30,18 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SpaceBachao"
         tools:targetApi="35">
+
+        <!-- AdMob app ID (gradle.properties: admobAppId; Google's test ID until set) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <!-- Start the ads SDK and load ads off the main thread -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"

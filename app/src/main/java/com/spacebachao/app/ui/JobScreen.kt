@@ -1,5 +1,9 @@
 package com.spacebachao.app.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +69,7 @@ fun JobScreen(
     onDone: () -> Unit,
     onEmptyBin: () -> Unit,
     onGetPro: () -> Unit,
+    showAds: Boolean = false,
 ) {
     // Keep the screen on while working
     val view = LocalView.current
@@ -72,7 +77,7 @@ fun JobScreen(
         view.keepScreenOn = job.running
         onDispose { view.keepScreenOn = false }
     }
-    if (job.running) RunningView(job, onCancel) else ResultView(job, binDays, binSize, onDone, onEmptyBin, onGetPro)
+    if (job.running) RunningView(job, onCancel, showAds) else ResultView(job, binDays, binSize, onDone, onEmptyBin, onGetPro)
 }
 
 @Composable
@@ -96,16 +101,22 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun RunningView(job: JobState, onCancel: () -> Unit) {
+private fun RunningView(job: JobState, onCancel: () -> Unit, showAds: Boolean) {
     val p = LocalPalette.current
+    Column(Modifier.fillMaxSize()) {
     Column(
         Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
+            .weight(1f)
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .then(if (showAds) Modifier else Modifier.navigationBarsPadding())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        if (job.waitingForNet) {
+            NetPausedCard()
+        } else {
         Text(
             "Compressing ${job.currentKind.label.lowercase()} ${job.index + 1} of ${job.total}",
             style = MaterialTheme.typography.titleLarge,
@@ -137,6 +148,7 @@ private fun RunningView(job: JobState, onCancel: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        }
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             StatTile("Done", "${job.doneCount}", Modifier.weight(1f))
@@ -163,6 +175,53 @@ private fun RunningView(job: JobState, onCancel: () -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
         GlassButton("Stop", onCancel, Modifier.width(160.dp), textColor = p.red)
+    }
+    // Free plan: banner at the very bottom, well away from the Stop button
+    if (showAds && !job.waitingForNet) AdBanner()
+    }
+}
+
+/** Free plan: the internet was turned off during a batch. Goes on by itself when it's back. */
+@Composable
+private fun NetPausedCard() {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .glass(p, RoundedCornerShape(28.dp), strong = true)
+            .padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(p.orange.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = p.orange, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "Paused: internet is off",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = p.label,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "The free plan is supported by ads and needs Wi-Fi or mobile data while compressing. " +
+                "It continues by itself as soon as you're back online.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.secondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(12.dp))
+        ConnectionChip(false)
+        Spacer(Modifier.height(16.dp))
+        GlossyButton("Turn on internet", { openInternetPanel(context) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.Wifi)
     }
 }
 

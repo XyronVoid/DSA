@@ -5,9 +5,15 @@ _Last updated: 12 December 2026_
 Storage Compressor ("the app", formerly "Space Bachao") compresses photos, videos and PDF files on your Android phone to free up storage space.
 
 ## The short version
-- **Your files never leave your phone.** The app does not have the Android INTERNET permission, so it cannot upload or send anything.
-- We do **not** collect, store, sell or share any personal data.
-- There are no ads, no analytics and no tracking.
+- **Your files never leave your phone.** Photos, videos and PDFs are compressed on the phone and are never uploaded.
+- We do **not** collect, store or sell any personal data ourselves.
+- The **free plan shows ads** (Google AdMob) and needs an internet connection while compressing. **Pro has no ads** and works offline.
+- No analytics and no tracking by the app itself.
+
+## Ads (free plan)
+The free plan is paid for by ads from Google AdMob: a banner at the bottom of the screen and one full-screen ad after a batch has finished. To show and measure ads, the Google Mobile Ads SDK collects some data from your device, such as your IP address, the Android advertising ID, app interactions and diagnostics, and shares it with Google. In the EU, the UK and other places where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in Android Settings › Privacy › Ads. Learn more in Google's policy: https://policies.google.com/technologies/partner-sites
+
+Pro users never see ads; the ads SDK is not started for them.
 
 ## What the app accesses and why
 | Access | Why |
@@ -16,6 +22,7 @@ Storage Compressor ("the app", formerly "Space Bachao") compresses photos, video
 | Photo/video location (ACCESS_MEDIA_LOCATION) | So that location information inside your photos and videos is kept after compression and is not lost. |
 | Permission to modify files (Android system popup) | To replace a file with its smaller version, only after you confirm. |
 | PDF files you pick | Only the PDFs you choose yourself, to compress them. |
+| Internet (INTERNET, ACCESS_NETWORK_STATE) | Free plan only: to show ads, and to know whether Wi-Fi or mobile data is on. Your files are never sent anywhere. |
 
 All processing happens on your device. Original files that are replaced are kept in the app's private "Bin" on your phone for the period you choose (or not at all if you turn the Bin off), so you can restore them. You can empty the Bin at any time.
 

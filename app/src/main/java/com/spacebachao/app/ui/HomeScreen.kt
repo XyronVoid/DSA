@@ -1,5 +1,7 @@
 package com.spacebachao.app.ui
 
+import com.spacebachao.app.ads.Ads
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -118,6 +120,8 @@ fun HomeScreen(
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val hasSelection = state.selected.isNotEmpty()
     val list = state.listFor(state.tab)
+    // Free plan: banner at the bottom while nothing is selected (the Compress panel uses that space)
+    val adsReady by Ads.ready.collectAsState()
     val allSelected = list.isNotEmpty() && list.all { it.key in state.selected }
 
     // ----- Drag to select (long-press, then slide like a gallery app) -----
@@ -138,6 +142,7 @@ fun HomeScreen(
     // ----- Quick guide (tour of the buttons) -----
     val tourTargets = remember { TourTargets() }
     var tourOn by remember { mutableStateOf(false) }
+    val showBanner = state.tier == Tier.FREE && adsReady && state.online && !hasSelection && !tourOn
     var tourSelected by remember { mutableStateOf(false) }
     LaunchedEffect(state.showGuide) {
         if (state.showGuide) {
@@ -196,6 +201,7 @@ fun HomeScreen(
                 bottom = bottom + when {
                     hasSelection && panelOpen -> 440.dp
                     hasSelection -> 96.dp
+                    showBanner -> 96.dp
                     else -> 28.dp
                 },
             ),
@@ -380,6 +386,9 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.BottomEnd),
         ) {
             MiniPanel(state, onOpen = { panelOpen = true })
+        }
+        if (showBanner) {
+            AdBanner(Modifier.align(Alignment.BottomCenter))
         }
         if (perFileOpen && hasSelection) {
             PerFileQualitySheet(state, vm, onDismiss = { perFileOpen = false })

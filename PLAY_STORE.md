@@ -8,7 +8,7 @@ Everything you need to copy-paste into Play Console.
 - **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.6.0 (versionCode 21). Every new upload needs a higher versionCode.
+- **Version:** 2.7.0 (versionCode 22). Every new upload needs a higher versionCode.
 
 ---
 
@@ -24,7 +24,8 @@ Free up phone space. Shrink photos & videos on your phone, quality looks the sam
 Phone full again? Storage Compressor shrinks your photos, videos and scanned PDFs right on your phone, so you get gigabytes back without deleting a single memory.
 
 ★ 100% SECURE & PRIVATE
-Storage Compressor has no internet permission at all, so your photos and videos never leave your phone. No uploads, no cloud, no ads, no tracking.
+Everything is compressed on your phone, so your photos and videos never leave it. No uploads, no cloud.
+The free plan is supported by ads and needs internet while compressing. Pro has no ads and works fully offline.
 
 ★ SAME QUALITY, LESS SPACE
 • Photos: saved as HEIC at the same resolution, usually around half the size
@@ -110,7 +111,15 @@ Two ways, use both:
 
 **Privacy policy:** the URL above.
 
-**Ads:** No, the app does not contain ads.
+**Ads:** **Yes, my app contains ads** (free plan: AdMob banner + one full-screen ad after a batch).
+
+**Before publishing, put your real AdMob IDs in `gradle.properties`** (empty = Google's test ads, which earn nothing):
+1. admob.google.com › Apps › Add app › Android › "Yes, it's listed on Google Play" (or add it before listing) › copy the **App ID** (`ca-app-pub-…~…`) into `admobAppId`.
+2. Ad units › Add › **Banner** › copy its ID into `admobBannerId`.
+3. Ad units › Add › **Interstitial** › copy its ID into `admobInterstitialId`.
+4. Privacy & messaging › **GDPR** message › create and publish it (the consent form for EU/UK users; the app already shows it when needed).
+5. Add an `app-ads.txt` file on your developer website (AdMob › Apps › app-ads.txt shows the exact line) and put that website in Play Console › Store settings.
+6. Test builds always use Google's test ads. Never tap your own real ads.
 
 **App access:** All functionality is available without login. (Reviewers can test Pro with the coupon code: give Google the tester code in the "App access" instructions, or use a license tester account.)
 
@@ -119,14 +128,22 @@ Two ways, use both:
 **Target audience:** 18+ (or 13+). Not designed for children.
 
 **Data safety:**
-- Does your app collect or share any of the required user data types? → **No**
-- Reason: all processing is on-device and the app has no internet permission. (Purchases are processed by Google Play, which Google covers.)
+- Does your app collect or share any of the required user data types? → **Yes** (only through the Google Mobile Ads SDK on the free plan)
+- Is all collected data encrypted in transit? → **Yes**
+- Can users request deletion? → They can reset/delete the advertising ID in Android Settings.
+- Data types (Collected **and** Shared, purpose **Advertising or marketing**, **Analytics** and **Fraud prevention, security, and compliance**, processed ephemerally: No, required: No for Pro users):
+  - **Location › Approximate location** (from IP address)
+  - **Device or other IDs** (advertising ID, app set ID)
+  - **App activity › App interactions** (ad taps and views)
+  - **App info and performance › Crash logs, Diagnostics**
+- Photos, videos and files: **not collected** (all compression is on-device).
+- Reference: Google's own guide, developers.google.com/admob/android/privacy/play-data-disclosure
 
 **Photo and Video Permissions declaration** (READ_MEDIA_IMAGES / READ_MEDIA_VIDEO):
 - Core use case: **Device storage management / compression of the user's photos and videos**
 - Text to paste:
 
-> Storage Compressor is a storage-saving app. Its core and only function is to scan the user's photo and video library, show the largest files, and compress them in place to free storage space, keeping the original in an in-app Bin for restore. This requires persistent, broad access to all photos and videos on the device: the app needs to list and sort the whole library by size, read each file to re-encode it, and write the smaller version back to the same file (with the user's confirmation through MediaStore.createWriteRequest). The Android Photo Picker is not sufficient because it gives temporary, read-only copies of user-selected items: the app could neither find the largest files across the library nor replace the original files to actually free up space. All processing happens on-device; the app has no INTERNET permission and no data leaves the device.
+> Storage Compressor is a storage-saving app. Its core and only function is to scan the user's photo and video library, show the largest files, and compress them in place to free storage space, keeping the original in an in-app Bin for restore. This requires persistent, broad access to all photos and videos on the device: the app needs to list and sort the whole library by size, read each file to re-encode it, and write the smaller version back to the same file (with the user's confirmation through MediaStore.createWriteRequest). The Android Photo Picker is not sufficient because it gives temporary, read-only copies of user-selected items: the app could neither find the largest files across the library nor replace the original files to actually free up space. All processing happens on-device; photos and videos are never uploaded (the only network use is ads on the free plan).
 
 - Attach a short screen recording (30–60 s): open app → Photos list sorted by size → select → Compress → Result → gallery shows same photo.
 

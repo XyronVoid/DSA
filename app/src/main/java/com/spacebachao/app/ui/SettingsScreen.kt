@@ -97,8 +97,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     when {
                         state.tampered -> "Paid plans work only in the original app from Google Play"
                         state.devBuild -> "Developer build · previewing ${state.tier.label}"
-                        state.tier != Tier.FREE -> "No limits. Thank you for supporting!"
-                        else -> "Pro removes the ${com.spacebachao.app.data.FREE_LIMIT_BYTES.wholeGb()} limit"
+                        state.tier != Tier.FREE -> "No limits, no ads. Thank you for supporting!"
+                        else -> "Pro: no ads, no ${com.spacebachao.app.data.FREE_LIMIT_BYTES.wholeGb()} limit, works offline"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = p.secondary,
