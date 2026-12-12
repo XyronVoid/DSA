@@ -261,8 +261,15 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         val left = s.left
         if (left != null && items.sumOf { it.size } > left) {
             if (!onlyWhatFits) return
-            var budget = left
-            items = items.filter { f -> (f.size <= budget).also { if (it) budget -= f.size } }
+            var budget: Long = left
+            val fit = ArrayList<MediaFile>()
+            for (f in items) {
+                if (f.size <= budget) {
+                    fit += f
+                    budget -= f.size
+                }
+            }
+            items = fit
             if (items.isEmpty()) return
         }
         val quality = s.quality
