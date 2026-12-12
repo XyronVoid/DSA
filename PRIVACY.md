@@ -11,7 +11,7 @@ Storage Compressor ("the app", formerly "Space Bachao") compresses photos, video
 - No analytics and no tracking by the app itself.
 
 ## Ads (free plan)
-The free plan is paid for by ads from Google AdMob: a banner at the bottom of the screen and one full-screen ad after a batch has finished. To show and measure ads, the Google Mobile Ads SDK collects some data from your device, such as your IP address, the Android advertising ID, app interactions and diagnostics, and shares it with Google. In the EU, the UK and other places where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in Android Settings › Privacy › Ads. Learn more in Google's policy: https://policies.google.com/technologies/partner-sites
+The free plan is paid for by ads from Google AdMob: a banner at the bottom of the screen, one full-screen ad after a batch has finished, and, only if you choose to watch one, a rewarded ad that adds 1 GB of free space. To show and measure ads, the Google Mobile Ads SDK collects some data from your device, such as your IP address, the Android advertising ID, app interactions and diagnostics, and shares it with Google. In the EU, the UK and other places where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in Android Settings › Privacy › Ads. Learn more in Google's policy: https://policies.google.com/technologies/partner-sites
 
 Pro users never see ads; the ads SDK is not started for them.
 
@@ -30,6 +30,12 @@ All processing happens on your device. Original files that are replaced are kept
 The free plan compresses up to 10 GB. So that this limit can't be reset by uninstalling and installing the app again:
 - Each compressed photo or video carries a small tag inside the file that says it was compressed by Storage Compressor, with the original file size. The tag contains no personal information.
 - The amount compressed on the free plan (one number) is also kept by Google Play services on your phone (Block Store). It is not uploaded by the app.
+
+## Compress & share
+When you share photos, videos or PDFs to "Compress & share" from another app, the app reads them only to make smaller copies. The copies are kept in the app's temporary storage on your phone until you share again, and are passed on only to the app you choose in Android's share sheet. Your originals are not changed and nothing is uploaded. "Remove location" (on by default) leaves the location out of the copies.
+
+## Ratings
+After the app has clearly helped, it may ask Google Play to show its rating popup. Google decides whether it appears; the app never sees your rating.
 
 ## Payments
 The yearly Pro subscription is handled entirely by **Google Play**. You can cancel Pro at any time in Google Play. The app never sees your payment details. Google's privacy policy applies to the payment: https://policies.google.com/privacy

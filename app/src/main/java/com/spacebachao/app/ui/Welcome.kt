@@ -7,6 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,26 +141,33 @@ fun WelcomeScreen(
 @Composable
 private fun Slide(art: @Composable () -> Unit, title: String, body: String) {
     val p = LocalPalette.current
+    // Centred on tall screens, scrolls on short ones
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val artHeight = if (maxHeight < 560.dp) 150.dp else 220.dp
     Column(
         Modifier
-            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight)
             .padding(top = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) { art() }
+        Box(Modifier.fillMaxWidth().height(artHeight), contentAlignment = Alignment.Center) { art() }
         Spacer(Modifier.height(28.dp))
         Text(title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = p.label)
         Spacer(Modifier.height(12.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge, color = p.secondary)
+    }
     }
 }
 
 @Composable
 private fun PermissionPage(deniedForever: Boolean) {
     val p = LocalPalette.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
         Modifier
-            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight)
             .padding(top = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -185,6 +196,7 @@ private fun PermissionPage(deniedForever: Boolean) {
             style = MaterialTheme.typography.bodySmall,
             color = if (deniedForever) p.orange else p.tertiary,
         )
+    }
     }
 }
 

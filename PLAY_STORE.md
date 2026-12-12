@@ -5,10 +5,10 @@ Everything you need to copy-paste into Play Console.
 ---
 
 ## 1. Upload file
-- **File:** `StorageCompressor-2.0.0-signed.aab` (signed with your upload key)
+- **File:** `StorageCompressor-3.0.0-signed.aab` (signed with your upload key)
 - When Play Console asks about app signing, choose **"Use Google-generated key" (Play App Signing)**. Your `spacebachao-upload.jks` stays as the *upload* key.
 - **Package name:** `com.spacebachao.app` (can never change, users never see it)
-- **Version:** 2.7.0 (versionCode 22). Every new upload needs a higher versionCode.
+- **Version:** 3.0.0 (versionCode 30). Every new upload needs a higher versionCode.
 
 ---
 
@@ -18,48 +18,47 @@ Everything you need to copy-paste into Play Console.
 Storage Compressor: Free Space
 
 **Short description (max 80):**
-Free up phone space. Shrink photos & videos on your phone, quality looks the same.
+Shrink photos & videos on your phone. Same quality, gigabytes of space back.
 
 **Full description:**
 Phone full again? Storage Compressor shrinks your photos, videos and scanned PDFs right on your phone, so you get gigabytes back without deleting a single memory.
 
-★ 100% SECURE & PRIVATE
-Everything is compressed on your phone, so your photos and videos never leave it. No uploads, no cloud.
-The free plan is supported by ads and needs internet while compressing. Pro has no ads and works fully offline.
+★ FREE UP GIGABYTES IN ONE TAP
+The app shows how much space your photos and videos can give back. Tap "Select the biggest wins" and compress the files that free the most space first.
 
-★ SAME QUALITY, LESS SPACE
-• Photos: saved as HEIC at the same resolution, usually around half the size
-• Videos: modern H.265 compression with your phone's hardware encoder
+★ SAME QUALITY, MUCH LESS SPACE
+• Photos: saved as modern HEIC, the format new phones use
+• Videos: H.265 compression with your phone's own hardware encoder
 • Scanned PDFs: rebuilt as clean, much smaller pages
+Move the quality slider (or give one file its own level) and see the size before and after, before anything changes.
+
+★ SEE THE QUALITY FOR YOURSELF
+After compressing, tap Compare on any photo: drag the line between before and after, and zoom right in.
+
+★ COMPRESS & SHARE
+Sending a big video on WhatsApp or by email? Share it to "Compress & share" from any app and send a small copy instead. Your original stays untouched, and the location can be removed from the copy.
+
+★ 100% ON YOUR PHONE
+Everything is compressed on your phone. Your photos and videos are never uploaded, no cloud, no account.
 
 ★ YOUR GALLERY STAYS IN ORDER
-Dates, locations and camera details are kept, so your photos stay in the same place in your gallery.
+Dates, locations and camera details are kept, so every photo stays in the same place in your gallery.
 
 ★ SAFE BY DESIGN
-• Originals are kept in the Bin, restore any file with one tap
+• Originals wait in the Bin: preview, restore in one tap, or free up the space
 • Files that wouldn't save much are left untouched
-• Motion photos and portrait photos are skipped so their effects never break
+• Motion and portrait photos are skipped so their effects never break
 • Nothing is compressed twice
 
-★ BIGGEST FILES FIRST
-See exactly which photos and videos eat your space, select them and tap Compress. Track how many are done and how many are left.
+★ SMART PICKS & DUPLICATES
+One tap selects big videos, screenshots, WhatsApp media or old photos. The duplicate finder spots exact copies.
 
 ★ SEE WHAT FILLS YOUR PHONE
-See used and free space at a glance, then swipe for a circle of photos, videos, system and other space. Tap any part to see what it holds and what can be freed.
-
-★ CHOOSE THE QUALITY, SEE THE SIZE FIRST
-Move the quality slider (or give one photo or video its own level) and the app shows the size now and after, in MB or KB, before anything changes.
-
-★ BIN WITH PREVIEW
-Originals wait in the Bin: preview photos, play videos, restore in one tap, or Free up the space.
+Used and free space at a glance, with photos, videos, system and apps.
 
 ★ PLANS
-Every feature is in both plans; they differ only in space.
-FREE: compress up to 10 GB of files.
-PRO (₹249 a year): no limit. Cancel any time in Google Play.
-
-★ SMART PICKS & DUPLICATES
-One tap selects big videos, screenshots, WhatsApp media or old photos. The duplicate finder spots exact copies of photos and videos so you can remove them.
+FREE: compress up to 10 GB, with ads (internet needed while compressing). Watch a short ad to get 1 GB more, up to twice a day.
+PRO (₹249 a year, about ₹21 a month): no limit, no ads, works offline. Cancel any time in Google Play.
 
 **Category:** Tools
 **Tags:** Storage, File management, Photo compressor
@@ -67,10 +66,11 @@ One tap selects big videos, screenshots, WhatsApp media or old photos. The dupli
 **Privacy policy URL:**
 https://github.com/XyronVoid/DSA/blob/space-bachao/PRIVACY.md
 
-**Graphics:**
+**Graphics (ready-made files, all from this release):**
 - App icon 512×512: `play-icon-512.png`
-- Feature graphic 1024×500: `play-feature-1024x500.png`
-- Phone screenshots: at least 2 (take them from your phone: Home, Plans, Compressing, Result)
+- Feature graphic 1024×500: `feature-graphic-1024x500.png`
+- Phone screenshots 1080×1920, upload in this order: `screenshot-1.png` … `screenshot-8.png`
+  (free up gigabytes · size before compressing · compare quality · results · compress & share · smart picks · privacy · Bin)
 
 ---
 
