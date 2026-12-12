@@ -19,6 +19,7 @@ val hasReleaseKey = !releaseStoreFile.isNullOrBlank() && file(releaseStoreFile!!
 val TEST_ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
 val TEST_ADMOB_BANNER_ID = "ca-app-pub-3940256099942544/9214589741"
 val TEST_ADMOB_INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712"
+val TEST_ADMOB_REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
 
 android {
     namespace = "com.spacebachao.app"
@@ -28,8 +29,8 @@ android {
         applicationId = "com.spacebachao.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 22
-        versionName = "2.7.0"
+        versionCode = 30
+        versionName = "3.0.0"
         // Test builds unlock Pro for the developer. Always false in the Play Store build.
         buildConfigField("boolean", "DEV_PRO", "false")
         // AdMob (free plan). Real IDs go in gradle.properties; until then Google's test ads are used.
@@ -38,6 +39,7 @@ android {
         manifestPlaceholders["admobAppId"] = prop("admobAppId", TEST_ADMOB_APP_ID)
         buildConfigField("String", "ADMOB_BANNER_ID", "\"${prop("admobBannerId", TEST_ADMOB_BANNER_ID)}\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"${prop("admobInterstitialId", TEST_ADMOB_INTERSTITIAL_ID)}\"")
+        buildConfigField("String", "ADMOB_REWARDED_ID", "\"${prop("admobRewardedId", TEST_ADMOB_REWARDED_ID)}\"")
         // Anti-tamper: Google Play's public licensing key and app-signing certificate (see gradle.properties)
         val playLicenseKey = (project.findProperty("playLicenseKey") as String?)?.trim().orEmpty()
         val playCertSha256 = (project.findProperty("playCertSha256") as String?)
@@ -84,11 +86,13 @@ android {
             // Test builds always show Google's test ads (tapping your own real ads can get AdMob to block you)
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$TEST_ADMOB_BANNER_ID\"")
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$TEST_ADMOB_INTERSTITIAL_ID\"")
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"$TEST_ADMOB_REWARDED_ID\"")
         }
         getByName("debug") {
             buildConfigField("boolean", "DEV_PRO", "true")
             buildConfigField("String", "ADMOB_BANNER_ID", "\"$TEST_ADMOB_BANNER_ID\"")
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$TEST_ADMOB_INTERSTITIAL_ID\"")
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"$TEST_ADMOB_REWARDED_ID\"")
         }
     }
 
@@ -185,6 +189,9 @@ dependencies {
     // Ads on the free plan + consent form (EU/UK)
     implementation("com.google.android.gms:play-services-ads:25.4.0")
     implementation("com.google.android.ump:user-messaging-platform:3.2.0")
+
+    // Play rating popup (shown after the app has clearly helped)
+    implementation("com.google.android.play:review:2.0.2")
 }
 
 kotlin {

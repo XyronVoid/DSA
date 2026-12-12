@@ -56,8 +56,8 @@ class Prefs(context: Context) {
 
     /** Developer build only: which plan the app behaves like. */
     var previewTier: Tier
-        get() = runCatching { Tier.valueOf(sp.getString("previewTier", null) ?: Tier.PRO_PLUS.name) }
-            .getOrDefault(Tier.PRO_PLUS)
+        get() = runCatching { Tier.valueOf(sp.getString("previewTier", null) ?: Tier.FREE.name) }
+            .getOrDefault(Tier.FREE)
         set(value) = sp.edit().putString("previewTier", value.name).apply()
 
     private fun couponSealText(set: Set<String>): String = "coupons:" + set.sorted().joinToString(",")
@@ -88,6 +88,40 @@ class Prefs(context: Context) {
             .putString("couponsSeal", Seal.of(couponSealText(set)))
             .apply()
     }
+
+    /** The welcome slides were seen (later visits go straight to the permission page). */
+    var welcomeSeen: Boolean
+        get() = sp.getBoolean("welcomeSeen", false)
+        set(value) = sp.edit().putBoolean("welcomeSeen", value).apply()
+
+    /** Extra free-plan space earned by watching rewarded ads (added to FREE_LIMIT_BYTES). */
+    var freeBonus: Long
+        get() = sp.getLong("freeBonus", 0L)
+        set(value) = sp.edit().putLong("freeBonus", value.coerceAtLeast(0L)).apply()
+
+    /** Rewarded ads watched today (the count resets every day). */
+    val rewardsToday: Int
+        get() = if (sp.getInt("rewardDay", 0) == today()) sp.getInt("rewardCount", 0) else 0
+
+    fun addReward(bytes: Long) {
+        sp.edit()
+            .putInt("rewardDay", today())
+            .putInt("rewardCount", rewardsToday + 1)
+            .putLong("freeBonus", freeBonus + bytes)
+            .apply()
+    }
+
+    /** Last time the Play rating popup was asked for (0 = never). */
+    var reviewAskedAt: Long
+        get() = sp.getLong("reviewAskedAt", 0L)
+        set(value) = sp.edit().putLong("reviewAskedAt", value).apply()
+
+    /** Batches that saved something (to ask for a rating only after the app proved useful). */
+    var goodBatches: Int
+        get() = sp.getInt("goodBatches", 0)
+        set(value) = sp.edit().putInt("goodBatches", value).apply()
+
+    private fun today(): Int = java.time.LocalDate.now().let { it.year * 10000 + it.monthValue * 100 + it.dayOfMonth }
 
     /** Looked inside the phone's files once for tags from an earlier install (fresh installs only). */
     var stampScanDone: Boolean

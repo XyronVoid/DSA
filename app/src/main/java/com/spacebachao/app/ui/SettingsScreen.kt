@@ -1,5 +1,9 @@
 package com.spacebachao.app.ui
 
+import android.net.Uri
+
+import android.content.Intent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -169,6 +173,23 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 lockLabel = null,
                 onClick = { vm.openGuide() },
             )
+            val context = LocalContext.current
+            CheckRow(
+                title = "Rate Storage Compressor",
+                subtitle = "A quick rating on Google Play helps a lot",
+                checked = false,
+                locked = false,
+                lockLabel = null,
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(playLink(context)))) } },
+            )
+            CheckRow(
+                title = "Tell a friend",
+                subtitle = "Share the app with someone whose phone is full",
+                checked = false,
+                locked = false,
+                lockLabel = null,
+                onClick = { ShareSavings.shareApp(context) },
+            )
         }
 
         SectionLabel("SECURITY")
@@ -177,7 +198,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                 SecureLine(color = p.label)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "• No internet permission: your files can never be uploaded.\n" +
+                    "• Your files are never uploaded: everything is compressed on your phone. " +
+                        "The internet is only used for ads on the free plan.\n" +
                         "• Paid plans are checked against Google Play and a key stored in your phone's secure chip.\n" +
                         "• Compression runs on your phone's own chip.\n" +
                         "• Dates, locations and camera info are kept.\n" +

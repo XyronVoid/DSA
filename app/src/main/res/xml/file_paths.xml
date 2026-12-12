@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app shares with other apps through FileProvider: the "Share my savings" card and compressed copies
+     made by "Compress & share" (both in the app's cache, nothing else). -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

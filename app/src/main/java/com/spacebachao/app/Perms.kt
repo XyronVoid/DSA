@@ -28,6 +28,13 @@ object Perms {
         return (needed + write).all { granted(context, it) }
     }
 
+    /** The photo & video permissions alone (without location). */
+    fun media(): List<String> = if (Build.VERSION.SDK_INT >= 33) {
+        listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+    } else {
+        listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
     fun hasLocation(context: Context): Boolean = granted(context, Manifest.permission.ACCESS_MEDIA_LOCATION)
 
     private fun granted(context: Context, p: String) =

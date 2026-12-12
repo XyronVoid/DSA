@@ -6,6 +6,11 @@ import com.spacebachao.app.ads.Ads
 import com.spacebachao.app.data.Tier
 import android.app.Activity
 import android.os.Build
+import com.spacebachao.app.data.ItemStatus
+import androidx.core.app.ActivityCompat
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -39,9 +44,18 @@ fun AppRoot(vm: AppViewModel) {
     // Logo animation once per app start (not again after rotating the phone)
     var splashDone by rememberSaveable { mutableStateOf(false) }
 
+    // "Don't allow" twice: Android stops asking, so the welcome page offers the app's settings instead
+    var deniedForever by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { vm.onPermissionsResult() }
+    ) {
+        vm.onPermissionsResult()
+        if (!Perms.hasMediaAccess(context)) {
+            val activity = context.findActivity()
+            deniedForever = activity != null &&
+                Perms.media().none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        }
+    }
 
     val writeLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -121,17 +135,36 @@ fun AppRoot(vm: AppViewModel) {
         CompositionLocalProvider(LocalContentColor provides LocalPalette.current.label) {
           Box(Modifier.fillMaxSize()) {
             when {
-                !state.hasPermission -> PermissionScreen(onGrant = { permissionLauncher.launch(Perms.required()) })
+                !state.hasPermission -> WelcomeScreen(
+                    seen = state.welcomeSeen,
+                    deniedForever = deniedForever,
+                    onSeen = vm::markWelcomeSeen,
+                    onGrant = { permissionLauncher.launch(Perms.required()) },
+                    onOpenSettings = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                            )
+                        }
+                    },
+                )
                 paywall != null -> ProScreen(state, paywall, vm)
                 job != null -> JobScreen(
                     job = job,
                     binDays = state.effectiveBinDays,
                     binSize = state.binSize,
                     onCancel = vm::cancelJob,
-                    onDone = vm::dismissJob,
+                    onDone = {
+                        val saved = job.savedSoFar
+                        vm.dismissJob()
+                        // Ask for a Play rating only after the app has clearly helped (see shouldAskForRating)
+                        if (vm.shouldAskForRating(saved)) context.findActivity()?.let { Rating.ask(it) }
+                    },
                     onEmptyBin = vm::emptyBin,
                     onGetPro = { vm.openPro() },
                     showAds = state.tier == Tier.FREE && state.online,
+                    onShare = { ShareSavings.share(context, job.savedSoFar, state.totalSaved, job.results.count { it.status == ItemStatus.SAVED }) },
+                    limitExtra = { EarnSpaceButton(state, vm) },
                 )
                 screen == Screen.BIN -> BinScreen(state, vm, onBack = { screen = Screen.HOME })
                 screen == Screen.SETTINGS -> SettingsScreen(state, vm, onBack = { screen = Screen.HOME })
@@ -157,10 +190,4 @@ fun AppRoot(vm: AppViewModel) {
           }
         }
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

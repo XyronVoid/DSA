@@ -59,6 +59,7 @@ import com.spacebachao.app.data.Mode
 import com.spacebachao.app.data.ResultItem
 import com.spacebachao.app.readableSize
 import com.spacebachao.app.ui.theme.LocalPalette
+import androidx.compose.foundation.clickable
 
 @Composable
 fun JobScreen(
@@ -70,6 +71,10 @@ fun JobScreen(
     onEmptyBin: () -> Unit,
     onGetPro: () -> Unit,
     showAds: Boolean = false,
+    /** "Share my savings" (null hides the button). */
+    onShare: (() -> Unit)? = null,
+    /** Extra content under "free space used up" (the rewarded-ad button). */
+    limitExtra: @Composable () -> Unit = {},
 ) {
     // Keep the screen on while working
     val view = LocalView.current
@@ -77,7 +82,7 @@ fun JobScreen(
         view.keepScreenOn = job.running
         onDispose { view.keepScreenOn = false }
     }
-    if (job.running) RunningView(job, onCancel, showAds) else ResultView(job, binDays, binSize, onDone, onEmptyBin, onGetPro)
+    if (job.running) RunningView(job, onCancel, showAds) else ResultView(job, binDays, binSize, onDone, onEmptyBin, onGetPro, onShare, limitExtra)
 }
 
 @Composable
@@ -233,8 +238,11 @@ private fun ResultView(
     onDone: () -> Unit,
     onEmptyBin: () -> Unit,
     onGetPro: () -> Unit,
+    onShare: (() -> Unit)?,
+    limitExtra: @Composable () -> Unit,
 ) {
     val p = LocalPalette.current
+    var compare by remember { mutableStateOf<CompareItem?>(null) }
     val savedCount = job.results.count { it.status == ItemStatus.SAVED }
     val skippedCount = job.results.count { it.status == ItemStatus.SKIPPED }
     val failedCount = job.results.count { it.status == ItemStatus.FAILED }
@@ -272,6 +280,19 @@ private fun ResultView(
                     StatTile("Skipped", "$skippedCount", Modifier.weight(1f), valueColor = p.orange)
                     StatTile("Failed", "$failedCount", Modifier.weight(1f), valueColor = p.red)
                 }
+                if (onShare != null && job.savedSoFar > 0L) {
+                    Spacer(Modifier.height(12.dp))
+                    GlassButton("Share my savings", onShare, Modifier.fillMaxWidth(), textColor = p.accentLight)
+                }
+                val firstPhoto = job.results.firstOrNull { it.status == ItemStatus.SAVED && it.beforeRef != null && it.afterRef != null }
+                if (firstPhoto != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Tap Compare on a photo to see the quality for yourself",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.secondary,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
             }
         }
@@ -283,7 +304,7 @@ private fun ResultView(
                         Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = p.goldDeep)
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "Your free ${FREE_LIMIT_BYTES.wholeGb()} is used up",
+                            "Your free space is used up",
                             style = MaterialTheme.typography.titleMedium,
                             color = p.label,
                         )
@@ -302,6 +323,8 @@ private fun ResultView(
                         colors = listOf(p.gold, p.goldDeep),
                         textColor = p.onGold,
                     )
+                    Spacer(Modifier.height(10.dp))
+                    limitExtra()
                 }
             }
         }
@@ -328,7 +351,13 @@ private fun ResultView(
             }
         }
 
-        items(job.results) { r -> ResultRow(r) }
+        items(job.results) { r ->
+            ResultRow(r, onCompare = if (r.status == ItemStatus.SAVED && r.beforeRef != null && r.afterRef != null) {
+                { compare = CompareItem(r.name, r.beforeRef ?: "", r.afterRef ?: "", r.before, r.after) }
+            } else {
+                null
+            })
+        }
 
         item {
             GlossyButton(
@@ -342,6 +371,8 @@ private fun ResultView(
         }
     }
 
+    compare?.let { item -> CompareDialog(item) { compare = null } }
+
     if (confirmEmpty) {
         ConfirmDialog(
             title = "Empty the Bin?",
@@ -354,7 +385,7 @@ private fun ResultView(
 }
 
 @Composable
-private fun ResultRow(r: ResultItem) {
+private fun ResultRow(r: ResultItem, onCompare: (() -> Unit)? = null) {
     val p = LocalPalette.current
     val (icon, tint) = when (r.status) {
         ItemStatus.SAVED -> Icons.Filled.CheckCircle to p.green
@@ -385,6 +416,20 @@ private fun ResultRow(r: ResultItem) {
                 r.note
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = p.secondary)
+        }
+        if (onCompare != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Compare",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = p.accentLight,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(p.gradB.copy(alpha = 0.18f))
+                    .clickable(onClick = onCompare)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            )
         }
     }
 }

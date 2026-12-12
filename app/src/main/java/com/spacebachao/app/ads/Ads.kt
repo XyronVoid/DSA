@@ -12,6 +12,8 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import com.spacebachao.app.BuildConfig
@@ -24,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Ads on the free plan only (Pro never starts this):
  * - a banner at the bottom of Home and of the "Compressing" screen
  * - one full-screen ad when a batch has finished (a natural break, never when a button is tapped)
+ * - a rewarded ad the user chooses to watch for more free space
  *
  * Ad unit IDs come from gradle.properties; test builds always use Google's test ads.
  */
@@ -73,6 +76,7 @@ object Ads {
                     main.post {
                         _ready.value = true
                         preload(app)
+                        preloadRewarded(app)
                     }
                 }
             }
@@ -133,5 +137,66 @@ object Ads {
             }
         }
         runCatching { ad.show(activity) }.onFailure { onDone() }
+    }
+
+    // ---------- Rewarded ad ("Watch a short ad, get 1 GB free") ----------
+
+    private var rewarded: RewardedAd? = null
+    private var rewardedLoadedAt = 0L
+    private var rewardedLoading = false
+    private val _rewardedReady = MutableStateFlow(false)
+    /** A rewarded ad is loaded and can be shown. */
+    val rewardedReady: StateFlow<Boolean> = _rewardedReady.asStateFlow()
+
+    fun preloadRewarded(context: Context) {
+        main.post {
+            if (!_ready.value || rewardedLoading) return@post
+            val age = SystemClock.elapsedRealtime() - rewardedLoadedAt
+            if (rewarded != null && age < MAX_AGE_MS) return@post
+            rewarded = null
+            _rewardedReady.value = false
+            rewardedLoading = true
+            runCatching {
+                RewardedAd.load(
+                    context.applicationContext,
+                    BuildConfig.ADMOB_REWARDED_ID,
+                    AdRequest.Builder().build(),
+                    object : RewardedAdLoadCallback() {
+                        override fun onAdLoaded(ad: RewardedAd) {
+                            rewarded = ad
+                            rewardedLoadedAt = SystemClock.elapsedRealtime()
+                            rewardedLoading = false
+                            _rewardedReady.value = true
+                        }
+
+                        override fun onAdFailedToLoad(error: LoadAdError) {
+                            rewarded = null
+                            rewardedLoading = false
+                            _rewardedReady.value = false
+                        }
+                    },
+                )
+            }.onFailure { rewardedLoading = false }
+        }
+    }
+
+    /**
+     * Shows the rewarded ad. [onReward] runs only if it was watched to the end. Returns false when no ad is
+     * ready (one is requested for next time).
+     */
+    fun showRewarded(activity: Activity, onReward: () -> Unit): Boolean {
+        val ad = rewarded
+        val fresh = ad != null && SystemClock.elapsedRealtime() - rewardedLoadedAt < MAX_AGE_MS
+        if (!_ready.value || !fresh) {
+            preloadRewarded(activity)
+            return false
+        }
+        rewarded = null
+        _rewardedReady.value = false
+        ad!!.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() = preloadRewarded(activity.applicationContext)
+            override fun onAdFailedToShowFullScreenContent(error: AdError) = preloadRewarded(activity.applicationContext)
+        }
+        return runCatching { ad.show(activity) { onReward() }; true }.getOrDefault(false)
     }
 }

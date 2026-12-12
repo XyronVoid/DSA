@@ -16,19 +16,23 @@ import kotlin.coroutines.resume
  */
 object UsageVault {
     private const val KEY = "sc_free_used_v1"
-    private const val MAGIC = 0x5343_0001 // "SC" v1
+    private const val MAGIC = 0x5343_0001 // "SC" v1: usage only
+    private const val MAGIC2 = 0x5343_0002 // "SC" v2: usage + space earned with rewarded ads
 
-    /** Saves the current free usage. Fire and forget. */
-    fun save(context: Context, bytes: Long) {
+    /** Free usage and the extra space earned with ads. */
+    data class Kept(val used: Long, val bonus: Long)
+
+    /** Saves the current free usage and bonus. Fire and forget. */
+    fun save(context: Context, used: Long, bonus: Long) {
         runCatching {
-            val data = ByteBuffer.allocate(12).putInt(MAGIC).putLong(bytes).array()
+            val data = ByteBuffer.allocate(20).putInt(MAGIC2).putLong(used).putLong(bonus).array()
             val request = StoreBytesData.Builder().setKey(KEY).setBytes(data).build()
             Blockstore.getClient(context.applicationContext).storeBytes(request)
         }
     }
 
-    /** Saved usage, 0 if nothing was saved yet, or null if Google Play services couldn't be reached. */
-    suspend fun read(context: Context): Long? = withTimeoutOrNull(8_000L) {
+    /** What was saved (zeros if nothing yet), or null if Google Play services couldn't be reached. */
+    suspend fun read(context: Context): Kept? = withTimeoutOrNull(8_000L) {
         suspendCancellableCoroutine { cont ->
             try {
                 val request = RetrieveBytesRequest.Builder().setKeys(listOf(KEY)).build()
@@ -44,10 +48,13 @@ object UsageVault {
         }
     }
 
-    private fun decode(bytes: ByteArray?): Long {
-        if (bytes == null || bytes.size != 12) return 0L
+    private fun decode(bytes: ByteArray?): Kept {
+        if (bytes == null) return Kept(0L, 0L)
         val b = ByteBuffer.wrap(bytes)
-        if (b.int != MAGIC) return 0L
-        return b.long.coerceAtLeast(0L)
+        return when {
+            bytes.size == 12 && b.int == MAGIC -> Kept(b.long.coerceAtLeast(0L), 0L)
+            bytes.size == 20 && b.int == MAGIC2 -> Kept(b.long.coerceAtLeast(0L), b.long.coerceAtLeast(0L))
+            else -> Kept(0L, 0L)
+        }
     }
 }

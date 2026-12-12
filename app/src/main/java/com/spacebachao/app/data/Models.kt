@@ -140,6 +140,9 @@ data class ResultItem(
     val status: ItemStatus,
     val note: String = "",
     val key: String = "",
+    /** Photos only, for "Compare": the original (Bin copy path or uri) and the compressed file (uri). */
+    val beforeRef: String? = null,
+    val afterRef: String? = null,
 )
 
 data class BinEntry(

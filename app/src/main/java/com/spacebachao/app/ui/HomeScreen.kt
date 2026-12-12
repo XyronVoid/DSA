@@ -261,6 +261,9 @@ fun HomeScreen(
                     Box(Modifier.tourTarget("settings")) { GlassIconButton(Icons.Outlined.Settings, "Settings", onOpenSettings) }
                 }
             }
+            item(key = "h_hero", span = { GridItemSpan(maxLineSpan) }) {
+                SavingsHero(state, onBiggest = { vm.selectBiggestWins() }, modifier = Modifier.padding(bottom = 12.dp))
+            }
             item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.tourTarget("ring")) {
                     StorageCard(state, onFreeUpBin = { confirmFreeUp = true })
@@ -281,7 +284,7 @@ fun HomeScreen(
                     if (state.tier.limitBytes != null) {
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.tourTarget("planUsage")) {
-                            PlanUsageCard(state, onUpgrade = { vm.openPro(highlight = Tier.PRO) })
+                            PlanUsageCard(state, vm, onUpgrade = { vm.openPro(highlight = Tier.PRO) })
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -492,16 +495,16 @@ private fun ProgressCard(state: UiState) {
 }
 
 @Composable
-private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
+private fun PlanUsageCard(state: UiState, vm: AppViewModel, onUpgrade: () -> Unit) {
     val p = LocalPalette.current
-    val limit = state.tier.limitBytes ?: return
+    val limit = state.limitFor(state.tier) ?: return
     val fraction = state.quotaUsed.toFloat() / limit
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${state.tier.label} plan", style = MaterialTheme.typography.titleMedium, color = p.label)
                 Text(
-                    "${state.quotaUsed.readableSize()} of ${limit.wholeGb()} used" +
+                    "${state.quotaUsed.readableSize()} of ${limit.readableSize()} used" +
                         if (state.tier == Tier.PRO) " this month" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.secondary,
@@ -519,6 +522,11 @@ private fun PlanUsageCard(state: UiState, onUpgrade: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         CapsuleBar(fraction, colors = if (fraction > 0.85f) listOf(p.orange, p.red) else null)
+        // Running low: a short ad gives more free space
+        if ((state.quotaLeft ?: Long.MAX_VALUE) < 3_000_000_000L && state.canEarnBonus) {
+            Spacer(Modifier.height(12.dp))
+            EarnSpaceButton(state, vm)
+        }
     }
 }
 

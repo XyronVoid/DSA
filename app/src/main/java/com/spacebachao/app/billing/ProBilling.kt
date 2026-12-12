@@ -32,6 +32,8 @@ data class ProPlan(
     val periodLabel: String,
     /** Needed to start a subscription purchase. */
     val offerToken: String? = null,
+    /** Free trial days offered to this Google account (0 = none). Set up in Play Console as an offer. */
+    val trialDays: Int = 0,
 )
 
 /** The plan this Google account has bought. */
@@ -149,6 +151,11 @@ class ProBilling(
         // The base plan (no special offer) is the plain yearly price
         val offer = offers.firstOrNull { it.offerId == null } ?: offers.firstOrNull() ?: return null
         val phase = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return null
+        // A free-trial offer, if Play Console has one and this account can still use it (Play decides)
+        val trial = offers.firstOrNull { o ->
+            o.offerId != null && o.pricingPhases.pricingPhaseList.firstOrNull()?.priceAmountMicros == 0L
+        }
+        val trialDays = trial?.pricingPhases?.pricingPhaseList?.firstOrNull()?.billingPeriod?.let(::periodDays) ?: 0
         return ProPlan(
             productId = d.productId,
             tier = Tier.PRO,
@@ -163,8 +170,20 @@ class ProBilling(
                 "P6M" -> "every 6 months"
                 else -> "a year"
             },
-            offerToken = offer.offerToken,
+            offerToken = if (trial != null && trialDays > 0) trial.offerToken else offer.offerToken,
+            trialDays = trialDays,
         )
+    }
+
+    /** "P3D" → 3, "P1W" → 7, "P1M" → 30 (ISO-8601 periods used by Google Play). */
+    private fun periodDays(period: String): Int {
+        val m = Regex("""P(\d+)([DWM])""").matchEntire(period) ?: return 0
+        val n = m.groupValues[1].toIntOrNull() ?: return 0
+        return when (m.groupValues[2]) {
+            "D" -> n
+            "W" -> n * 7
+            else -> n * 30
+        }
     }
 
     /** Reads one-time purchases and active subscriptions, then reports the plan they give. */

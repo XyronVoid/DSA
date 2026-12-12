@@ -84,7 +84,7 @@ fun openUrl(context: Context, url: String) {
 fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
     val p = LocalPalette.current
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = context.findActivity()
     var picked by remember(paywall.highlight) { mutableStateOf((paywall.highlight ?: Tier.PRO).plan) }
     var couponOpen by remember { mutableStateOf(false) }
 
@@ -146,6 +146,11 @@ fun ProScreen(state: UiState, paywall: Paywall, vm: AppViewModel) {
                 { vm.continueFree() },
                 Modifier.fillMaxWidth(),
             )
+        }
+        // Free plan out of space: a short ad gives more (a couple of times a day)
+        if (state.tier == Tier.FREE && paywall.reason != null && !state.tampered) {
+            Spacer(Modifier.height(10.dp))
+            EarnSpaceButton(state, vm)
         }
 
         state.coupon?.let { c ->
@@ -391,6 +396,14 @@ private fun money(micros: Long, currency: String): String {
     return f.format((micros / 1_000_000.0).roundToInt())
 }
 
+/** A yearly price shown per month, e.g. "₹21" (null if Pro isn't yearly). */
+private fun monthlyOf(state: UiState): String? {
+    val plan = state.planFor(Tier.PRO)
+    if (plan != null && plan.periodLabel != "a year") return null
+    val micros = plan?.priceMicros ?: (fallbackRupees(Tier.PRO) * 1_000_000)
+    return money(micros / 12, plan?.currency ?: "INR")
+}
+
 private fun priceOf(state: UiState, t: Tier): Price {
     val currency = state.plans.firstOrNull()?.currency ?: "INR"
     if (t == Tier.FREE) return Price(money(0, currency), "forever")
@@ -418,15 +431,31 @@ private fun Cta(
         else -> {
             val plan = state.planFor(Tier.PRO)
             val price = priceOf(state, Tier.PRO)
-            GlossyButton("Get Pro · ${price.amount} ${price.per}", { onBuy(plan) }, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Renews once a year until you cancel. Cancel any time in Google Play.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.secondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val monthly = monthlyOf(state)
+            val trialDays = plan?.trialDays ?: 0
+            if (trialDays > 0) {
+                GlossyButton("Try Pro free for $trialDays days", { onBuy(plan) }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Then ${price.amount} ${price.per}${monthly?.let { " (about $it a month)" } ?: ""}. " +
+                        "Cancel before the trial ends and you pay nothing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                GlossyButton("Get Pro · ${price.amount} ${price.per}", { onBuy(plan) }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    (monthly?.let { "That's about $it a month. " } ?: "") +
+                        "Renews once a year until you cancel. Cancel any time in Google Play.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.secondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

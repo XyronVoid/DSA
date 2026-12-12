@@ -168,37 +168,6 @@ fun Wordmark(style: TextStyle, modifier: Modifier = Modifier) {
     )
 }
 
-/** The app logo: gradient rounded square with two arrows pressing towards a line. */
-@Composable
-fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    Canvas(
-        modifier
-            .size(size)
-            .shadow(size / 4, RoundedCornerShape(size * 0.26f), clip = false, ambientColor = p.gradC, spotColor = p.gradC)
-    ) {
-        val s = this.size.minDimension
-        val r = CornerRadius(s * 0.26f, s * 0.26f)
-        drawRoundRect(brush = Brush.linearGradient(p.logo, start = Offset.Zero, end = Offset(s, s)), cornerRadius = r)
-        drawRoundRect(
-            brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.25f), 0.55f to Color.Transparent),
-            cornerRadius = r,
-        )
-        val w = s * 0.075f
-        val c = Color.White
-        val cx = s / 2
-        // middle line
-        drawLine(c, Offset(s * 0.27f, s * 0.5f), Offset(s * 0.73f, s * 0.5f), w, StrokeCap.Round)
-        // top arrow pointing down
-        drawLine(c, Offset(cx, s * 0.17f), Offset(cx, s * 0.40f), w, StrokeCap.Round)
-        drawLine(c, Offset(cx - s * 0.12f, s * 0.29f), Offset(cx, s * 0.41f), w, StrokeCap.Round)
-        drawLine(c, Offset(cx + s * 0.12f, s * 0.29f), Offset(cx, s * 0.41f), w, StrokeCap.Round)
-        // bottom arrow pointing up
-        drawLine(c, Offset(cx, s * 0.83f), Offset(cx, s * 0.60f), w, StrokeCap.Round)
-        drawLine(c, Offset(cx - s * 0.12f, s * 0.71f), Offset(cx, s * 0.59f), w, StrokeCap.Round)
-        drawLine(c, Offset(cx + s * 0.12f, s * 0.71f), Offset(cx, s * 0.59f), w, StrokeCap.Round)
-    }
-}
 
 /** Segmented control with a sliding gradient pill. */
 @Composable

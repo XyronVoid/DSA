@@ -40,6 +40,8 @@ import com.spacebachao.app.data.StorageInfo
 import com.spacebachao.app.data.Tier
 import com.spacebachao.app.engine.Estimate
 import com.spacebachao.app.engine.Estimator
+import com.spacebachao.app.engine.Potential
+import com.spacebachao.app.engine.SavingsPotential
 import com.spacebachao.app.engine.ImageCompressor
 import com.spacebachao.app.engine.PdfCompressor
 import com.spacebachao.app.engine.VideoCompressor
@@ -146,6 +148,14 @@ data class UiState(
     val plans: List<ProPlan> = emptyList(),
     /** Original size of files compressed on the free plan so far. */
     val freeUsed: Long = 0,
+    /** Extra free-plan space earned by watching rewarded ads. */
+    val freeBonus: Long = 0,
+    /** Rewarded ads already watched today (a few are allowed per day). */
+    val rewardsToday: Int = 0,
+    /** The welcome slides were seen once. */
+    val welcomeSeen: Boolean = false,
+    /** Rough space the remaining photos and videos could give back (Home's "You can free up" card). */
+    val potential: SavingsPotential = SavingsPotential.NONE,
     /** Original size of files compressed on Pro this month. */
     val monthUsed: Long = 0,
     val paywall: Paywall? = null,
@@ -185,9 +195,20 @@ data class UiState(
             Tier.PRO_PLUS -> 0L
         }
 
+    /** Free plan's space: the base limit plus what was earned with rewarded ads. */
+    val freeLimit: Long
+        get() = FREE_LIMIT_BYTES + freeBonus
+
+    /** Limit of a plan (null = unlimited). */
+    fun limitFor(t: Tier): Long? = if (t == Tier.FREE) freeLimit else t.limitBytes
+
     /** null = unlimited. */
     val quotaLeft: Long?
-        get() = tier.limitBytes?.let { (it - quotaUsed).coerceAtLeast(0) }
+        get() = limitFor(tier)?.let { (it - quotaUsed).coerceAtLeast(0) }
+
+    /** A rewarded ad can still give more free space today. */
+    val canEarnBonus: Boolean
+        get() = tier == Tier.FREE && rewardsToday < AppViewModel.MAX_REWARDS_PER_DAY
 
     /** Product for a plan, from Google Play (null when Play hasn't loaded it). */
     fun planFor(tier: Tier): ProPlan? = plans.firstOrNull { it.tier == tier }
@@ -223,6 +244,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             heic = prefs.heic,
             heicSupported = ImageCompressor.heicSupported,
             showGuide = !prefs.guideSeen,
+            freeBonus = prefs.freeBonus,
+            rewardsToday = prefs.rewardsToday,
+            welcomeSeen = prefs.welcomeSeen,
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -349,12 +373,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 Kind.VIDEO to allVideos.count { it.key in saved },
                 Kind.PDF to saved.count { it.startsWith("content://") },
             )
+            val potential = _state.value.let { s -> SavingsPotential.of(images + videos, s.quality, s.heic && s.heicSupported) }
             _state.update { s ->
                 val valid = (images + videos + s.pdfs).map { it.key }.toHashSet()
                 s.copy(
                     loading = false,
                     images = images,
                     videos = videos,
+                    potential = potential,
                     doneCount = done,
                     photosBytes = photosBytes,
                     videosBytes = videosBytes,
@@ -377,13 +403,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val kept = UsageVault.read(ctx) ?: return@launch // Play services not reachable, try again later
                 vaultSynced = true
-                val local = prefs.freeUsed
-                if (kept > local) {
-                    prefs.freeUsed = kept
-                    _state.update { it.copy(freeUsed = kept) }
-                } else if (kept < local) {
-                    UsageVault.save(ctx, local)
-                }
+                val used = maxOf(kept.used, prefs.freeUsed)
+                val bonus = maxOf(kept.bonus, prefs.freeBonus)
+                if (used != prefs.freeUsed) prefs.freeUsed = used
+                if (bonus != prefs.freeBonus) prefs.freeBonus = bonus
+                _state.update { it.copy(freeUsed = used, freeBonus = bonus) }
+                if (kept.used != used || kept.bonus != bonus) UsageVault.save(ctx, used, bonus)
             } finally {
                 vaultReading.set(false)
             }
@@ -391,7 +416,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun saveVault() {
-        if (vaultSynced) UsageVault.save(ctx, prefs.freeUsed)
+        if (vaultSynced) UsageVault.save(ctx, prefs.freeUsed, prefs.freeBonus)
     }
 
     /** Compressed files found on the phone: never offered again, and free usage can't be lower than them. */
@@ -548,6 +573,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.quality = q
         _state.update { it.copy(quality = q) }
         scheduleEstimate()
+        recomputePotential()
+    }
+
+    /** The "You can free up" number follows the quality and HEIC settings. */
+    private var potentialJob: Job? = null
+
+    private fun recomputePotential() {
+        potentialJob?.cancel()
+        potentialJob = viewModelScope.launch(Dispatchers.Default) {
+            delay(200)
+            val s = _state.value
+            val potential = SavingsPotential.of(s.images + s.videos, s.quality, s.heic && s.heicSupported)
+            _state.update { it.copy(potential = potential) }
+        }
+    }
+
+    /** Home's "Select the biggest wins": the photos and videos that give back the most space. */
+    fun selectBiggestWins() {
+        val s = _state.value
+        val heic = s.heic && s.heicSupported
+        val ranked = (s.images + s.videos)
+            .map { it to Potential.saving(it, s.quality, heic) }
+            .filter { it.second > 0L }
+            .sortedByDescending { it.second }
+            .take(BIGGEST_WINS)
+        if (ranked.isEmpty()) {
+            toast("Nothing big is left to compress")
+            return
+        }
+        val videoBytes = ranked.filter { it.first.kind == Kind.VIDEO }.sumOf { it.second }
+        val photoBytes = ranked.filter { it.first.kind == Kind.IMAGE }.sumOf { it.second }
+        val keys = ranked.map { it.first.key }.toSet()
+        _state.update {
+            it.copy(
+                selected = keys,
+                tab = if (videoBytes > photoBytes) Kind.VIDEO else Kind.IMAGE,
+                message = "${keys.size} files that free the most space are selected",
+            )
+        }
+        scheduleEstimate()
     }
 
     /** "Per file": give one file its own level, or null to make it follow the main slider again. */
@@ -576,6 +641,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.heic = on
         _state.update { it.copy(heic = on) }
         scheduleEstimate()
+        recomputePotential()
+    }
+
+    // ---------- Welcome, rewards, rating ----------
+
+    fun markWelcomeSeen() {
+        if (prefs.welcomeSeen) return
+        prefs.welcomeSeen = true
+        _state.update { it.copy(welcomeSeen = true) }
+    }
+
+    /** A rewarded ad was watched to the end: more free space (a few times a day). */
+    fun onRewardEarned() {
+        if (!_state.value.canEarnBonus) return
+        prefs.addReward(REWARD_BYTES)
+        saveVault()
+        _state.update {
+            it.copy(
+                freeBonus = prefs.freeBonus,
+                rewardsToday = prefs.rewardsToday,
+                message = "+${REWARD_BYTES.wholeGb()} added to your free space",
+            )
+        }
+    }
+
+    fun onRewardUnavailable() = toast("No ad is available right now. Please try again in a minute.")
+
+    /**
+     * Ask for a Play rating? Only after the app has clearly helped (a few good batches, a real saving),
+     * and at most once every 90 days. Records the ask.
+     */
+    fun shouldAskForRating(savedNow: Long): Boolean {
+        if (savedNow < 50_000_000L || prefs.goodBatches < 2) return false
+        val now = System.currentTimeMillis()
+        if (now - prefs.reviewAskedAt < 90L * 24 * 60 * 60 * 1000) return false
+        prefs.reviewAskedAt = now
+        return true
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
@@ -651,10 +753,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** From the paywall: compress only the files that still fit in the plan's limit. */
     fun continueFree() {
-        val items = _state.value.paywall?.freeItems.orEmpty()
+        val s = _state.value
+        val items = s.paywall?.freeItems.orEmpty()
         _state.update { it.copy(paywall = null) }
-        if (items.isNotEmpty()) launchCompress(items)
+        if (items.isEmpty()) return
+        // The free plan needs the internet while compressing (ads)
+        if (s.tier == Tier.FREE && !s.online) {
+            netPendingItems = items
+            _state.update { it.copy(netPrompt = true) }
+            return
+        }
+        launchCompress(items)
     }
+
+    /** Files waiting for the internet dialog (from "Compress the files that fit"). */
+    private var netPendingItems: List<MediaFile>? = null
 
     // ---------- PDF ----------
 
@@ -724,9 +837,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val reason = when {
                 s.tier == Tier.FREE && left == 0L ->
-                    "You've used your free ${FREE_LIMIT_BYTES.wholeGb()}. Pro has no limit."
+                    "You've used your free ${s.freeLimit.readableSize()}. Pro has no limit."
                 s.tier == Tier.FREE ->
-                    "The free plan compresses up to ${FREE_LIMIT_BYTES.wholeGb()}. You have " +
+                    "The free plan compresses up to ${s.freeLimit.readableSize()}. You have " +
                         "${left.readableSize()} left and selected ${total.readableSize()}."
                 else ->
                     "You have ${left.readableSize()} left and selected ${total.readableSize()}. Pro has no limit."
@@ -745,12 +858,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The internet dialog saw a connection: start (checks again, in case it dropped). */
     fun continueAfterNetPrompt() {
         _state.update { it.copy(netPrompt = false) }
-        startCompress()
+        val pending = netPendingItems
+        netPendingItems = null
+        if (pending != null && _state.value.online) launchCompress(pending) else startCompress()
     }
 
-    fun dismissNetPrompt() = _state.update { it.copy(netPrompt = false) }
+    fun dismissNetPrompt() {
+        netPendingItems = null
+        _state.update { it.copy(netPrompt = false) }
+    }
 
     fun netPromptGetPro() {
+        netPendingItems = null
         _state.update { it.copy(netPrompt = false) }
         openPro("Pro has no ads and works without internet.", highlight = Tier.PRO)
     }
@@ -888,7 +1007,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hasLocation = s.hasLocation
         // Second, separate check: a modified copy only gets the free plan's limit
         val tier = if (Guard.trusted(ctx)) s.tier else Tier.FREE
-        val limit = tier.limitBytes
+        val limit = if (tier == Tier.FREE) FREE_LIMIT_BYTES + prefs.freeBonus else tier.limitBytes
         val useHeic = s.heic && s.heicSupported
         val totals = items.groupingBy { it.kind }.eachCount()
 
@@ -986,6 +1105,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         pdfs = st.pdfs.filter { it.key !in batchKeys },
                     )
                 }
+                if (!cancelled && savedNow > 0L) prefs.goodBatches = prefs.goodBatches + 1
                 val toDelete = synchronized(pendingReplaces) { pendingReplaces.map { it.originalUri } }
                 // Free plan: one full-screen ad once the batch is done (after Android's delete popup, if any)
                 val showAd = tier == Tier.FREE && !cancelled && snapshot.any { it.status == ItemStatus.SAVED }
@@ -1067,13 +1187,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 throw SkipException("Saving would be too small, original kept")
             }
 
+            // For "Compare" (photos): where the original and the compressed version can be read afterwards
+            var beforeRef: String? = null
+            var afterRef: String? = null
             withContext(NonCancellable) {
                 when {
                     mode == Mode.REPLACE && madeHeic -> {
-                        replaceWithHeic(item, readUri, heicTmp, useBin, tier)
+                        val (binPath, newUri) = replaceWithHeic(item, readUri, heicTmp, useBin, tier)
+                        beforeRef = binPath
+                        afterRef = newUri.toString()
                     }
                     mode == Mode.REPLACE -> {
-                        replaceOriginal(item, readUri, tmp, useBin)
+                        beforeRef = replaceOriginal(item, readUri, tmp, useBin)
+                        afterRef = item.uri.toString()
                         prefs.markSaved(listOf(item.key))
                     }
                     else -> {
@@ -1092,10 +1218,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             prefs.markProcessed(listOf(MediaFile.keyFor(item.kind, ContentUris.parseId(newUri), newUri)))
                         }
                         prefs.markSaved(listOf(item.key))
+                        beforeRef = item.uri.toString()
+                        afterRef = newUri.toString()
                     }
                 }
             }
-            return ResultItem(item.name, item.kind, item.size, newSize, ItemStatus.SAVED, key = item.key)
+            val photo = item.kind == Kind.IMAGE
+            return ResultItem(
+                item.name, item.kind, item.size, newSize, ItemStatus.SAVED, key = item.key,
+                beforeRef = if (photo) beforeRef else null,
+                afterRef = if (photo && beforeRef != null) afterRef else null,
+            )
         } catch (e: SkipException) {
             if (e.permanent) prefs.markProcessed(listOf(item.key))
             throw e
@@ -1111,7 +1244,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * 2. new .heic file in the same folder, with the original dates
      * 3. original is deleted after the job, with one system confirmation (Android 11+)
      */
-    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean, tier: Tier) {
+    /** Returns the Bin copy's path (null without the Bin) and the new HEIC file. */
+    private fun replaceWithHeic(item: MediaFile, readUri: Uri, heic: File, useBin: Boolean, tier: Tier): Pair<String?, Uri> {
         val resolver = ctx.contentResolver
         val backup = if (useBin) bin.backup(item, readUri) else null
         val newUri = try {
@@ -1147,7 +1281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 prefs.unmark(newKey)
                 throw IOException("Could not remove the original")
             }
-            return
+            return backup?.binPath to newUri
         }
         synchronized(pendingReplaces) {
             pendingReplaces += PendingReplace(
@@ -1161,6 +1295,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 countedTier = tier,
             )
         }
+        return backup?.binPath to newUri
     }
 
     /**
@@ -1170,7 +1305,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * 3. check it was fully written, otherwise put the original back
      * 4. put the original dates back
      */
-    private fun replaceOriginal(item: MediaFile, readUri: Uri, tmp: File, useBin: Boolean) {
+    /** Returns the Bin copy's path (null without the Bin). */
+    private fun replaceOriginal(item: MediaFile, readUri: Uri, tmp: File, useBin: Boolean): String? {
         val resolver = ctx.contentResolver
         val backup = if (useBin) bin.backup(item, readUri) else null
         try {
@@ -1188,6 +1324,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (item.kind != Kind.PDF) {
             FileOps.restoreDates(ctx, item.uri, item.path, item.dateModifiedMs, item.dateTakenMs)
         }
+        return backup?.binPath
     }
 
     fun cancelJob() {
@@ -1251,6 +1388,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val MAX_BATCH = 500
+        /** "Select the biggest wins" picks this many files at most. */
+        const val BIGGEST_WINS = 100
+        /** Free space added by one rewarded ad, and how many can be watched a day. */
+        const val REWARD_BYTES = 1_000_000_000L
+        const val MAX_REWARDS_PER_DAY = 2
         private const val MAX_BIN_DAYS_ALL = com.spacebachao.app.data.MAX_BIN_DAYS
 
         fun dateText(ms: Long): String =
