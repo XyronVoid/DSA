@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Storage Compressor</string>
+    <string name="share_label">Compress &amp; share</string>
 </resources>

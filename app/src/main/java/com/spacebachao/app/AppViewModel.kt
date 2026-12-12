@@ -31,6 +31,7 @@ import com.spacebachao.app.data.Kind
 import com.spacebachao.app.data.MediaFile
 import com.spacebachao.app.data.MediaScanner
 import com.spacebachao.app.data.Mode
+import com.spacebachao.app.data.Plan
 import com.spacebachao.app.data.Prefs
 import com.spacebachao.app.data.Quality
 import com.spacebachao.app.data.ResultItem
@@ -297,21 +298,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Works out the plan in use: paid plan or coupon, whichever is higher. */
     private fun updateTier() {
-        val nowMs = System.currentTimeMillis()
-        // A modified copy of the app runs on the free plan only
-        val trusted = Guard.trusted(ctx)
-        // A code removed in an update, or past its end date, no longer counts
-        val coupon = if (!trusted) null else prefs.coupons()
-            .map { it.copy(until = Coupons.clampUntil(it.hash, it.until)) }
-            .filter { it.until > nowMs }
-            .maxByOrNull { it.tier }
         _state.update { s ->
-            val tier = when {
-                !trusted -> Tier.FREE
-                BuildConfig.DEV_PRO -> prefs.previewTier
-                else -> maxOf(s.paidTier, coupon?.tier ?: Tier.FREE)
-            }
-            s.copy(tier = tier, coupon = coupon, tampered = !trusted, freeUsed = prefs.freeUsed, monthUsed = prefs.monthUsed)
+            val plan = Plan.resolve(ctx, prefs, s.paidTier)
+            s.copy(
+                tier = plan.tier,
+                coupon = plan.coupon,
+                tampered = !plan.trusted,
+                freeUsed = prefs.freeUsed,
+                monthUsed = prefs.monthUsed,
+                freeBonus = prefs.freeBonus,
+                rewardsToday = prefs.rewardsToday,
+            )
         }
         // The plan decides the quality used, so the size estimate may change
         if (_state.value.selected.isNotEmpty()) scheduleEstimate()

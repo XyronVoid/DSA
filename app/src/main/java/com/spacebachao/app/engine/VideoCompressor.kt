@@ -65,6 +65,10 @@ object VideoCompressor {
         out: File,
         onProgress: (Float) -> Unit,
         stamp: String? = null,
+        /** H.264 instead of H.265, for copies sent to other people (plays everywhere). */
+        preferAvc: Boolean = false,
+        /** false = the location is left out (copies sent to other people). */
+        keepLocation: Boolean = true,
     ) {
         val probe = withContext(Dispatchers.IO) { probe(context, readUri) }
         if (!probe.hasVideo) throw SkipException("No video track in this file")
@@ -77,13 +81,13 @@ object VideoCompressor {
         }
         if (originalBitrate <= 0) throw SkipException("Could not read video info")
 
-        val useHevc = hevcSupported
+        val useHevc = hevcSupported && !preferAvc
         val target = targetBitrate(originalBitrate, probe.width, probe.height, useHevc, quality)
             ?: throw SkipException("Already compressed, nothing to gain")
 
         val createdMs = if (file.dateTakenMs > 0) file.dateTakenMs else file.dateModifiedMs
-        val lat = probe.latitude
-        val lon = probe.longitude
+        val lat = if (keepLocation) probe.latitude else null
+        val lon = if (keepLocation) probe.longitude else null
 
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine<Unit> { cont ->
@@ -111,6 +115,8 @@ object VideoCompressor {
                         if (lat != null && lon != null) {
                             entries.removeAll { it is Mp4LocationData }
                             entries.add(Mp4LocationData(lat, lon))
+                        } else if (!keepLocation) {
+                            entries.removeAll { it is Mp4LocationData }
                         }
                         // Tag: "compressed by Storage Compressor" (see Stamps)
                         if (stamp != null) {

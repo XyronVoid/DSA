@@ -1,5 +1,7 @@
 package com.spacebachao.app
 
+import android.content.Intent
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -25,6 +27,24 @@ class MainActivity : ComponentActivity() {
                 AppRoot(vm)
             }
         }
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** "See Pro" from Compress & share opens the plans here. */
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_PRO, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_PRO)
+            vm.openPro("Pro has no limit, no ads, and works offline.", highlight = com.spacebachao.app.data.Tier.PRO)
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_PRO = "open_pro"
     }
 
     override fun onResume() {
