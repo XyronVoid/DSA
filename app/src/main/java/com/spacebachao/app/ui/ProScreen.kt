@@ -338,7 +338,7 @@ private fun Badge(text: String, mine: Boolean) {
         color = if (mine) p.onGold else Color.White,
         modifier = Modifier
             .clip(CircleShape)
-            .background(if (mine) Brush.horizontalGradient(listOf(p.gold, p.goldDeep)) else Brush.horizontalGradient(p.brand))
+            .background(if (mine) Brush.horizontalGradient(listOf(p.gold, p.goldDeep)) else p.accentFill)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }

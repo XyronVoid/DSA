@@ -596,7 +596,7 @@ private fun MediaTile(file: MediaFile, selected: Boolean, onClick: () -> Unit) {
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(
-                    if (selected) Brush.linearGradient(p.brand)
+                    if (selected) p.accentFill
                     else Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.3f)))
                 )
                 .border(1.5.dp, Color.White, CircleShape),
@@ -641,7 +641,7 @@ private fun PdfRow(pdf: MediaFile, selected: Boolean, onToggle: () -> Unit, onRe
             Modifier
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(if (selected) Brush.linearGradient(p.brand) else Brush.linearGradient(listOf(p.track, p.track))),
+                .background(if (selected) p.accentFill else Brush.linearGradient(listOf(p.track, p.track))),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -768,7 +768,7 @@ private fun MiniPanel(state: UiState, onOpen: () -> Unit) {
             .padding(end = 16.dp, bottom = 16.dp)
             .shadow(16.dp, RoundedCornerShape(30.dp), clip = false, ambientColor = p.gradC, spotColor = p.gradC)
             .clip(RoundedCornerShape(30.dp))
-            .background(Brush.linearGradient(p.brand))
+            .background(p.accentFill)
             .clickable(onClick = onOpen)
             .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

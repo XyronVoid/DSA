@@ -76,7 +76,7 @@ fun NetPromptDialog(online: Boolean, onContinue: () -> Unit, onGetPro: () -> Uni
                 Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(p.brand)),
+                    .background(p.accentFill),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(if (online) Icons.Outlined.Wifi else Icons.Outlined.WifiOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))

@@ -262,7 +262,7 @@ private fun ResultView(
                     Modifier
                         .size(84.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(p.brand)),
+                        .background(p.accentFill),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(46.dp))

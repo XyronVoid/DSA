@@ -318,7 +318,7 @@ private fun PrivacyArt() {
             val top = (size.height - ph) / 2
             drawRoundRect(p.card2, topLeft = Offset(left, top), size = Size(pw, ph), cornerRadius = CornerRadius(26f, 26f))
             drawRoundRect(
-                Brush.linearGradient(p.brand),
+                p.accentFill,
                 topLeft = Offset(left, top),
                 size = Size(pw, ph),
                 cornerRadius = CornerRadius(26f, 26f),
@@ -330,7 +330,7 @@ private fun PrivacyArt() {
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(p.brand)),
+                .background(p.accentFill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))

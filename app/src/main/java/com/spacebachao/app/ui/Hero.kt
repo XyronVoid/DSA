@@ -59,7 +59,7 @@ fun SavingsHero(state: UiState, onBiggest: () -> Unit, modifier: Modifier = Modi
                 Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(p.brand)),
+                    .background(p.accentFill),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))

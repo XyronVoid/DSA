@@ -80,35 +80,19 @@ fun Modifier.glass(
     @Suppress("UNUSED_PARAMETER") elevation: Dp = 0.dp,
 ): Modifier = this
     .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            if (strong) listOf(p.card2, p.card) else listOf(p.card.copy(alpha = 0.92f), p.card.copy(alpha = 0.80f))
-        )
-    )
-    .border(
-        1.dp,
-        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.03f), p.gradC.copy(alpha = 0.18f))),
-        shape,
-    )
+    // Flat panel with a thin line, like Teji
+    .background(if (strong) p.card2 else p.card)
+    .border(1.dp, p.border, shape)
 
 /** Navy background with a teal glow at the top and a purple glow at the bottom (like the ad). */
 @Composable
 fun AppBackground(content: @Composable () -> Unit) {
     val p = LocalPalette.current
+    // Plain dark slate, no glows
     Box(
         Modifier
             .fillMaxSize()
             .background(p.background)
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                fun glow(color: Color, cx: Float, cy: Float, radius: Float) {
-                    val c = Offset(cx, cy)
-                    drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center = c, radius = radius), radius, c)
-                }
-                glow(p.glowTeal, w * 0.15f, h * 0.10f, w * 0.95f)
-                glow(p.glowPurple, w * 0.95f, h * 0.88f, w * 1.05f)
-            }
     ) { content() }
 }
 
@@ -177,10 +161,10 @@ fun IOSSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
         modifier
             .fillMaxWidth()
             .height(44.dp)
-            .clip(CircleShape)
-            .background(p.card)
-            .border(1.dp, p.border, CircleShape)
-            .padding(4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.card2)
+            .border(1.dp, p.border, RoundedCornerShape(12.dp))
+            .padding(3.dp)
     ) {
         val segment = maxWidth / options.size
         val x by animateDpAsState(segment * selected, spring(dampingRatio = 0.85f, stiffness = 500f), label = "segment")
@@ -189,8 +173,8 @@ fun IOSSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
                 .offset(x = x)
                 .width(segment)
                 .fillMaxHeight()
-                .clip(CircleShape)
-                .background(Brush.horizontalGradient(p.brand))
+                .clip(RoundedCornerShape(9.dp))
+                .background(p.label)
         )
         Row(Modifier.fillMaxSize()) {
             options.forEachIndexed { i, label ->
@@ -207,7 +191,7 @@ fun IOSSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
                         label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (i == selected) Color.White else p.secondary,
+                        color = if (i == selected) p.background else p.secondary,
                         maxLines = 1,
                     )
                 }
@@ -228,11 +212,12 @@ fun GlossyButton(
     height: Dp = 56.dp,
 ) {
     val p = LocalPalette.current
-    val c = colors ?: p.brand
+    val fill = colors?.let { Brush.horizontalGradient(it) } ?: p.accentFill
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "press")
-    val fg = textColor ?: Color.White
+    val fg = textColor ?: p.onButton
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier
             .height(height)
@@ -240,10 +225,8 @@ fun GlossyButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(18.dp, CircleShape, clip = false, ambientColor = c.last(), spotColor = c.last())
-            .clip(CircleShape)
-            .background(Brush.horizontalGradient(c))
-            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f), 0.5f to Color.Transparent))
+            .clip(shape)
+            .background(fill)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
@@ -257,7 +240,7 @@ fun GlossyButton(
                 text,
                 color = fg,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -285,9 +268,9 @@ fun GlassButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(CircleShape)
-            .background(p.card)
-            .border(1.dp, Brush.horizontalGradient(p.brand.map { it.copy(alpha = 0.6f) }), CircleShape)
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.card2)
+            .border(1.dp, p.border, RoundedCornerShape(12.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
@@ -316,9 +299,9 @@ fun GlassIconButton(
         Box(
             Modifier
                 .size(42.dp)
-                .clip(CircleShape)
-                .background(p.card)
-                .border(1.dp, p.border, CircleShape)
+                .clip(RoundedCornerShape(12.dp))
+                .background(p.card2)
+                .border(1.dp, p.border, RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -330,7 +313,7 @@ fun GlassIconButton(
                     .align(Alignment.TopEnd)
                     .offset(x = 4.dp, y = (-2).dp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(p.brand))
+                    .background(p.accentFill)
                     .padding(horizontal = 6.dp, vertical = 1.dp),
             ) {
                 Text(badge, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -394,7 +377,7 @@ fun CapsuleBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 7.dp
                     .fillMaxWidth(anim)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(colors ?: p.brand))
+                    .background(colors?.let { Brush.horizontalGradient(it) } ?: p.accentFill)
             )
         }
     }

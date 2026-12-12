@@ -76,18 +76,17 @@ object ShareSavings {
         val h = 1350
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(0xFF0B0B1A.toInt())
+        // Flat dark slate (the app's theme) with a soft light at the top right
+        c.drawColor(0xFF0A0F17.toInt())
         val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-        glow.shader = RadialGradient(w * 0.15f, h * 0.08f, w * 1.0f, 0xFF0E4A5E.toInt(), 0x000E4A5E, Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glow)
-        glow.shader = RadialGradient(w * 0.95f, h * 0.92f, w * 1.1f, 0xFF45247A.toInt(), 0x0045247A, Shader.TileMode.CLAMP)
+        glow.shader = RadialGradient(w * 0.85f, h * 0.05f, w * 0.9f, 0xFF18233A.toInt(), 0x0018233A, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), glow)
 
         drawLogo(c, (w - 210) / 2f, 130f, 210f)
 
         val bold = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFF4F6FF.toInt()
+            color = 0xFFE8EDF5.toInt()
             textSize = 66f
             typeface = bold
             textAlign = Paint.Align.CENTER
@@ -109,7 +108,7 @@ object ShareSavings {
         c.drawText(number, w / 2f, 760f, big)
 
         val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF9399BB.toInt()
+            color = 0xFF8B98AD.toInt()
             textSize = 46f
             textAlign = Paint.Align.CENTER
         }
@@ -131,7 +130,7 @@ object ShareSavings {
         val wFirst = brand.measureText(first)
         val wSecond = brand.measureText(second)
         val start = (w - wFirst - wSecond) / 2f
-        brand.color = 0xFFF4F6FF.toInt()
+        brand.color = 0xFFE8EDF5.toInt()
         c.drawText(first, start, 1130f, brand)
         brand.shader = LinearGradient(
             start + wFirst, 0f, start + wFirst + wSecond, 0f,
@@ -141,10 +140,10 @@ object ShareSavings {
 
         // "Free on Google Play" pill
         val pill = RectF(w / 2f - 270f, 1180f, w / 2f + 270f, 1264f)
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x22FFFFFF }
+        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6366F1.toInt() }
         c.drawRoundRect(pill, 42f, 42f, pillBg)
         val pillText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFF4F6FF.toInt()
+            color = 0xFFE8EDF5.toInt()
             textSize = 40f
             typeface = bold
             textAlign = Paint.Align.CENTER

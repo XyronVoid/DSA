@@ -112,7 +112,7 @@ private fun PickCard(icon: ImageVector, title: String, sub: String, size: String
             Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(p.brand)),
+                .background(p.accentFill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))

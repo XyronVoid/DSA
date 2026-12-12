@@ -285,7 +285,7 @@ private fun DoneView(s: ShareState, onShare: () -> Unit, onClose: () -> Unit) {
             Modifier
                 .size(76.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(p.brand)),
+                .background(p.accentFill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
