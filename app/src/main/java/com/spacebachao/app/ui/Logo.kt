@@ -48,52 +48,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The logo: a photo card squeezed by two chevrons, on the cyan → violet tile.
- * [spread] 0 = normal; 1 = card stretched wide and chevrons apart (start of the opening animation).
+ * The logo: two arrows pressing towards a line, on the cyan → violet tile.
+ * [squeeze] 0 = normal; 1 = arrows pressed towards the line (the "compress" move in the opening animation).
  * [shine] -1 = none; 0..1 = a soft light sweeping across the tile.
  * The launcher icon (res/drawable/ic_launcher_foreground.xml) and the store icon use the same shapes.
  */
-fun DrawScope.drawLogoMark(p: Palette, spread: Float = 0f, shine: Float = -1f) {
+fun DrawScope.drawLogoMark(p: Palette, squeeze: Float = 0f, shine: Float = -1f) {
     val s = size.minDimension
     val corner = CornerRadius(s * 0.26f, s * 0.26f)
-    val tile = Brush.linearGradient(p.logo, start = Offset.Zero, end = Offset(s, s))
-    drawRoundRect(brush = tile, size = Size(s, s), cornerRadius = corner)
-
-    // Photo card
-    val cw = s * 0.40f * (1f + 0.32f * spread)
-    val ch = s * 0.34f * (1f - 0.06f * spread)
-    val left = (s - cw) / 2f
-    val top = (s - ch) / 2f
-    drawRoundRect(Color.White, topLeft = Offset(left, top), size = Size(cw, ch), cornerRadius = CornerRadius(s * 0.07f, s * 0.07f))
-    // Sun and mountains, in the tile's colours so they read as cut-outs
-    drawCircle(tile, radius = ch * 0.11f, center = Offset(left + cw * 0.28f, top + ch * 0.32f))
-    val hills = Path().apply {
-        moveTo(left + cw * 0.12f, top + ch * 0.86f)
-        lineTo(left + cw * 0.42f, top + ch * 0.42f)
-        lineTo(left + cw * 0.60f, top + ch * 0.62f)
-        lineTo(left + cw * 0.72f, top + ch * 0.50f)
-        lineTo(left + cw * 0.88f, top + ch * 0.86f)
-        close()
-    }
-    drawPath(hills, tile)
-
-    // Chevrons pressing the card from both sides
-    val depth = s * 0.075f
-    val half = s * 0.11f
-    val gap = s * 0.06f
-    val cy = s / 2f
-    val lx = left - gap
-    val rx = left + cw + gap
-    val stroke = Stroke(width = s * 0.065f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    drawPath(Path().apply { moveTo(lx - depth, cy - half); lineTo(lx, cy); lineTo(lx - depth, cy + half) }, Color.White, style = stroke)
-    drawPath(Path().apply { moveTo(rx + depth, cy - half); lineTo(rx, cy); lineTo(rx + depth, cy + half) }, Color.White, style = stroke)
-
-    // Soft light on the top half
+    drawRoundRect(brush = Brush.linearGradient(p.logo, start = Offset.Zero, end = Offset(s, s)), size = Size(s, s), cornerRadius = corner)
     drawRoundRect(
-        brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.20f), 0.55f to Color.Transparent, endY = s),
+        brush = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.25f), 0.55f to Color.Transparent, endY = s),
         size = Size(s, s),
         cornerRadius = corner,
     )
+    val w = s * 0.075f
+    val c = Color.White
+    val cx = s / 2
+    val d = s * 0.07f * squeeze
+    // Middle line gets a little wider while pressed
+    val half = s * (0.23f + 0.04f * squeeze)
+    drawLine(c, Offset(cx - half, s * 0.5f), Offset(cx + half, s * 0.5f), w, StrokeCap.Round)
+    // Top arrow pointing down
+    drawLine(c, Offset(cx, s * 0.17f + d), Offset(cx, s * 0.40f + d), w, StrokeCap.Round)
+    drawLine(c, Offset(cx - s * 0.12f, s * 0.29f + d), Offset(cx, s * 0.41f + d), w, StrokeCap.Round)
+    drawLine(c, Offset(cx + s * 0.12f, s * 0.29f + d), Offset(cx, s * 0.41f + d), w, StrokeCap.Round)
+    // Bottom arrow pointing up
+    drawLine(c, Offset(cx, s * 0.83f - d), Offset(cx, s * 0.60f - d), w, StrokeCap.Round)
+    drawLine(c, Offset(cx - s * 0.12f, s * 0.71f - d), Offset(cx, s * 0.59f - d), w, StrokeCap.Round)
+    drawLine(c, Offset(cx + s * 0.12f, s * 0.71f - d), Offset(cx, s * 0.59f - d), w, StrokeCap.Round)
     if (shine in 0f..1f) {
         val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, s, s, corner)) }
         clipPath(clip) {
@@ -124,27 +107,30 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Opening animation (about 1.6 s): the tile fades in with the photo stretched wide, the chevrons press it into
- * shape (the "compress" move), a light sweeps across, the name slides up, then everything fades into the app.
+ * Opening animation (about 1.6 s): the logo grows in, its two arrows press towards the middle line once
+ * (the "compress" move) and let go while a light sweeps across, the name slides up, then it fades into the app.
  */
 @Composable
 fun LogoSplash(onDone: () -> Unit) {
     val p = LocalPalette.current
     val appear = remember { Animatable(0f) }
-    val spread = remember { Animatable(1f) }
+    val squeeze = remember { Animatable(0f) }
     val shine = remember { Animatable(-1f) }
     val words = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val done by rememberUpdatedState(onDone)
 
     LaunchedEffect(Unit) {
-        appear.animateTo(1f, tween(360, easing = FastOutSlowInEasing))
-        launch { words.animateTo(1f, tween(460, delayMillis = 140, easing = LinearOutSlowInEasing)) }
-        spread.animateTo(0f, tween(380, easing = FastOutSlowInEasing))
-        shine.snapTo(0f)
-        shine.animateTo(1f, tween(460, easing = LinearEasing))
-        shine.snapTo(-1f)
-        delay(160)
+        appear.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        launch { words.animateTo(1f, tween(420, easing = LinearOutSlowInEasing)) }
+        squeeze.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+        launch {
+            shine.snapTo(0f)
+            shine.animateTo(1f, tween(460, easing = LinearEasing))
+            shine.snapTo(-1f)
+        }
+        squeeze.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+        delay(300)
         fade.animateTo(0f, tween(260))
         done()
     }
@@ -162,14 +148,14 @@ fun LogoSplash(onDone: () -> Unit) {
             Canvas(
                 Modifier
                     .graphicsLayer {
-                        val sc = 0.72f + 0.28f * appear.value
+                        val sc = 0.6f + 0.4f * appear.value
                         scaleX = sc
-                        scaleY = sc
+                        scaleY = sc * (1f - 0.05f * squeeze.value)
                         alpha = appear.value
                     }
-                    .size(112.dp)
-                    .shadow(28.dp, RoundedCornerShape(29.dp), clip = false, ambientColor = p.gradC, spotColor = p.gradC)
-            ) { drawLogoMark(p, spread.value, shine.value) }
+                    .size(104.dp)
+                    .shadow(26.dp, RoundedCornerShape(27.dp), clip = false, ambientColor = p.gradC, spotColor = p.gradC)
+            ) { drawLogoMark(p, squeeze.value, shine.value) }
             Spacer(Modifier.height(26.dp))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

@@ -162,41 +162,28 @@ object ShareSavings {
             )
         }
         c.drawRoundRect(RectF(x, y, x + s, y + s), s * 0.26f, s * 0.26f, tile)
-        val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-        val cw = s * 0.40f
-        val ch = s * 0.34f
-        val left = x + (s - cw) / 2f
-        val top = y + (s - ch) / 2f
-        c.drawRoundRect(RectF(left, top, left + cw, top + ch), s * 0.07f, s * 0.07f, white)
-        c.drawCircle(left + cw * 0.28f, top + ch * 0.32f, ch * 0.11f, tile)
-        val hills = Path().apply {
-            moveTo(left + cw * 0.12f, top + ch * 0.86f)
-            lineTo(left + cw * 0.42f, top + ch * 0.42f)
-            lineTo(left + cw * 0.60f, top + ch * 0.62f)
-            lineTo(left + cw * 0.72f, top + ch * 0.50f)
-            lineTo(left + cw * 0.88f, top + ch * 0.86f)
-            close()
-        }
-        c.drawPath(hills, tile)
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = s * 0.065f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }
-        val depth = s * 0.075f
-        val half = s * 0.11f
-        val gap = s * 0.06f
-        val cy = y + s / 2f
-        val lx = left - gap
-        val rx = left + cw + gap
-        c.drawPath(Path().apply { moveTo(lx - depth, cy - half); lineTo(lx, cy); lineTo(lx - depth, cy + half) }, stroke)
-        c.drawPath(Path().apply { moveTo(rx + depth, cy - half); lineTo(rx, cy); lineTo(rx + depth, cy + half) }, stroke)
         val gloss = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, y, 0f, y + s * 0.55f, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, y, 0f, y + s * 0.55f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         }
         c.drawRoundRect(RectF(x, y, x + s, y + s), s * 0.26f, s * 0.26f, gloss)
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = s * 0.075f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val cx = x + s / 2f
+        fun ln(x1: Float, y1: Float, x2: Float, y2: Float) = c.drawLine(x + x1 * s, y + y1 * s, x + x2 * s, y + y2 * s, line)
+        // Middle line
+        ln(0.27f, 0.5f, 0.73f, 0.5f)
+        // Top arrow pointing down
+        c.drawLine(cx, y + 0.17f * s, cx, y + 0.40f * s, line)
+        ln(0.38f, 0.29f, 0.5f, 0.41f)
+        ln(0.62f, 0.29f, 0.5f, 0.41f)
+        // Bottom arrow pointing up
+        c.drawLine(cx, y + 0.83f * s, cx, y + 0.60f * s, line)
+        ln(0.38f, 0.71f, 0.5f, 0.59f)
+        ln(0.62f, 0.71f, 0.5f, 0.59f)
     }
 }
 

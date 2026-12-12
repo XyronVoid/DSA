@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Storage Compressor logo: a photo card (sun and hills cut out) squeezed by two chevrons.
-     Same shapes as drawLogoMark() in ui/Logo.kt, scaled to stay inside the 66 dp safe zone. -->
+<!-- Storage Compressor logo: two arrows pressing towards a line -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M43.08,39.72 H64.92 A5.88,5.88 0 0 1 70.8,45.6 V62.4 A5.88,5.88 0 0 1 64.92,68.28 H43.08 A5.88,5.88 0 0 1 37.2,62.4 V45.6 A5.88,5.88 0 0 1 43.08,39.72 Z M49.75,48.859 A3.142,3.142 0 1 0 43.466,48.859 A3.142,3.142 0 1 0 49.75,48.859 Z M41.232,64.282 L51.312,51.715 L57.36,57.427 L61.392,54 L66.768,64.282 Z" />
+        android:pathData="M37.4,54 L70.6,54"
+        android:strokeWidth="5.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
     <path
-        android:pathData="M25.86,44.76 L32.16,54 L25.86,63.24 M82.14,44.76 L75.84,54 L82.14,63.24"
-        android:strokeWidth="5.46"
+        android:pathData="M54,30.2 L54,46.8 M45.4,38.9 L54,47.5 L62.6,38.9"
+        android:strokeWidth="5.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,77.8 L54,61.2 M45.4,69.1 L54,60.5 L62.6,69.1"
+        android:strokeWidth="5.4"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
