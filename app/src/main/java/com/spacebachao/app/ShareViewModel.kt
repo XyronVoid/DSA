@@ -87,6 +87,10 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
     private var estimateJob: Job? = null
     private var loaded = false
 
+    /** The kept usage was read, so saving it back can't lower it. */
+    @Volatile
+    private var vaultOk = false
+
     private val outDir: File get() = File(ctx.cacheDir, "share/out")
 
     fun load(uris: List<Uri>) {
@@ -95,10 +99,15 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             outDir.deleteRecursively()
             outDir.mkdirs()
-            // Usage kept by Google Play services first, so a reinstall can't reset the free limit here either
-            UsageVault.read(ctx)?.let { kept ->
-                if (kept.used > prefs.freeUsed) prefs.freeUsed = kept.used
-                if (kept.bonus > prefs.freeBonus) prefs.freeBonus = kept.bonus
+            // Usage kept by Google Play services (in parallel, so the screen opens at once): a reinstall
+            // can't reset the free limit here either
+            viewModelScope.launch(Dispatchers.IO) {
+                UsageVault.read(ctx)?.let { kept ->
+                    vaultOk = true
+                    if (kept.used > prefs.freeUsed) prefs.freeUsed = kept.used
+                    if (kept.bonus > prefs.freeBonus) prefs.freeBonus = kept.bonus
+                    _state.update { it.copy(left = leftFor(it.tier)) }
+                }
             }
             val plan = Plan.resolve(ctx, prefs)
             val items = ArrayList<MediaFile>()
@@ -301,7 +310,7 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
                     copyUri(uri, j)?.let { outs += it }
                 }
             } finally {
-                if (tier == Tier.FREE) UsageVault.save(ctx, prefs.freeUsed, prefs.freeBonus)
+                if (tier == Tier.FREE && vaultOk) UsageVault.save(ctx, prefs.freeUsed, prefs.freeBonus)
                 _state.update {
                     it.copy(running = false, done = true, outputs = outs.toList(), left = leftFor(tier), progress = -1f)
                 }

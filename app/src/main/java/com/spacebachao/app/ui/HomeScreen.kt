@@ -262,7 +262,13 @@ fun HomeScreen(
                 }
             }
             item(key = "h_hero", span = { GridItemSpan(maxLineSpan) }) {
-                SavingsHero(state, onBiggest = { vm.selectBiggestWins() }, modifier = Modifier.padding(bottom = 12.dp))
+                SavingsHero(
+                    state,
+                    onBiggest = { vm.selectBiggestWins() },
+                    modifier = Modifier
+                        .padding(bottom = 12.dp)
+                        .tourTarget("hero"),
+                )
             }
             item(key = "h_storage", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.tourTarget("ring")) {
@@ -404,10 +410,12 @@ fun HomeScreen(
                 targets = tourTargets,
                 onStep = { step ->
                     when (step.id) {
-                        "plan", "bin", "settings", "ring" -> gridState.animateScrollToItem(0)
-                        "tabs", "progress", "planUsage" -> gridState.animateScrollToItem(1)
-                        "picks" -> gridState.animateScrollToItem(2)
-                        "select" -> gridState.animateScrollToItem(3)
+                        // Grid items: 0 title, 1 savings card, 2 storage, 3 tabs + progress, 4 smart picks, then files
+                        "plan", "bin", "settings", "hero" -> gridState.animateScrollToItem(0)
+                        "ring" -> gridState.animateScrollToItem(1)
+                        "tabs", "progress", "planUsage" -> gridState.animateScrollToItem(2)
+                        "picks" -> gridState.animateScrollToItem(3)
+                        "select" -> gridState.animateScrollToItem(4)
                         else -> {
                             // The Compress panel only shows with a file selected: pick the biggest one for the tour
                             if (state.selected.isEmpty() && list.isNotEmpty()) {
@@ -793,6 +801,15 @@ private fun tourSteps(state: UiState, hasFiles: Boolean): List<TourStep> = build
     add(TourStep("plan", "Your plan", "Shows the plan you're on. Tap it to compare Free and Pro."))
     add(TourStep("bin", "Bin", "Originals of replaced files wait here. Preview a photo or play a video, restore it, or free up the space."))
     add(TourStep("settings", "Settings", "How long the Bin keeps originals, HEIC photos, your coupon code, and this guide again."))
+    if (state.potential.bytes >= HERO_MIN_BYTES) {
+        add(
+            TourStep(
+                "hero",
+                "Space you can free up",
+                "About how much your photos and videos can give back. Select the biggest wins picks the files that free the most.",
+            )
+        )
+    }
     add(
         TourStep(
             "ring",

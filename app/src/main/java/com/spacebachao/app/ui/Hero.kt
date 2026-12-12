@@ -37,7 +37,7 @@ import com.spacebachao.app.ui.theme.LocalPalette
 import java.text.NumberFormat
 
 /** Shown only when there is something worth doing (at least this much can be freed). */
-private const val HERO_MIN_BYTES = 50_000_000L
+internal const val HERO_MIN_BYTES = 50_000_000L
 
 /**
  * Home's first card: about how much space the remaining photos and videos could give back, and one button
