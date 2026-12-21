@@ -24,7 +24,7 @@ namespace NotchIsland.Services
             var result = new List<AppWindow>();
             var seen = new HashSet<IntPtr>();
 
-            Native.EnumWindows((hwnd, _) =>
+            Native.EnumWindows((hwnd, lParam) =>
             {
                 try
                 {
