@@ -288,6 +288,8 @@ namespace NotchIsland
         public string Visualizer { get; set; } = "Pixels";
         public double Corners { get; set; } = 1.0;
         public bool TaskbarAutoHide { get; set; } = true;
+        public bool MediaOverApps { get; set; } = true;
+        public bool HideInFullscreen { get; set; }
         public List<string> DockPins { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();

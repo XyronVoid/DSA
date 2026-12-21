@@ -543,6 +543,20 @@ namespace NotchIsland
                     _settings.Save();
                     island.RefreshTiles();
                 }));
+            Row("Show what's playing over apps",
+                "While a song or video plays, the island stays as a small pill with the artwork, even over full-screen YouTube, instead of shrinking to a thin line.",
+                Toggle(_settings.MediaOverApps, on =>
+                {
+                    _settings.MediaOverApps = on;
+                    _settings.Save();
+                }));
+            Row("Hide during full-screen apps",
+                "Hides the island completely while a game or video is full screen. Off by default, so the island stays with your video.",
+                Toggle(_settings.HideInFullscreen, on =>
+                {
+                    _settings.HideInFullscreen = on;
+                    _settings.Save();
+                }));
             Row("Thin line over open apps", "When an app fills the top of the screen, the island shrinks to a thin line so it never covers the address bar or tabs. Touch the top edge to bring it back.",
                 Toggle(_settings.AutoHide, on =>
                 {

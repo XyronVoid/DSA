@@ -93,6 +93,7 @@ namespace NotchIsland
         private ReminderItem _activeReminder;
         private FrameworkElement _currentLayer;
         private bool _userHidden, _fullscreenHidden;
+        private DateTime _lastPlayingAt = DateTime.MinValue;
         private bool _lineMode, _peeking, _clickThrough;
         private int _peekTicks, _unpeekTicks;
         private bool _keyboardMode;
@@ -1619,7 +1620,8 @@ namespace NotchIsland
 
         private void OnHousekeeping()
         {
-            bool fullscreen = Native.IsFullscreenAppRunning();
+            // Full-screen videos keep the island (it shows what's playing); only hide it if the user asked to.
+            bool fullscreen = _settings.HideInFullscreen && Native.IsFullscreenAppRunning();
             if (fullscreen != _fullscreenHidden)
             {
                 _fullscreenHidden = fullscreen;
@@ -1667,9 +1669,15 @@ namespace NotchIsland
                 }
             }
 
-            if (decided && covered != _lineMode)
+            // While a song or video plays, the island shows it as a pill even over apps and full-screen video,
+            // instead of shrinking to the thin line. A short pause keeps it for a few seconds.
+            if (Media.HasSession && Media.IsPlaying) _lastPlayingAt = DateTime.Now;
+            bool mediaShowing = _settings.MediaOverApps && Media.HasSession && (DateTime.Now - _lastPlayingAt).TotalSeconds < 4;
+            bool wantLine = covered && !mediaShowing;
+
+            if (decided && wantLine != _lineMode)
             {
-                _lineMode = covered;
+                _lineMode = wantLine;
                 _peeking = false;
                 _peekTicks = 0;
                 _unpeekTicks = 0;
