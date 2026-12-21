@@ -23,7 +23,7 @@ namespace NotchIsland
     /// </summary>
     public sealed class DockWindow : Window
     {
-        private enum Kind { Launcher, App, Separator, Music, Clock, Trash }
+        private enum Kind { Launcher, App, Separator, Music, Quick, Clock, Trash }
 
         private sealed class DockItem
         {
@@ -85,7 +85,7 @@ namespace NotchIsland
         private readonly TextBlock _labelText;
         private readonly List<DockItem> _apps = new List<DockItem>();
         private readonly List<DockItem> _ordered = new List<DockItem>();
-        private readonly DockItem _launcher, _separator, _music, _clock, _trash;
+        private readonly DockItem _launcher, _separator, _music, _quick, _clock, _trash;
         private readonly ScreenSampler _sampler = new ScreenSampler();
         private readonly DispatcherTimer _refreshTimer, _watchTimer, _glassTimer, _slowTimer;
 
@@ -140,9 +140,9 @@ namespace NotchIsland
             _glassHost.Children.Add(_glassImage);
 
             var tint = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x48, 0xFF, 0xFF, 0xFF), 0));
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 0.5));
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0x10, 0x10, 0x18), 1));
+            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x3A, 0x3A, 0x42), 0));
+            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0x22, 0x22, 0x28), 0.5));
+            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x99, 0x14, 0x14, 0x18), 1));
             var rim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
             rim.GradientStops.Add(new GradientStop(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), 0));
             rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 0.6));
@@ -223,6 +223,31 @@ namespace NotchIsland
             musicRow.Children.Add(_musicTitle);
             musicRow.Children.Add(playButton);
             _music.View = musicRow;
+
+            _quick = new DockItem { Kind = Kind.Quick, FixedWidth = 48 };
+            var quickButton = new Border
+            {
+                Width = 38,
+                Height = 38,
+                CornerRadius = new CornerRadius(19),
+                Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(0.8),
+                Cursor = Cursors.Hand,
+                ToolTip = "Wi-Fi, sound, battery (Win + A)",
+                Child = Glyphs.Icon(Glyphs.Sliders, Glyphs.SlidersKnobs, Brushes.White, 18, 1.6)
+            };
+            ((FrameworkElement)quickButton.Child).HorizontalAlignment = HorizontalAlignment.Center;
+            ((FrameworkElement)quickButton.Child).VerticalAlignment = VerticalAlignment.Center;
+            quickButton.MouseLeftButtonUp += (s, e) => { PressWinPlus(0x41); e.Handled = true; }; // Win+A: quick settings
+            _quick.View = new Grid
+            {
+                Width = 48,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 13),
+                Background = Brushes.Transparent,
+                Children = { quickButton }
+            };
 
             _clock = new DockItem { Kind = Kind.Clock, FixedWidth = 76 };
             _clockTime = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
@@ -482,6 +507,7 @@ namespace NotchIsland
             _ordered.AddRange(_apps.Where(a => !a.Pinned));
             _ordered.Add(_separator);
             _ordered.Add(_music);
+            _ordered.Add(_quick);
             _ordered.Add(_clock);
             _ordered.Add(_trash);
 

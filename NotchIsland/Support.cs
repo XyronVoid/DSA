@@ -269,6 +269,7 @@ namespace NotchIsland
         public bool AutoHide { get; set; } = true;
         public bool DockEnabled { get; set; } = true;
         public bool HideTaskbar { get; set; }
+        public int SettingsVersion { get; set; }
         public List<string> DockPins { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
@@ -289,12 +290,19 @@ namespace NotchIsland
                     {
                         loaded.Todos ??= new List<TodoItem>();
                         loaded.Reminders ??= new List<ReminderItem>();
+                        if (loaded.SettingsVersion < 3)
+                        {
+                            // Version 3: the dock replaces the Windows taskbar by default.
+                            loaded.HideTaskbar = true;
+                            loaded.SettingsVersion = 3;
+                            loaded.Save();
+                        }
                         return loaded;
                     }
                 }
             }
             catch (Exception ex) { Log.Write(ex); }
-            return new Settings();
+            return new Settings { HideTaskbar = true, SettingsVersion = 3 };
         }
 
         public void Save()
@@ -339,7 +347,10 @@ namespace NotchIsland
         }
     }
 
-    /// <summary>Turns Windows' own taskbar auto-hide on or off (so the dock can take its place).</summary>
+    /// <summary>
+    /// Makes Windows' own taskbar disappear completely so only the dock shows: auto-hide gives the screen space back,
+    /// and the taskbar window itself is hidden so it can't pop up at the bottom edge. Everything is restored on exit.
+    /// </summary>
     internal static class TaskbarService
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -360,8 +371,13 @@ namespace NotchIsland
         private const uint ABM_SETSTATE = 10;
         private const int ABS_AUTOHIDE = 1;
         private const int ABS_ALWAYSONTOP = 2;
+        private const int SW_HIDE = 0;
+        private const int SW_SHOWNOACTIVATE = 4;
 
         private static bool? _originalAutoHide;
+        private static bool _hidden;
+
+        public static bool IsHidden => _hidden;
 
         public static bool IsAutoHide
         {
@@ -376,11 +392,10 @@ namespace NotchIsland
             }
         }
 
-        public static void SetAutoHide(bool autoHide)
+        private static void SetAutoHide(bool autoHide)
         {
             try
             {
-                if (_originalAutoHide == null) _originalAutoHide = IsAutoHide;
                 var data = new APPBARDATA
                 {
                     cbSize = Marshal.SizeOf<APPBARDATA>(),
@@ -392,10 +407,82 @@ namespace NotchIsland
             catch (Exception ex) { Log.Write(ex); }
         }
 
-        /// <summary>Puts the taskbar back the way it was before Notch Island changed it.</summary>
+        public static void SetHidden(bool hidden)
+        {
+            if (hidden == _hidden) return;
+            if (hidden)
+            {
+                if (_originalAutoHide == null) _originalAutoHide = IsAutoHide;
+                _hidden = true;
+                SetAutoHide(true);
+                ShowTaskbars(false);
+            }
+            else
+            {
+                _hidden = false;
+                ShowTaskbars(true);
+                SetAutoHide(_originalAutoHide ?? false);
+            }
+        }
+
+        /// <summary>Called often while hidden: Windows likes to bring the taskbar back (after Start, display changes...).</summary>
+        public static void Enforce()
+        {
+            if (!_hidden || ShellFlyoutOpen()) return;
+            ShowTaskbars(false);
+        }
+
+        /// <summary>Puts the taskbar back exactly as it was before Notch Island changed it.</summary>
         public static void Restore()
         {
+            if (!_hidden && _originalAutoHide == null) return;
+            _hidden = false;
+            ShowTaskbars(true);
             if (_originalAutoHide.HasValue) SetAutoHide(_originalAutoHide.Value);
+        }
+
+        private static void ShowTaskbars(bool show)
+        {
+            try
+            {
+                var bars = new List<IntPtr>();
+                Native.EnumWindows((hwnd, lParam) =>
+                {
+                    string cls = Native.ClassOf(hwnd);
+                    if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") bars.Add(hwnd);
+                    return true;
+                }, IntPtr.Zero);
+
+                foreach (IntPtr bar in bars)
+                {
+                    bool visible = Native.IsWindowVisible(bar);
+                    if (show && !visible) Native.ShowWindow(bar, SW_SHOWNOACTIVATE);
+                    else if (!show && visible) Native.ShowWindow(bar, SW_HIDE);
+                }
+            }
+            catch (Exception ex) { Log.Write(ex); }
+        }
+
+        /// <summary>Start menu, search, quick settings or notifications are open: leave the shell alone for now.</summary>
+        private static bool ShellFlyoutOpen()
+        {
+            try
+            {
+                IntPtr fg = Native.GetForegroundWindow();
+                if (fg == IntPtr.Zero) return false;
+                string cls = Native.ClassOf(fg);
+                if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" || cls == "Windows.UI.Core.CoreWindow" ||
+                    cls == "XamlExplorerHostIslandWindow" || cls == "TopLevelWindowForOverflowXamlIsland" || cls == "NotifyIconOverflowWindow")
+                    return true;
+                string exe = Shell.ProcessPathOf(fg, out _) ?? "";
+                string name = System.IO.Path.GetFileNameWithoutExtension(exe);
+                return name.Equals("StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                       name.Equals("SearchHost", StringComparison.OrdinalIgnoreCase) ||
+                       name.Equals("SearchApp", StringComparison.OrdinalIgnoreCase) ||
+                       name.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ||
+                       name.Equals("ShellHost", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
         }
     }
 

@@ -95,6 +95,8 @@ namespace NotchIsland
         private IntPtr _hwnd;
         private double _wavePhase, _waveAmp;
         private Color _lastAccent = DefaultAccent;
+        private DateTime _micToggledAt = DateTime.MinValue;
+        private bool _micMutedByUs;
 
         private readonly DispatcherTimer _hoverTimer, _leaveTimer, _hudTimer, _uiTick, _housekeeping, _barTimer;
         private readonly DispatcherTimer _watchTimer, _glassTimer, _waveTimer, _themeNameTimer;
@@ -275,6 +277,7 @@ namespace NotchIsland
         {
             if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyMic)
             {
+                _micToggledAt = DateTime.Now;
                 if (_volume.MicAvailable) _volume.ToggleMic();
                 else OnMicChanged(false);
                 handled = true;
@@ -355,7 +358,7 @@ namespace NotchIsland
         private void BuildTiles()
         {
             AddTile("Mic", Glyphs.Mic, null, () => _volume.MicMuted, () => _volume.MicMuted, () => !_volume.MicAvailable ? "None" : _volume.MicMuted ? "Muted" : "On", RedBrush,
-                () => _volume.ToggleMic());
+                () => { _micToggledAt = DateTime.Now; _volume.ToggleMic(); });
             AddTile("Sound", Glyphs.SpeakerWaves, Glyphs.Speaker, () => _volume.Muted, () => _volume.Muted, () => _volume.Muted ? "Muted" : "On", RedBrush,
                 () => _volume.ToggleMute());
             AddTile("Dock", Glyphs.Dock, null, () => _settings.DockEnabled, null, () => _settings.DockEnabled ? "On" : "Off", BlueBrush,
@@ -413,7 +416,7 @@ namespace NotchIsland
                 layer = null; w = notch ? 150 : 110; h = 5; r = 2.5; top = 0; return;
             }
             if (_timerEnd.HasValue) { layer = CompactTimer; w = 220 + extra; h = 32; r = 16; return; }
-            if (_volume.MicMuted) { layer = MicHud; w = 200 + extra; h = 32; r = 16; return; }
+            if (_volume.MicMuted && _micMutedByUs) { layer = MicHud; w = 200 + extra; h = 32; r = 16; return; }
             if (Media.HasSession) { layer = CompactMedia; w = 226 + extra; h = 32; r = 16; return; }
             layer = null; w = notch ? 190 : 126; h = 32; r = notch ? 12 : 16;
         }
@@ -1361,6 +1364,8 @@ namespace NotchIsland
 
         private void OnMicChanged(bool muted)
         {
+            if ((DateTime.Now - _micToggledAt).TotalSeconds < 3) _micMutedByUs = muted;
+            else if (!muted) _micMutedByUs = false;
             RefreshMicHud();
             RefreshTiles();
             if (!_expanded) ShowHud(Hud.Mic, 1500);

@@ -33,7 +33,8 @@ If Windows shows "Windows protected your PC", click **More info → Run anyway**
 - Right-click an icon: switch windows, New window, Keep in Dock / Remove from Dock, Close
 - Start button (left), now playing, clock (click for calendar), Recycle Bin (right)
 - Slides away when a maximised app is in front; push the mouse to the bottom edge to bring it back
-- **Hide Windows taskbar** (tray menu, Controls tab, or right-click the dock) turns on Windows' own taskbar auto-hide,
+- The **Windows taskbar is hidden** while the dock is on (turn it back with *Hide Windows taskbar* in the right-click menu or Controls tab).
+  Quick settings button (Wi-Fi, sound, battery) sits next to the clock. Old note:
   so only the dock shows. It's put back when you exit Notch Island.
 
 ## Tray menu (icon next to the clock)

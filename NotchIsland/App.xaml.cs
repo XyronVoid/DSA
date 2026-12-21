@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace NotchIsland
 {
@@ -10,6 +11,7 @@ namespace NotchIsland
         private Mutex _mutex;
         private bool _ownsMutex;
         private Tray _tray;
+        private DispatcherTimer _taskbarTimer;
 
         public static App Instance => (App)Current;
         public Settings Settings { get; private set; }
@@ -49,8 +51,9 @@ namespace NotchIsland
                 Island = new MainWindow(Settings);
                 Island.Show();
 
-                if (Settings.HideTaskbar) TaskbarService.SetAutoHide(true);
                 if (Settings.DockEnabled) CreateDock();
+                ApplyTaskbar();
+                SessionEnding += (s, args) => TaskbarService.Restore();
 
                 _tray = new Tray(this);
             }
@@ -86,7 +89,25 @@ namespace NotchIsland
                 Dock.Close();
                 Dock = null;
             }
+            ApplyTaskbar();
             Island?.RefreshTiles();
+        }
+
+        /// <summary>The Windows taskbar is hidden only while the dock is there to replace it.</summary>
+        private void ApplyTaskbar()
+        {
+            bool hide = Settings.HideTaskbar && Settings.DockEnabled && Dock != null;
+            TaskbarService.SetHidden(hide);
+            if (hide)
+            {
+                if (_taskbarTimer == null)
+                {
+                    _taskbarTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+                    _taskbarTimer.Tick += (s, e) => TaskbarService.Enforce();
+                }
+                _taskbarTimer.Start();
+            }
+            else _taskbarTimer?.Stop();
         }
 
         public void ShowMenu()
@@ -98,14 +119,15 @@ namespace NotchIsland
         {
             Settings.HideTaskbar = hidden;
             Settings.Save();
-            TaskbarService.SetAutoHide(hidden);
+            ApplyTaskbar();
             Island?.RefreshTiles();
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
             _tray?.Dispose();
-            if (Settings != null && Settings.HideTaskbar) TaskbarService.Restore();
+            _taskbarTimer?.Stop();
+            TaskbarService.Restore();
             if (_ownsMutex)
             {
                 try { _mutex.ReleaseMutex(); } catch { }
