@@ -26,7 +26,9 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true `
             -p:DebugType=none `
-            -o publish
+            -clp:ErrorsOnly -nologo `
+            -o publish 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item publish/NotchIsland.exe NotchIsland.exe
 
       - uses: actions/upload-artifact@v4
@@ -44,3 +46,12 @@ jobs:
             --target "${{ github.sha }}" \
             --title "Notch Island for Windows" \
             --notes "Download NotchIsland.exe on your laptop and double-click it. If Windows says 'Windows protected your PC', click More info -> Run anyway."
+
+      - name: Share the build log if something failed
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete notch-build-log --yes --cleanup-tag || true
+          gh release create notch-build-log build.log --target "${{ github.sha }}" --title "Notch Island build log" --notes "Build errors" --prerelease

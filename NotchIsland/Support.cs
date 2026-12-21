@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
 using Microsoft.Win32;
 
 namespace NotchIsland
 {
-    /// <summary>Win32 calls the island needs.</summary>
+    /// <summary>Win32 calls used by the island and the dock.</summary>
     internal static class Native
     {
         public const int GWL_EXSTYLE = -20;
+        public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
         public const int WS_EX_NOACTIVATE = 0x08000000;
 
@@ -18,10 +22,32 @@ namespace NotchIsland
         public const uint SWP_NOACTIVATE = 0x0010;
         public const uint SWP_NOOWNERZORDER = 0x0200;
 
-        // SHQueryUserNotificationState results
-        public const int QUNS_BUSY = 2;                    // a full-screen app is in front
-        public const int QUNS_RUNNING_D3D_FULL_SCREEN = 3; // a full-screen game
+        public const int QUNS_BUSY = 2;
+        public const int QUNS_RUNNING_D3D_FULL_SCREEN = 3;
         public const int QUNS_PRESENTATION_MODE = 4;
+
+        public const int SW_MINIMIZE = 6;
+        public const int SW_RESTORE = 9;
+        public const int WM_CLOSE = 0x0010;
+        public const int WM_HOTKEY = 0x0312;
+        public const int WM_CLIPBOARDUPDATE = 0x031D;
+        public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+        public const int DWMWA_CLOAKED = 14;
+        public const uint GW_OWNER = 4;
+        public const uint MOD_ALT = 0x0001;
+        public const uint MOD_CONTROL = 0x0002;
+        public const uint MOD_NOREPEAT = 0x4000;
+        public const byte VK_LWIN = 0x5B;
+        public const uint KEYEVENTF_KEYUP = 0x0002;
+        public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT { public int X; public int Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+        public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
         public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
@@ -35,35 +61,240 @@ namespace NotchIsland
 
         [DllImport("shell32.dll")]
         public static extern int SHQueryUserNotificationState(out int state);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetCursorPos(out POINT point);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool BringWindowToTop(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsIconic(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsZoomed(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetWindowTextLength(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetClassName(IntPtr hWnd, StringBuilder text, int maxCount);
+
+        [DllImport("user32.dll")]
+        public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool attach);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AddClipboardFormatListener(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extraInfo);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr FindWindow(string className, string windowName);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out RECT value, int size);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out int value, int size);
+
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint processId);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
+
+        [DllImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CloseHandle(IntPtr handle);
+
+        // ------------------------------------------------------------------ helpers
+
+        public static void ChangeExStyle(IntPtr hwnd, int add, int remove)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            int style = GetWindowLong(hwnd, GWL_EXSTYLE);
+            int updated = (style | add) & ~remove;
+            if (updated != style) SetWindowLong(hwnd, GWL_EXSTYLE, updated);
+        }
+
+        public static void KeepOnTop(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+
+        public static string ClassOf(IntPtr hwnd)
+        {
+            var sb = new StringBuilder(256);
+            GetClassName(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        public static string TitleOf(IntPtr hwnd)
+        {
+            int length = GetWindowTextLength(hwnd);
+            if (length <= 0) return "";
+            var sb = new StringBuilder(length + 1);
+            GetWindowText(hwnd, sb, sb.Capacity);
+            return sb.ToString();
+        }
+
+        /// <summary>Desktop, wallpaper and taskbar windows: these never count as "an app on top".</summary>
+        public static bool IsShellWindow(IntPtr hwnd)
+        {
+            string cls = ClassOf(hwnd);
+            return cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd";
+        }
+
+        /// <summary>The visible frame of a window in screen pixels (without the invisible resize border).</summary>
+        public static bool TryGetFrame(IntPtr hwnd, out RECT rect)
+        {
+            if (DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf<RECT>()) == 0) return true;
+            return GetWindowRect(hwnd, out rect);
+        }
+
+        public static bool IsFullscreenAppRunning()
+        {
+            try
+            {
+                if (SHQueryUserNotificationState(out int state) == 0)
+                    return state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE;
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>Brings a window to the front, even when Windows is strict about focus.</summary>
+        public static void BringToFront(IntPtr hwnd)
+        {
+            if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+            if (SetForegroundWindow(hwnd)) return;
+
+            IntPtr foreground = GetForegroundWindow();
+            uint foregroundThread = GetWindowThreadProcessId(foreground, out _);
+            uint thisThread = GetCurrentThreadId();
+            if (foregroundThread != thisThread)
+            {
+                AttachThreadInput(thisThread, foregroundThread, true);
+                SetForegroundWindow(hwnd);
+                BringWindowToTop(hwnd);
+                AttachThreadInput(thisThread, foregroundThread, false);
+            }
+        }
+
+        public static void PressWindowsKey()
+        {
+            keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
+            keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
     }
 
-    /// <summary>Very small settings file in %AppData%\NotchIsland.</summary>
+    public sealed class TodoItem
+    {
+        public string Text { get; set; } = "";
+        public bool Done { get; set; }
+    }
+
+    public sealed class ReminderItem
+    {
+        public string Text { get; set; } = "";
+        public DateTime Due { get; set; }
+    }
+
+    /// <summary>Settings saved as JSON in %AppData%\NotchIsland.</summary>
     public sealed class Settings
     {
         public bool NotchStyle { get; set; }
+        public string Theme { get; set; } = "Pure Black";
+        public bool OpenOnHover { get; set; }
+        public bool AutoHide { get; set; } = true;
+        public bool DockEnabled { get; set; } = true;
+        public bool HideTaskbar { get; set; }
+        public List<string> DockPins { get; set; }
+        public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
+        public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NotchIsland");
 
-        private static string FilePath => Path.Combine(Folder, "settings.txt");
+        private static string FilePath => Path.Combine(Folder, "settings.json");
 
         public static Settings Load()
         {
-            var settings = new Settings();
             try
             {
                 if (File.Exists(FilePath))
                 {
-                    foreach (string line in File.ReadAllLines(FilePath))
+                    var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath));
+                    if (loaded != null)
                     {
-                        string[] parts = line.Split('=', 2);
-                        if (parts.Length != 2) continue;
-                        if (parts[0].Trim() == "style") settings.NotchStyle = parts[1].Trim() == "notch";
+                        loaded.Todos ??= new List<TodoItem>();
+                        loaded.Reminders ??= new List<ReminderItem>();
+                        return loaded;
                     }
                 }
             }
-            catch { }
-            return settings;
+            catch (Exception ex) { Log.Write(ex); }
+            return new Settings();
         }
 
         public void Save()
@@ -71,9 +302,9 @@ namespace NotchIsland
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(FilePath, "style=" + (NotchStyle ? "notch" : "island") + Environment.NewLine);
+                File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
             }
-            catch { }
+            catch (Exception ex) { Log.Write(ex); }
         }
     }
 
@@ -108,6 +339,66 @@ namespace NotchIsland
         }
     }
 
+    /// <summary>Turns Windows' own taskbar auto-hide on or off (so the dock can take its place).</summary>
+    internal static class TaskbarService
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct APPBARDATA
+        {
+            public int cbSize;
+            public IntPtr hWnd;
+            public uint uCallbackMessage;
+            public uint uEdge;
+            public Native.RECT rc;
+            public IntPtr lParam;
+        }
+
+        [DllImport("shell32.dll")]
+        private static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
+
+        private const uint ABM_GETSTATE = 4;
+        private const uint ABM_SETSTATE = 10;
+        private const int ABS_AUTOHIDE = 1;
+        private const int ABS_ALWAYSONTOP = 2;
+
+        private static bool? _originalAutoHide;
+
+        public static bool IsAutoHide
+        {
+            get
+            {
+                try
+                {
+                    var data = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = Native.FindWindow("Shell_TrayWnd", null) };
+                    return (SHAppBarMessage(ABM_GETSTATE, ref data).ToUInt64() & ABS_AUTOHIDE) != 0;
+                }
+                catch { return false; }
+            }
+        }
+
+        public static void SetAutoHide(bool autoHide)
+        {
+            try
+            {
+                if (_originalAutoHide == null) _originalAutoHide = IsAutoHide;
+                var data = new APPBARDATA
+                {
+                    cbSize = Marshal.SizeOf<APPBARDATA>(),
+                    hWnd = Native.FindWindow("Shell_TrayWnd", null),
+                    lParam = new IntPtr(autoHide ? ABS_AUTOHIDE : ABS_ALWAYSONTOP)
+                };
+                SHAppBarMessage(ABM_SETSTATE, ref data);
+            }
+            catch (Exception ex) { Log.Write(ex); }
+        }
+
+        /// <summary>Puts the taskbar back the way it was before Notch Island changed it.</summary>
+        public static void Restore()
+        {
+            if (_originalAutoHide.HasValue) SetAutoHide(_originalAutoHide.Value);
+        }
+    }
+
     internal static class Log
     {
         public static void Write(object message)
@@ -131,8 +422,8 @@ namespace NotchIsland
         public double Value;
         public double Velocity;
         public double Target;
-        private double _stiffness;
-        private double _friction;
+        private readonly double _stiffness;
+        private readonly double _friction;
 
         public Spring(double start, double response = 0.46, double dampingRatio = 0.7)
         {
@@ -143,6 +434,12 @@ namespace NotchIsland
         }
 
         public bool IsResting => Value == Target && Velocity == 0;
+
+        public void Snap(double value)
+        {
+            Value = Target = value;
+            Velocity = 0;
+        }
 
         /// <summary>Advances the spring; returns false once it has settled.</summary>
         public bool Step(double dt)

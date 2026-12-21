@@ -13,12 +13,13 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Notch Island</Product>
     <AssemblyTitle>Notch Island</AssemblyTitle>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
 </Project>
