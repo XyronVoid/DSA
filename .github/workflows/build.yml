@@ -1,0 +1,46 @@
+name: Build Notch Island (Windows)
+
+on:
+  push:
+    branches: [windows-notch]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build NotchIsland.exe
+        shell: pwsh
+        run: |
+          dotnet publish NotchIsland/NotchIsland.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -o publish
+          Copy-Item publish/NotchIsland.exe NotchIsland.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotchIsland-exe
+          path: NotchIsland.exe
+
+      - name: Publish exe as release (direct download link)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete notch-latest --yes --cleanup-tag || true
+          gh release create notch-latest NotchIsland.exe \
+            --target "${{ github.sha }}" \
+            --title "Notch Island for Windows" \
+            --notes "Download NotchIsland.exe on your laptop and double-click it. If Windows says 'Windows protected your PC', click More info -> Run anyway."
