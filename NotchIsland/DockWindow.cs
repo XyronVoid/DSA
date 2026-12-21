@@ -50,7 +50,8 @@ namespace NotchIsland
         private const double BarHeight = 48;
         private const double Corner = 16;
         private const double Ear = 12;
-        private const double WindowHeight = 120;
+        private const double WindowHeight = 92;
+        private const double SideRoom = 90; // room beside the bar for name labels
         private const double Slot = 44;
         private const double IconSize = 26;
         private const double BarPadding = 10;
@@ -89,7 +90,7 @@ namespace NotchIsland
 
         private readonly Grid _root = new Grid();
         private readonly Grid _glassHost = new Grid { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-        private readonly Image _glassImage = new Image { Stretch = Stretch.Fill };
+        private readonly Image _glassImage = new Image { Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         private readonly Path _shape = new Path();
         private readonly Path _rim = new Path { IsHitTestVisible = false, StrokeThickness = 1 };
         private readonly StackPanel _items = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Height = BarHeight };
@@ -113,9 +114,8 @@ namespace NotchIsland
         private readonly DispatcherTimer _refreshTimer, _activeTimer, _slowTimer, _glassTimer;
 
         // auto-hide: the bar slides below the screen edge and comes back when the pointer touches the bottom
-        private const double HiddenOffset = BarHeight + 36;
+        private const double HiddenOffset = BarHeight + 8;
         private readonly TranslateTransform _slide = new TranslateTransform();
-        private readonly BlurEffect _glassBlur = new BlurEffect { Radius = 18, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
         private readonly DispatcherTimer _edgeTimer;
         private bool _autoHide;
         private bool _shown = true;
@@ -123,6 +123,7 @@ namespace NotchIsland
         private bool _fullscreenApp;
         private DateTime _leftAt = DateTime.MaxValue;
         private DateTime _holdUntil;
+        private double _glassBlurDip = 18;
 
         private IntPtr _hwnd;
         private uint _appBarMessage;
@@ -153,10 +154,8 @@ namespace NotchIsland
             Top = SystemParameters.PrimaryScreenHeight - WindowHeight;
 
             // ---- the notch shape
-            _glassImage.Effect = _glassBlur;
-            RenderOptions.SetBitmapScalingMode(_glassImage, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(_glassImage, BitmapScalingMode.Linear);
             _glassHost.Children.Add(_glassImage);
-            _shape.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = 0.45, Color = Colors.Black };
             _shape.MouseRightButtonUp += (s, e) => { ShowBarMenu(); e.Handled = true; };
             var rim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
             rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), 0));
@@ -239,7 +238,7 @@ namespace NotchIsland
             _items.Children.Add(trayView);
             _items.Children.Add(clockView);
             _items.Children.Add(bell);
-            _items.SizeChanged += (s, e) => UpdateShape();
+            _items.SizeChanged += (s, e) => FitWindow();
 
             _root.Children.Add(_glassHost);
             _root.Children.Add(_shape);
@@ -262,10 +261,10 @@ namespace NotchIsland
                 if (item != null) _apps.Add(item);
             }
 
-            _refreshTimer = MakeTimer(1000, RefreshWindows);
+            _refreshTimer = MakeTimer(1500, RefreshWindows);
             _activeTimer = MakeTimer(300, UpdateIndicators);
             _slowTimer = MakeTimer(2000, OnSlowTick);
-            _glassTimer = MakeTimer(80, CaptureGlass);
+            _glassTimer = MakeTimer(120, CaptureGlass);
             _edgeTimer = MakeTimer(40, CheckEdge);
 
             SourceInitialized += (s, e) =>
@@ -317,7 +316,7 @@ namespace NotchIsland
             IslandTheme theme = _island.Theme;
             _glass = theme.Glass;
             _shape.Fill = theme.DockFill;
-            _glassBlur.Radius = theme.Blur + 4;
+            _glassBlurDip = theme.Blur + 4;
             _rim.Visibility = theme.Rim || theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             if (theme.Glass)
             {
@@ -333,9 +332,21 @@ namespace NotchIsland
             UpdateShape();
         }
 
+        /// <summary>The window is only as wide as the bar (plus room for labels): a small see-through window is much cheaper to draw.</summary>
+        private void FitWindow()
+        {
+            double barWidth = _items.ActualWidth + 2 * BarPadding;
+            double screenWidth = SystemParameters.PrimaryScreenWidth;
+            double width = Math.Min(screenWidth, Math.Max(200, barWidth + 2 * (Ear + SideRoom)));
+            if (Math.Abs(Width - width) > 0.5) Width = width;
+            double left = (screenWidth - width) / 2;
+            if (Math.Abs(Left - left) > 0.5) Left = left;
+            UpdateShape();
+        }
+
         private void UpdateShape()
         {
-            double rootWidth = _root.ActualWidth > 0 ? _root.ActualWidth : Width;
+            double rootWidth = Width;
             double w = _items.ActualWidth + 2 * BarPadding;
             if (w <= 2 * BarPadding) return;
             double x = (rootWidth - w) / 2;
@@ -413,7 +424,8 @@ namespace NotchIsland
             _label.Visibility = Visibility.Visible;
             _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Point center = over.TranslatePoint(new Point(over.ActualWidth / 2, 0), _root);
-            double left = Math.Max(4, center.X - _label.DesiredSize.Width / 2);
+            double maxLeft = (_root.ActualWidth > 0 ? _root.ActualWidth : Width) - _label.DesiredSize.Width - 4;
+            double left = Math.Max(4, Math.Min(maxLeft, center.X - _label.DesiredSize.Width / 2));
             Canvas.SetLeft(_label, left);
             Canvas.SetTop(_label, WindowHeight - BarHeight - _label.DesiredSize.Height - 8);
         }
@@ -776,9 +788,8 @@ namespace NotchIsland
                 }
                 catch (Exception ex) { Log.Write(ex); }
             }
-            Left = 0;
-            Width = SystemParameters.PrimaryScreenWidth;
             Top = data.rc.Bottom / s - WindowHeight;
+            FitWindow();
         }
 
         private void RemoveAppBar()
@@ -849,7 +860,7 @@ namespace NotchIsland
                 return;
             }
 
-            double rootWidth = _root.ActualWidth > 0 ? _root.ActualWidth : Width;
+            double rootWidth = Width;
             double barWidth = _items.ActualWidth + 2 * BarPadding;
             double left = (Left + (rootWidth - barWidth) / 2) * s;
             double right = left + barWidth * s;
@@ -904,10 +915,18 @@ namespace NotchIsland
             double s = DpiScale();
             try
             {
-                bool changed = _sampler.Capture((int)Math.Round(Left * s), (int)Math.Round(Top * s),
-                    (int)Math.Round(Width * s), (int)Math.Round(WindowHeight * s), 6);
+                double barWidth = _items.ActualWidth + 2 * BarPadding + 2 * Ear;
+                double x = (Width - barWidth) / 2;
+                double y = WindowHeight - BarHeight;
+                const int factor = 4;
+                _sampler.BlurRadius = Math.Max(1, (int)Math.Round(_glassBlurDip * s / factor / 1.7));
+                bool changed = _sampler.Capture((int)Math.Round((Left + x) * s), (int)Math.Round((Top + y) * s),
+                    (int)Math.Round(barWidth * s), (int)Math.Round(BarHeight * s), factor);
                 if (!ReferenceEquals(_glassImage.Source, _sampler.Bitmap)) _glassImage.Source = _sampler.Bitmap;
-                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 80 : 260);
+                _glassImage.Width = barWidth;
+                _glassImage.Height = BarHeight;
+                _glassImage.Margin = new Thickness(x, y, 0, 0);
+                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 120 : 360);
             }
             catch (Exception ex)
             {

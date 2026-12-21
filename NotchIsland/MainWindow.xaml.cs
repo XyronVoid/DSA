@@ -94,6 +94,7 @@ namespace NotchIsland
         private FrameworkElement _currentLayer;
         private bool _userHidden, _fullscreenHidden;
         private DateTime _lastPlayingAt = DateTime.MinValue;
+        private ImageSource _ambientFor;
         private bool _lineMode, _peeking, _clickThrough;
         private int _peekTicks, _unpeekTicks;
         private bool _keyboardMode;
@@ -146,8 +147,8 @@ namespace NotchIsland
             _housekeeping = MakeTimer(1000, OnHousekeeping);
             _barTimer = MakeTimer(150, AnimateBars);
             _watchTimer = MakeTimer(100, OnWatch);
-            _glassTimer = MakeTimer(70, CaptureGlass);
-            _waveTimer = MakeTimer(33, () => DrawWave(true));
+            _glassTimer = MakeTimer(110, CaptureGlass);
+            _waveTimer = MakeTimer(45, () => DrawWave(true));
             _themeNameTimer = MakeTimer(1500, () =>
             {
                 _themeNameTimer.Stop();
@@ -591,7 +592,12 @@ namespace NotchIsland
         {
             bool show = !_theme.Glass && Media.HasSession && Media.Art != null &&
                         (_currentLayer == CompactMedia || (_expanded && _tab == Tab.Music));
-            if (show && !ReferenceEquals(AmbientImage.Source, Media.Art)) AmbientImage.Source = Media.Art;
+            if (show && !ReferenceEquals(_ambientFor, Media.Art))
+            {
+                // a tiny pre-blurred copy of the cover: looks the same as a live blur, costs nothing to draw
+                _ambientFor = Media.Art;
+                AmbientImage.Source = BoxBlur.SoftCopy(Media.Art as BitmapSource, 24, 3) ?? Media.Art;
+            }
             if (show == _ambientShown) return;
             _ambientShown = show;
             AmbientHost.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 450 : 250)));
@@ -605,6 +611,7 @@ namespace NotchIsland
             _height.Target = h;
             _radius.Target = r;
             _top.Target = top;
+            if (_theme != null && _theme.Glass) CaptureGlass(); // grab the glass for the new size straight away
             if (_rendering) return;
             if (_width.IsResting && _height.IsResting && _radius.IsResting && _top.IsResting) return;
             _rendering = true;
@@ -693,7 +700,6 @@ namespace NotchIsland
             GlassHost.Visibility = _theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             Shine.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
             Rim.Visibility = _theme.Rim ? Visibility.Visible : Visibility.Collapsed;
-            if (GlassImage.Effect is System.Windows.Media.Effects.BlurEffect blur && !blur.IsFrozen) blur.Radius = _theme.Blur;
 
             // Cards: solid dark grey on black, frosted white on glass and colour themes.
             _cardBrush = _theme.Card;
@@ -732,10 +738,19 @@ namespace NotchIsland
             double s = DpiScale();
             try
             {
-                bool changed = _sampler.Capture((int)Math.Round(Left * s), (int)Math.Round(Top * s),
-                    (int)Math.Round(Width * s), (int)Math.Round(Height * s), 5);
+                // Only the area the island covers (plus a little room for it to grow), not the whole window.
+                double w = Math.Min(Width, Math.Max(_width.Value, _width.Target) + 40);
+                double h = Math.Min(Height, Math.Max(_height.Value + Math.Max(0, _top.Value), _height.Target + Math.Max(0, _top.Target)) + 24);
+                double left = (Width - w) / 2;
+                const int factor = 4;
+                _sampler.BlurRadius = Math.Max(1, (int)Math.Round(_theme.Blur * s / factor / 1.7));
+                bool changed = _sampler.Capture((int)Math.Round((Left + left) * s), (int)Math.Round(Top * s),
+                    (int)Math.Round(w * s), (int)Math.Round(h * s), factor);
                 if (!ReferenceEquals(GlassImage.Source, _sampler.Bitmap)) GlassImage.Source = _sampler.Bitmap;
-                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 66 : 220);
+                GlassImage.Width = w;
+                GlassImage.Height = h;
+                GlassImage.Margin = new Thickness(left, 0, 0, 0);
+                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 110 : 330);
             }
             catch (Exception ex)
             {

@@ -61,6 +61,10 @@ namespace NotchIsland
 
         public WriteableBitmap Bitmap { get; private set; }
 
+        /// <summary>Blur done on the CPU on the tiny captured picture (in captured pixels). Much cheaper than a GPU blur effect
+        /// on a see-through window, which made everything lag.</summary>
+        public int BlurRadius { get; set; } = 3;
+
         /// <summary>Copies a screen rectangle (in real pixels), shrunk by <paramref name="factor"/>. Returns true when the picture changed.</summary>
         public bool Capture(int x, int y, int width, int height, int factor)
         {
@@ -94,7 +98,11 @@ namespace NotchIsland
             bool changed = hash != _lastHash;
             _lastHash = hash;
 
-            if (changed) Bitmap.WritePixels(new Int32Rect(0, 0, w, h), _buffer, w * 4, 0);
+            if (changed)
+            {
+                BoxBlur.Apply(_buffer, w, h, BlurRadius, 2);
+                Bitmap.WritePixels(new Int32Rect(0, 0, w, h), _buffer, w * 4, 0);
+            }
             return changed;
         }
 
@@ -137,6 +145,90 @@ namespace NotchIsland
         }
 
         public void Dispose() => Free();
+    }
+
+    /// <summary>Fast box blur on a small BGRA picture (two passes look like a soft Gaussian).</summary>
+    internal static class BoxBlur
+    {
+        [ThreadStatic] private static byte[] _scratch;
+
+        public static void Apply(byte[] pixels, int w, int h, int radius, int passes)
+        {
+            if (radius < 1 || w < 2 || h < 2) return;
+            int length = w * h * 4;
+            if (_scratch == null || _scratch.Length < length) _scratch = new byte[length];
+            for (int p = 0; p < passes; p++)
+            {
+                Horizontal(pixels, _scratch, w, h, radius);
+                Vertical(_scratch, pixels, w, h, radius);
+            }
+        }
+
+        private static void Horizontal(byte[] src, byte[] dst, int w, int h, int r)
+        {
+            int div = 2 * r + 1;
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * w * 4;
+                for (int c = 0; c < 4; c++)
+                {
+                    int sum = 0;
+                    for (int i = -r; i <= r; i++) sum += src[row + Math.Max(0, Math.Min(w - 1, i)) * 4 + c];
+                    for (int x = 0; x < w; x++)
+                    {
+                        dst[row + x * 4 + c] = (byte)(sum / div);
+                        int add = Math.Min(x + r + 1, w - 1);
+                        int remove = Math.Max(x - r, 0);
+                        sum += src[row + add * 4 + c] - src[row + remove * 4 + c];
+                    }
+                }
+            }
+        }
+
+        private static void Vertical(byte[] src, byte[] dst, int w, int h, int r)
+        {
+            int div = 2 * r + 1;
+            int stride = w * 4;
+            for (int x = 0; x < w; x++)
+            {
+                for (int c = 0; c < 4; c++)
+                {
+                    int column = x * 4 + c;
+                    int sum = 0;
+                    for (int i = -r; i <= r; i++) sum += src[Math.Max(0, Math.Min(h - 1, i)) * stride + column];
+                    for (int y = 0; y < h; y++)
+                    {
+                        dst[y * stride + column] = (byte)(sum / div);
+                        int add = Math.Min(y + r + 1, h - 1);
+                        int remove = Math.Max(y - r, 0);
+                        sum += src[add * stride + column] - src[remove * stride + column];
+                    }
+                }
+            }
+        }
+
+        /// <summary>A tiny, pre-blurred copy of a picture (for the album-art glow), so no live blur effect is needed.</summary>
+        public static BitmapSource SoftCopy(BitmapSource source, int size, int radius)
+        {
+            try
+            {
+                if (source == null || source.PixelWidth < 1 || source.PixelHeight < 1) return null;
+                var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+                var scaled = new TransformedBitmap(converted, new ScaleTransform((double)size / converted.PixelWidth, (double)size / converted.PixelHeight));
+                int w = scaled.PixelWidth, h = scaled.PixelHeight;
+                var pixels = new byte[w * h * 4];
+                scaled.CopyPixels(pixels, w * 4, 0);
+                Apply(pixels, w, h, radius, 2);
+                BitmapSource result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
+                result.Freeze();
+                return result;
+            }
+            catch (Exception ex)
+            {
+                Log.Write(ex);
+                return null;
+            }
+        }
     }
 
     /// <summary>The island's looks.</summary>

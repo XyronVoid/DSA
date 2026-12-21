@@ -38,6 +38,7 @@ namespace NotchIsland
         private Grid _preview;
         private string _current = "General";
         private bool _glassOk = true;
+        private DateTime _lastCapture = DateTime.MinValue;
 
         public SettingsWindow(Settings settings)
         {
@@ -57,8 +58,8 @@ namespace NotchIsland
             UseLayoutRounding = true;
 
             // ---- frosted glass: a blurred copy of the screen behind, with a deep blue tint over it
-            _glass.Effect = new BlurEffect { Radius = 46, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
-            RenderOptions.SetBitmapScalingMode(_glass, BitmapScalingMode.HighQuality);
+            RenderOptions.SetBitmapScalingMode(_glass, BitmapScalingMode.Linear);
+            _sampler.BlurRadius = 4; // blurred on the CPU at low resolution: no costly live blur effect
             var tint = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
             tint.GradientStops.Add(new GradientStop(Color.FromArgb(0xA8, 0x0E, 0x16, 0x26), 0));
             tint.GradientStops.Add(new GradientStop(Color.FromArgb(0xC0, 0x08, 0x0C, 0x16), 1));
@@ -141,13 +142,13 @@ namespace NotchIsland
             };
             inner.SizeChanged += (s, e) => inner.Clip = new RectangleGeometry(new Rect(0, 0, inner.ActualWidth, inner.ActualHeight), 15, 15);
 
-            var shadow = new Border { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)), Effect = new BlurEffect { Radius = 24 }, Margin = new Thickness(4, 8, 4, 0), IsHitTestVisible = false };
+            var shadow = new Border { CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Color.FromArgb(0x38, 0, 0, 0)), Margin = new Thickness(-2), IsHitTestVisible = false };
             var root = new Grid { Margin = new Thickness(18) };
             root.Children.Add(shadow);
             root.Children.Add(_frame);
             Content = root;
 
-            _glassTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _glassTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
             _glassTimer.Tick += (s, e) => CaptureGlass();
             _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _saveTimer.Tick += (s, e) =>
@@ -162,7 +163,10 @@ namespace NotchIsland
                 CaptureGlass();
                 _glassTimer.Start();
             };
-            LocationChanged += (s, e) => CaptureGlass();
+            LocationChanged += (s, e) =>
+            {
+                if ((DateTime.Now - _lastCapture).TotalMilliseconds > 90) CaptureGlass();
+            };
             Activated += (s, e) => CaptureGlass();
             KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
             Closed += (s, e) =>
@@ -181,6 +185,7 @@ namespace NotchIsland
         private void CaptureGlass()
         {
             if (!_glassOk || !IsVisible && !IsLoaded) return;
+            _lastCapture = DateTime.Now;
             try
             {
                 double s = DpiScale();
@@ -188,7 +193,7 @@ namespace NotchIsland
                 bool changed = _sampler.Capture((int)Math.Round((Left + inset) * s), (int)Math.Round((Top + inset) * s),
                     (int)Math.Round((ActualWidthOr(Width) - 2 * inset) * s), (int)Math.Round((ActualHeightOr(Height) - 2 * inset) * s), 8);
                 if (!ReferenceEquals(_glass.Source, _sampler.Bitmap)) _glass.Source = _sampler.Bitmap;
-                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 120 : 350);
+                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 500 : 900);
             }
             catch (Exception ex)
             {
@@ -464,15 +469,7 @@ namespace NotchIsland
             var island = new Grid { Width = 300, Height = 74, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 14, 0, 0) };
             island.Clip = new RectangleGeometry(new Rect(0, 0, 300, 74), radius, radius);
             if (theme.Glass)
-            {
-                var blurred = new Grid { Width = backdropWidth(), Height = 150, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -14, 0, 0), Effect = new BlurEffect { Radius = theme.Blur + 6 } };
-                blurred.Children.Add(new Border { Background = backdropBrush });
-                foreach (UIElement shape in CloneShapes()) blurred.Children.Add(shape);
-                var holder = new Canvas { ClipToBounds = true };
-                holder.Children.Add(blurred);
-                Canvas.SetLeft(blurred, -(backdropWidth() - 300) / 2);
-                island.Children.Add(holder);
-            }
+                island.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) });
             island.Children.Add(new Border { Background = theme.Background, CornerRadius = new CornerRadius(radius) });
             if (theme.Shine)
                 island.Children.Add(new Border { CornerRadius = new CornerRadius(radius), Background = new LinearGradientBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90) });
@@ -518,8 +515,6 @@ namespace NotchIsland
             scene.Children.Add(bar);
             backdrop.Child = scene;
             _preview.Children.Add(backdrop);
-
-            double backdropWidth() => 900;
 
             IEnumerable<UIElement> CloneShapes()
             {

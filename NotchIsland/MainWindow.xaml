@@ -95,11 +95,8 @@
 
         <!-- Liquid glass: a blurred picture of what is behind the island, cut to the island's shape. -->
         <Grid x:Name="GlassHost" Visibility="Collapsed" IsHitTestVisible="False">
-            <Image x:Name="GlassImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality">
-                <Image.Effect>
-                    <BlurEffect Radius="16" KernelType="Gaussian" RenderingBias="Performance" />
-                </Image.Effect>
-            </Image>
+            <Image x:Name="GlassImage" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Grid>
 
         <StackPanel x:Name="IslandRow" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Top">
@@ -115,11 +112,7 @@
                 <Grid>
                     <!-- Album-art glow: the cover, hugely blurred and darkened, fills the island like Apple Music -->
                     <Grid x:Name="AmbientHost" IsHitTestVisible="False" Opacity="0">
-                        <Image x:Name="AmbientImage" Stretch="UniformToFill" Margin="-40" RenderOptions.BitmapScalingMode="LowQuality">
-                            <Image.Effect>
-                                <BlurEffect Radius="46" KernelType="Gaussian" RenderingBias="Performance" />
-                            </Image.Effect>
-                        </Image>
+                        <Image x:Name="AmbientImage" Stretch="UniformToFill" Margin="-40" RenderOptions.BitmapScalingMode="Linear" />
                         <Border>
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.4">
@@ -260,12 +253,10 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <Grid Width="74" Height="72">
+                                                <Border Width="66" Height="66" CornerRadius="17" Background="#40000000" Margin="0,3,0,0"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
                                                 <Border x:Name="ExpandedArt" Width="66" Height="66" CornerRadius="16" Background="{StaticResource Placeholder}"
-                                                        HorizontalAlignment="Left" VerticalAlignment="Top">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.45" Color="Black" />
-                                                    </Border.Effect>
-                                                </Border>
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" />
                                                 <Border x:Name="AppBadge" Width="24" Height="24" CornerRadius="7" BorderThickness="2" BorderBrush="#141416"
                                                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#FF2D78">
                                                     <ContentControl x:Name="AppBadgeIcon" HorizontalAlignment="Center" VerticalAlignment="Center" />
