@@ -112,6 +112,18 @@ namespace NotchIsland
         private readonly ScreenSampler _sampler = new ScreenSampler();
         private readonly DispatcherTimer _refreshTimer, _activeTimer, _slowTimer, _glassTimer;
 
+        // auto-hide: the bar slides below the screen edge and comes back when the pointer touches the bottom
+        private const double HiddenOffset = BarHeight + 36;
+        private readonly TranslateTransform _slide = new TranslateTransform();
+        private readonly BlurEffect _glassBlur = new BlurEffect { Radius = 18, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+        private readonly DispatcherTimer _edgeTimer;
+        private bool _autoHide;
+        private bool _shown = true;
+        private bool _menuOpen;
+        private bool _fullscreenApp;
+        private DateTime _leftAt = DateTime.MaxValue;
+        private DateTime _holdUntil;
+
         private IntPtr _hwnd;
         private uint _appBarMessage;
         private bool _appBarRegistered;
@@ -141,7 +153,7 @@ namespace NotchIsland
             Top = SystemParameters.PrimaryScreenHeight - WindowHeight;
 
             // ---- the notch shape
-            _glassImage.Effect = new BlurEffect { Radius = 18, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
+            _glassImage.Effect = _glassBlur;
             RenderOptions.SetBitmapScalingMode(_glassImage, BitmapScalingMode.HighQuality);
             _glassHost.Children.Add(_glassImage);
             _shape.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = 0.45, Color = Colors.Black };
@@ -234,7 +246,9 @@ namespace NotchIsland
             _root.Children.Add(_rim);
             _root.Children.Add(_items);
             _root.Children.Add(_overlay);
+            _root.RenderTransform = _slide;
             Content = _root;
+            _autoHide = _settings.TaskbarAutoHide;
 
             // ---- pinned apps
             if (_settings.DockPins == null)
@@ -252,13 +266,15 @@ namespace NotchIsland
             _activeTimer = MakeTimer(300, UpdateIndicators);
             _slowTimer = MakeTimer(2000, OnSlowTick);
             _glassTimer = MakeTimer(80, CaptureGlass);
+            _edgeTimer = MakeTimer(40, CheckEdge);
 
             SourceInitialized += (s, e) =>
             {
                 _hwnd = new WindowInteropHelper(this).Handle;
                 Native.ChangeExStyle(_hwnd, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, 0);
                 HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
-                RegisterAppBar();
+                if (_autoHide) PlaceAppBar();
+                else RegisterAppBar();
             };
             Loaded += (s, e) =>
             {
@@ -272,6 +288,11 @@ namespace NotchIsland
                 _refreshTimer.Start();
                 _activeTimer.Start();
                 _slowTimer.Start();
+                if (_autoHide)
+                {
+                    _holdUntil = DateTime.Now.AddSeconds(2.5); // show it for a moment at start, then tuck it away
+                    _edgeTimer.Start();
+                }
             };
             Closed += (s, e) =>
             {
@@ -281,6 +302,7 @@ namespace NotchIsland
                 _activeTimer.Stop();
                 _slowTimer.Stop();
                 _glassTimer.Stop();
+                _edgeTimer.Stop();
                 _sampler.Dispose();
                 RemoveAppBar();
             };
@@ -294,19 +316,21 @@ namespace NotchIsland
         {
             IslandTheme theme = _island.Theme;
             _glass = theme.Glass;
+            _shape.Fill = theme.DockFill;
+            _glassBlur.Radius = theme.Blur + 4;
+            _rim.Visibility = theme.Rim || theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             if (theme.Glass)
             {
-                _shape.Fill = new SolidColorBrush(Color.FromArgb(0x8C, 0x12, 0x12, 0x16));
                 _glassHost.Visibility = Visibility.Visible;
                 _glassTimer.Start();
                 CaptureGlass();
             }
             else
             {
-                _shape.Fill = theme.Name == "Pure Black" ? new SolidColorBrush(Color.FromArgb(0xF4, 0x0B, 0x0B, 0x0D)) : theme.Background;
                 _glassHost.Visibility = Visibility.Collapsed;
                 _glassTimer.Stop();
             }
+            UpdateShape();
         }
 
         private void UpdateShape()
@@ -317,26 +341,29 @@ namespace NotchIsland
             double x = (rootWidth - w) / 2;
             double top = WindowHeight - BarHeight;
             _items.Margin = new Thickness(0);
-            Geometry filled = NotchShape(x, top, w, WindowHeight, true);
+            double scale = Math.Max(0, Math.Min(1, _settings.Corners));
+            double corner = Math.Max(0.01, Corner * scale);
+            double ear = Math.Max(0.01, Ear * scale);
+            Geometry filled = NotchShape(x, top, w, WindowHeight, corner, ear, true);
             _shape.Data = filled;
-            _rim.Data = NotchShape(x, top, w, WindowHeight, false);
+            _rim.Data = NotchShape(x, top, w, WindowHeight, corner, ear, false);
             _glassHost.Clip = filled;
         }
 
         /// <summary>Rounded top corners, and corners that flare out into the bottom edge like a notch.</summary>
-        private static Geometry NotchShape(double x, double top, double w, double bottom, bool closed)
+        private static Geometry NotchShape(double x, double top, double w, double bottom, double corner, double ear, bool closed)
         {
             var geometry = new StreamGeometry();
             using (StreamGeometryContext c = geometry.Open())
             {
-                c.BeginFigure(new Point(x - Ear, bottom), closed, closed);
-                c.ArcTo(new Point(x, bottom - Ear), new Size(Ear, Ear), 0, false, SweepDirection.Counterclockwise, true, true);
-                c.LineTo(new Point(x, top + Corner), true, true);
-                c.ArcTo(new Point(x + Corner, top), new Size(Corner, Corner), 0, false, SweepDirection.Clockwise, true, true);
-                c.LineTo(new Point(x + w - Corner, top), true, true);
-                c.ArcTo(new Point(x + w, top + Corner), new Size(Corner, Corner), 0, false, SweepDirection.Clockwise, true, true);
-                c.LineTo(new Point(x + w, bottom - Ear), true, true);
-                c.ArcTo(new Point(x + w + Ear, bottom), new Size(Ear, Ear), 0, false, SweepDirection.Counterclockwise, true, true);
+                c.BeginFigure(new Point(x - ear, bottom), closed, closed);
+                c.ArcTo(new Point(x, bottom - ear), new Size(ear, ear), 0, false, SweepDirection.Counterclockwise, true, true);
+                c.LineTo(new Point(x, top + corner), true, true);
+                c.ArcTo(new Point(x + corner, top), new Size(corner, corner), 0, false, SweepDirection.Clockwise, true, true);
+                c.LineTo(new Point(x + w - corner, top), true, true);
+                c.ArcTo(new Point(x + w, top + corner), new Size(corner, corner), 0, false, SweepDirection.Clockwise, true, true);
+                c.LineTo(new Point(x + w, bottom - ear), true, true);
+                c.ArcTo(new Point(x + w + ear, bottom), new Size(ear, ear), 0, false, SweepDirection.Counterclockwise, true, true);
             }
             geometry.Freeze();
             return geometry;
@@ -628,7 +655,7 @@ namespace NotchIsland
                         Native.PostMessage(window, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
                 }));
             }
-            DarkMenuColors.ShowAtCursor(menu);
+            Popup(menu);
         }
 
         private void ShowStartMenu()
@@ -639,19 +666,20 @@ namespace NotchIsland
             menu.Items.Add(DarkMenuColors.Item("Settings", () => Shell.Open("ms-settings:")));
             menu.Items.Add(DarkMenuColors.Item("Quick settings", () => PressWinPlus(0x41)));
             menu.Items.Add(new WF.ToolStripSeparator());
-            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
-            DarkMenuColors.ShowAtCursor(menu);
+            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowSettings()));
+            Popup(menu);
         }
 
         private void ShowBarMenu()
         {
             WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
+            menu.Items.Add(DarkMenuColors.Item("Auto-hide (apps get the full screen)", () => App.Instance.SetTaskbarAutoHide(!_settings.TaskbarAutoHide), _settings.TaskbarAutoHide));
             menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar), _settings.HideTaskbar));
             menu.Items.Add(DarkMenuColors.Item("Use the Windows taskbar instead", () => App.Instance.SetDockEnabled(false)));
             menu.Items.Add(new WF.ToolStripSeparator());
-            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
+            menu.Items.Add(DarkMenuColors.Item("Taskbar settings…", () => App.Instance.ShowSettings("Taskbar")));
             menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => App.Instance.ExitApp()));
-            DarkMenuColors.ShowAtCursor(menu);
+            Popup(menu);
         }
 
         private static void PressWinPlus(byte key)
@@ -704,6 +732,7 @@ namespace NotchIsland
             UpdateTray();
 
             bool fullscreen = _fullscreen || Native.IsFullscreenAppRunning();
+            _fullscreenApp = fullscreen;
             Visibility wanted = fullscreen ? Visibility.Hidden : Visibility.Visible;
             if (Visibility != wanted) Visibility = wanted;
             if (!fullscreen) Native.KeepOnTop(_hwnd);
@@ -782,11 +811,96 @@ namespace NotchIsland
             return IntPtr.Zero;
         }
 
+        // ================================================================= auto-hide
+
+        public void SetAutoHide(bool autoHide)
+        {
+            _autoHide = autoHide;
+            if (autoHide)
+            {
+                RemoveAppBar();
+                PlaceAppBar();
+                _holdUntil = DateTime.Now.AddSeconds(1.5);
+                Reveal(true);
+                _edgeTimer.Start();
+            }
+            else
+            {
+                _edgeTimer.Stop();
+                Reveal(true);
+                RegisterAppBar();
+            }
+        }
+
+        /// <summary>Slides the bar up when the pointer touches the bottom edge, and away again when it leaves.</summary>
+        private void CheckEdge()
+        {
+            if (!_autoHide || _hwnd == IntPtr.Zero) return;
+            if (!Native.GetCursorPos(out Native.POINT p)) return;
+            double s = DpiScale();
+            double screenWidth = SystemParameters.PrimaryScreenWidth * s;
+            double screenHeight = SystemParameters.PrimaryScreenHeight * s;
+            bool onScreen = p.X >= 0 && p.X < screenWidth && p.Y >= 0 && p.Y < screenHeight + 2;
+            bool atEdge = onScreen && p.Y >= screenHeight - 3;
+
+            if (!_shown)
+            {
+                if (atEdge && !_fullscreenApp) Reveal(true);
+                return;
+            }
+
+            double rootWidth = _root.ActualWidth > 0 ? _root.ActualWidth : Width;
+            double barWidth = _items.ActualWidth + 2 * BarPadding;
+            double left = (Left + (rootWidth - barWidth) / 2) * s;
+            double right = left + barWidth * s;
+            double top = (Top + WindowHeight - BarHeight) * s;
+            bool over = onScreen && p.Y >= top - 16 * s && p.X >= left - 40 * s && p.X <= right + 40 * s;
+
+            if (over || atEdge || _menuOpen || DateTime.Now < _holdUntil || IsMouseCaptureWithin)
+            {
+                _leftAt = DateTime.MaxValue;
+                return;
+            }
+            if (_leftAt == DateTime.MaxValue) _leftAt = DateTime.Now;
+            else if ((DateTime.Now - _leftAt).TotalMilliseconds > 450) Reveal(false);
+        }
+
+        private void Reveal(bool show)
+        {
+            if (_shown == show) return;
+            _shown = show;
+            _leftAt = DateTime.MaxValue;
+            if (show)
+            {
+                Native.KeepOnTop(_hwnd);
+                UpdateIndicators();
+                CaptureGlass();
+            }
+            else _label.Visibility = Visibility.Collapsed;
+            var animation = new DoubleAnimation(show ? 0 : HiddenOffset, TimeSpan.FromMilliseconds(show ? 190 : 230))
+            {
+                EasingFunction = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn }
+            };
+            _slide.BeginAnimation(TranslateTransform.YProperty, animation);
+        }
+
+        private void Popup(WF.ContextMenuStrip menu)
+        {
+            _menuOpen = true;
+            _label.Visibility = Visibility.Collapsed;
+            menu.Closed += (s, e) =>
+            {
+                _menuOpen = false;
+                _holdUntil = DateTime.Now.AddMilliseconds(700);
+            };
+            DarkMenuColors.ShowAtCursor(menu);
+        }
+
         // ================================================================= glass
 
         private void CaptureGlass()
         {
-            if (!_glass || !IsVisible) return;
+            if (!_glass || !IsVisible || !_shown) return;
             double s = DpiScale();
             try
             {

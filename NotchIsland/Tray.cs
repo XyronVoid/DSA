@@ -40,8 +40,10 @@ namespace NotchIsland
 
             menu.Items.Add(DarkMenuColors.Item("Notch Island", null, false, false));
             menu.Items.Add(new WF.ToolStripSeparator());
+            menu.Items.Add(DarkMenuColors.Item("Settings…", () => _app.ShowSettings()));
+            menu.Items.Add(new WF.ToolStripSeparator());
 
-            var themes = new WF.ToolStripMenuItem("Theme") { ForeColor = SD.Color.White };
+            var themes = new WF.ToolStripMenuItem("Surface") { ForeColor = SD.Color.White };
             foreach (IslandTheme theme in IslandTheme.All)
             {
                 string name = theme.Name;

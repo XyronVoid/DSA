@@ -265,7 +265,7 @@ namespace NotchIsland
     public sealed class Settings
     {
         public bool NotchStyle { get; set; }
-        public string Theme { get; set; } = "Pure Black";
+        public string Theme { get; set; } = "Black";
         public bool OpenOnHover { get; set; }
         public bool AutoHide { get; set; } = true;
         public bool DockEnabled { get; set; } = true;
@@ -275,6 +275,19 @@ namespace NotchIsland
         public double? DayClockLeft { get; set; }
         public double? DayClockTop { get; set; }
         public double DayClockScale { get; set; } = 1.0;
+        public string DayClockStyle { get; set; } = "Futuristic";
+        public string DayClockColor { get; set; } = "#FFFFFF";
+        public double DayClockSpacing { get; set; } = 1.0;
+        public double DayClockOpacity { get; set; } = 1.0;
+        public string DayClockAlign { get; set; } = "Center";
+        public bool DayClockShowDate { get; set; } = true;
+        public bool DayClockShowTime { get; set; } = true;
+        public bool DayClock24h { get; set; }
+        public bool DayClockUppercase { get; set; } = true;
+        public bool DayClockShadow { get; set; } = true;
+        public string Visualizer { get; set; } = "Pixels";
+        public double Corners { get; set; } = 1.0;
+        public bool TaskbarAutoHide { get; set; } = true;
         public List<string> DockPins { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
@@ -304,12 +317,20 @@ namespace NotchIsland
                             loaded.SettingsVersion = 4;
                             loaded.Save();
                         }
+                        if (loaded.SettingsVersion < 5)
+                        {
+                            // Version 5: settings window; the notch taskbar auto-hides so apps get the full screen.
+                            loaded.Theme = IslandTheme.Find(loaded.Theme).Name;
+                            loaded.TaskbarAutoHide = true;
+                            loaded.SettingsVersion = 5;
+                            loaded.Save();
+                        }
                         return loaded;
                     }
                 }
             }
             catch (Exception ex) { Log.Write(ex); }
-            return new Settings { HideTaskbar = true, DayClockEnabled = true, SettingsVersion = 4 };
+            return new Settings { HideTaskbar = true, DayClockEnabled = true, SettingsVersion = 5 };
         }
 
         public void Save()

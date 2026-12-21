@@ -140,29 +140,47 @@ namespace NotchIsland
     }
 
     /// <summary>The island's looks.</summary>
+    /// <summary>
+    /// Island / taskbar surfaces, the same list as NotchPixel's Appearance page.
+    /// Glass, Acrylic and Candy glass read the screen behind them and blur it.
+    /// </summary>
     public sealed class IslandTheme
     {
         public string Name { get; private set; }
+        public string Hint { get; private set; }
         public Brush Background { get; private set; }
+        public Brush Card { get; private set; }
+        public Brush DockFill { get; private set; }
         public bool Glass { get; private set; }
         public bool Shine { get; private set; }
+        public bool Rim { get; private set; }
+        public double Blur { get; private set; } = 16;
 
         private IslandTheme() { }
 
+        private static readonly Brush DarkCard = Solid(0xFF, 0x1F, 0x1F, 0x23);
+        private static readonly Brush FrostCard = Solid(0x24, 0xFF, 0xFF, 0xFF);
+
         public static readonly IslandTheme[] All =
         {
-            new IslandTheme { Name = "Pure Black", Background = Solid(0xFF, 0, 0, 0) },
-            new IslandTheme { Name = "Liquid Glass", Background = Solid(0x70, 0x12, 0x12, 0x18), Glass = true, Shine = true },
-            new IslandTheme { Name = "Graphite", Background = Gradient("#46464C", "#1F1F23"), Shine = true },
-            new IslandTheme { Name = "Rosé", Background = Gradient("#9A3D93", "#561B62"), Shine = true },
-            new IslandTheme { Name = "Lavender", Background = Gradient("#5458EA", "#2A2398"), Shine = true },
-            new IslandTheme { Name = "Sakura", Background = Gradient("#E47DAC", "#B14682"), Shine = true },
+            new IslandTheme { Name = "Black", Hint = "Soft black with a thin edge.", Background = Solid(0xFF, 0x0D, 0x0D, 0x0F), Card = DarkCard, DockFill = Solid(0xF4, 0x0D, 0x0D, 0x0F), Rim = true },
+            new IslandTheme { Name = "Pure black", Hint = "True black for OLED screens: the pixels stay off.", Background = Solid(0xFF, 0, 0, 0), Card = Solid(0xFF, 0x1A, 0x1A, 0x1C), DockFill = Solid(0xFF, 0, 0, 0) },
+            new IslandTheme { Name = "Graphite", Hint = "A lighter, brushed black.", Background = Gradient("#46464C", "#1F1F23"), Card = FrostCard, DockFill = Gradient("#F0313136", "#F01B1B1F"), Shine = true, Rim = true },
+            new IslandTheme { Name = "Glass", Hint = "Liquid glass: bends and softly blurs what's behind it.", Background = Solid(0x5A, 0x0E, 0x12, 0x1A), Card = Solid(0x22, 0xFF, 0xFF, 0xFF), DockFill = Solid(0x78, 0x0E, 0x12, 0x1A), Glass = true, Shine = true, Rim = true, Blur = 14 },
+            new IslandTheme { Name = "Acrylic", Hint = "The desktop shows through, heavily blurred, like Windows 11 menus.", Background = Solid(0xA6, 0x1E, 0x1E, 0x24), Card = Solid(0x1C, 0xFF, 0xFF, 0xFF), DockFill = Solid(0xB4, 0x1E, 0x1E, 0x24), Glass = true, Rim = true, Blur = 34 },
+            new IslandTheme { Name = "Rosé", Hint = "Deep rosé with a soft shine.", Background = Gradient("#9A3D93", "#561B62"), Card = FrostCard, DockFill = Gradient("#F09A3D93", "#F0561B62"), Shine = true, Rim = true },
+            new IslandTheme { Name = "Lavender", Hint = "Electric lavender blue.", Background = Gradient("#5458EA", "#2A2398"), Card = FrostCard, DockFill = Gradient("#F05458EA", "#F02A2398"), Shine = true, Rim = true },
+            new IslandTheme { Name = "Peach", Hint = "Warm peach and amber.", Background = Gradient("#F09A64", "#B8502F"), Card = FrostCard, DockFill = Gradient("#F0F09A64", "#F0B8502F"), Shine = true, Rim = true },
+            new IslandTheme { Name = "Sakura", Hint = "Cherry-blossom pink.", Background = Gradient("#E47DAC", "#B14682"), Card = FrostCard, DockFill = Gradient("#F0E47DAC", "#F0B14682"), Shine = true, Rim = true },
+            new IslandTheme { Name = "Candy glass", Hint = "Glass tinted pink to violet.", Background = Gradient("#7AD2468F", "#7A5B3BC4"), Card = Solid(0x26, 0xFF, 0xFF, 0xFF), DockFill = Gradient("#96D2468F", "#965B3BC4"), Glass = true, Shine = true, Rim = true, Blur = 16 },
         };
 
         public static IslandTheme Find(string name)
         {
+            if (name == "Pure Black") name = "Pure black";
+            else if (name == "Liquid Glass") name = "Glass";
             foreach (IslandTheme theme in All)
-                if (theme.Name == name) return theme;
+                if (string.Equals(theme.Name, name, StringComparison.OrdinalIgnoreCase)) return theme;
             return All[0];
         }
 

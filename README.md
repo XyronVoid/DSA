@@ -31,13 +31,23 @@ If Windows shows "Windows protected your PC", click **More info → Run anyway**
 - A slim dark notch that hangs from the bottom edge with curved corners, in place of Windows' taskbar
 - Start, your pinned and open apps (a white line under the one you're using), the song playing,
   Wi-Fi / sound / battery (opens quick settings), the clock (opens calendar) and notifications
-- It reserves its space like a real taskbar, so maximised windows stop above it; it hides for full-screen games and videos
+- Auto-hide (on by default): apps get the full screen, and the taskbar slides up when you push the pointer to the bottom edge.
+  Turn auto-hide off and it reserves its space like a real taskbar instead. It stays away during full-screen games and videos
 - Right-click an app: switch windows, New window, Pin / Unpin, Close. Right-click the bar for settings and Exit
 - Turn it off (Controls tab, tray or right-click) and Windows' taskbar comes straight back
 
+## Settings
+
+- A frosted-glass settings window (gear in the open island, tray menu, or right-click the taskbar):
+  General, Appearance, Island, Taskbar, Widgets, About
+- Appearance: surfaces Black, Pure black, Graphite, **Glass**, **Acrylic**, Rosé, Lavender, Peach, Sakura, **Candy glass**
+  (with a live preview), Pixels or Bars visualizer, and a Corners slider. The island and the taskbar both follow the surface
+
 ## Day clock (desktop)
 
-- A big "THURSDAY" with the date and time on your wallpaper. Drag it anywhere, scroll on it to resize, right-click to hide
+- A big "THURSDAY" with the date and time on your wallpaper. Drag it anywhere, scroll on it to resize, right-click for options
+- Settings > Widgets: style (Futuristic, Clean, Bold, Elegant, Mono, Handwritten), size, colour wheel, letter spacing, opacity,
+  alignment, date / time on or off, 24-hour time, capital letters, shadow, reset position
 - For a moving wallpaper like the video, install **Lively Wallpaper** (free, Microsoft Store)
 
 ## Tray menu (icon next to the clock)

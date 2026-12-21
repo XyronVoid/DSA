@@ -18,6 +18,7 @@ namespace NotchIsland
         public MainWindow Island { get; private set; }
         public DockWindow Dock { get; private set; }
         public DayClockWindow DayClock { get; private set; }
+        private SettingsWindow _settingsWindow;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -139,6 +140,35 @@ namespace NotchIsland
             else _taskbarTimer?.Stop();
         }
 
+        /// <summary>Opens the glass settings window (or brings it forward), optionally on a page.</summary>
+        public void ShowSettings(string page = null)
+        {
+            try
+            {
+                if (_settingsWindow == null)
+                {
+                    _settingsWindow = new SettingsWindow(Settings);
+                    _settingsWindow.Closed += (s, e) => _settingsWindow = null;
+                    if (page != null) _settingsWindow.ShowPage(page);
+                    _settingsWindow.Show();
+                }
+                else
+                {
+                    if (page != null) _settingsWindow.ShowPage(page);
+                    if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+                }
+                _settingsWindow.Activate();
+            }
+            catch (Exception ex) { Log.Write(ex); }
+        }
+
+        public void SetTaskbarAutoHide(bool autoHide)
+        {
+            Settings.TaskbarAutoHide = autoHide;
+            Settings.Save();
+            Dock?.SetAutoHide(autoHide);
+        }
+
         public void ShowMenu()
         {
             try { _tray?.ShowMenu(); } catch (Exception ex) { Log.Write(ex); }
@@ -178,6 +208,7 @@ namespace NotchIsland
         {
             _tray?.Dispose();
             _taskbarTimer?.Stop();
+            try { _settingsWindow?.Close(); } catch { }
             try { Dock?.Close(); } catch { }
             TaskbarService.Restore();
             if (_ownsMutex)

@@ -111,6 +111,8 @@ namespace NotchIsland
         private readonly DispatcherTimer _watchTimer, _glassTimer, _waveTimer, _themeNameTimer;
 
         private readonly List<List<Rectangle>> _eq = new List<List<Rectangle>>();
+        private readonly List<StackPanel> _eqSquares = new List<StackPanel>();
+        private readonly List<Rectangle> _eqBars = new List<Rectangle>();
         private readonly SolidColorBrush _accent = new SolidColorBrush(DefaultAccent);
         private readonly Random _random = new Random();
         private readonly ScreenSampler _sampler = new ScreenSampler();
@@ -300,7 +302,8 @@ namespace NotchIsland
         {
             for (int c = 0; c < EqColumns; c++)
             {
-                var column = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(c == 0 ? 0 : 1.6, 0, 0, 0) };
+                var holder = new Grid { Margin = new Thickness(c == 0 ? 0 : 1.6, 0, 0, 0) };
+                var column = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
                 var squares = new List<Rectangle>();
                 for (int r = 0; r < EqRows; r++)
                 {
@@ -308,14 +311,50 @@ namespace NotchIsland
                     column.Children.Add(square);
                     squares.Add(square);
                 }
-                CompactBars.Children.Add(column);
+                // "Bars" visualizer: one smooth rounded bar per column
+                var bar = new Rectangle { Width = 3.2, Height = 4, RadiusX = 1.6, RadiusY = 1.6, Fill = _accent, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
+                holder.Children.Add(column);
+                holder.Children.Add(bar);
+                CompactBars.Children.Add(holder);
                 _eq.Add(squares);
+                _eqSquares.Add(column);
+                _eqBars.Add(bar);
             }
+            ApplyVisualizer();
             SetEqLevels(null);
+        }
+
+        private bool BarsVisualizer => string.Equals(_settings.Visualizer, "Bars", StringComparison.OrdinalIgnoreCase);
+
+        private void ApplyVisualizer()
+        {
+            bool bars = BarsVisualizer;
+            for (int c = 0; c < _eqSquares.Count; c++)
+            {
+                _eqSquares[c].Visibility = bars ? Visibility.Collapsed : Visibility.Visible;
+                _eqBars[c].Visibility = bars ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        /// <summary>Re-applies the look picked in Settings > Appearance (visualizer and corners).</summary>
+        public void ApplyLook()
+        {
+            ApplyVisualizer();
+            ApplyFrame();
         }
 
         private void SetEqLevels(int[] levels)
         {
+            if (BarsVisualizer)
+            {
+                for (int c = 0; c < _eqBars.Count; c++)
+                {
+                    int level = levels != null ? levels[c] : 1;
+                    double target = 4 + (CompactBars.Height - 4) * (level - 1) / Math.Max(1, EqRows - 1);
+                    _eqBars[c].BeginAnimation(HeightProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(140)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                }
+                return;
+            }
             for (int c = 0; c < _eq.Count; c++)
             {
                 int level = levels != null ? levels[c] : 1;
@@ -363,7 +402,7 @@ namespace NotchIsland
             gearHost.Children.Add(gear);
             gearHost.MouseEnter += (s, e) => gearBrush.Color = Colors.White;
             gearHost.MouseLeave += (s, e) => gearBrush.Color = Color.FromRgb(0x8E, 0x8E, 0x93);
-            gearHost.MouseLeftButtonUp += (s, e) => { App.Instance.ShowMenu(); e.Handled = true; };
+            gearHost.MouseLeftButtonUp += (s, e) => { SetExpanded(false); App.Instance.ShowSettings(); e.Handled = true; };
             TabBar.Children.Add(gearHost);
         }
 
@@ -607,7 +646,8 @@ namespace NotchIsland
             bool notch = _settings.NotchStyle;
             double w = Math.Max(4, _width.Value);
             double h = Math.Max(2, _height.Value);
-            double r = Math.Max(0, Math.Min(_radius.Value, h / 2));
+            double corners = Math.Max(0, Math.Min(1, _settings.Corners));
+            double r = Math.Max(0, Math.Min(_radius.Value * corners, h / 2));
             double gap = notch ? 0 : Math.Max(0, _top.Value);
 
             // Notch style: push the top corners above the screen edge so only the bottom is rounded.
@@ -651,10 +691,11 @@ namespace NotchIsland
             Island.Background = _theme.Background;
             GlassHost.Visibility = _theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             Shine.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
-            Rim.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
+            Rim.Visibility = _theme.Rim ? Visibility.Visible : Visibility.Collapsed;
+            if (GlassImage.Effect is System.Windows.Media.Effects.BlurEffect blur && !blur.IsFrozen) blur.Radius = _theme.Blur;
 
             // Cards: solid dark grey on black, frosted white on glass and colour themes.
-            _cardBrush = _theme.Name == "Pure Black" ? Frozen(Color.FromRgb(0x1E, 0x1E, 0x22)) : Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            _cardBrush = _theme.Card;
             Resources["CardBrush"] = _cardBrush;
             RefreshTiles();
             if (_expanded) SelectTab(_tab);

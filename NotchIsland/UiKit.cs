@@ -129,6 +129,8 @@ namespace NotchIsland
         public const string Ethernet = "M2,3.4 H14 V10.6 H2 Z M6,13.4 H10 M8,10.6 V13.4";
         public const string Globe = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M1.8,8 H14.2 M8,1.8 C5.6,4.2 5.6,11.8 8,14.2 C10.4,11.8 10.4,4.2 8,1.8 Z";
         public const string Moon = "M12.8,9.8 A5.6,5.6 0 1 1 6.2,3.2 A4.4,4.4 0 0 0 12.8,9.8 Z";
+        public const string Info = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M8,7.2 V11.4 M8,4.7 V5.1";
+        public const string Pill = "M5.2,4.8 H10.8 A3.2,3.2 0 0 1 10.8,11.2 H5.2 A3.2,3.2 0 0 1 5.2,4.8 Z";
         public const string Clock = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M8,4.6 V8 L10.4,9.6";
 
         public static Grid Icon(string stroke, string fill, Brush brush, double size = 16, double thickness = 1.5)
