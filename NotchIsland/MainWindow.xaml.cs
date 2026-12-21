@@ -646,8 +646,8 @@ namespace NotchIsland
             bool notch = _settings.NotchStyle;
             double w = Math.Max(4, _width.Value);
             double h = Math.Max(2, _height.Value);
-            double corners = Math.Max(0, Math.Min(1, _settings.Corners));
-            double r = Math.Max(0, Math.Min(_radius.Value * corners, h / 2));
+            double cornerScale = Math.Max(0, Math.Min(1, _settings.Corners));
+            double r = Math.Max(0, Math.Min(_radius.Value * cornerScale, h / 2));
             double gap = notch ? 0 : Math.Max(0, _top.Value);
 
             // Notch style: push the top corners above the screen edge so only the bottom is rounded.
