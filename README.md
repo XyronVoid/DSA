@@ -26,16 +26,19 @@ If Windows shows "Windows protected your PC", click **More info → Run anyway**
 - **Ctrl + Alt + M** mutes / unmutes your microphone in every app
 - Scroll on the closed island to change the volume. Hides itself in full-screen videos and games.
 
-## The dock (bottom of the screen)
+## The taskbar (bottom of the screen)
 
-- Frosted glossy glass, icons magnify under the mouse, running apps get a dot, apps bounce when they open
-- Starts with your Windows taskbar pins; open apps appear automatically
-- Right-click an icon: switch windows, New window, Keep in Dock / Remove from Dock, Close
-- Start button (left), now playing, clock (click for calendar), Recycle Bin (right)
-- Slides away when a maximised app is in front; push the mouse to the bottom edge to bring it back
-- The **Windows taskbar is hidden** while the dock is on (turn it back with *Hide Windows taskbar* in the right-click menu or Controls tab).
-  Quick settings button (Wi-Fi, sound, battery) sits next to the clock. Old note:
-  so only the dock shows. It's put back when you exit Notch Island.
+- A slim dark notch that hangs from the bottom edge with curved corners, in place of Windows' taskbar
+- Start, your pinned and open apps (a white line under the one you're using), the song playing,
+  Wi-Fi / sound / battery (opens quick settings), the clock (opens calendar) and notifications
+- It reserves its space like a real taskbar, so maximised windows stop above it; it hides for full-screen games and videos
+- Right-click an app: switch windows, New window, Pin / Unpin, Close. Right-click the bar for settings and Exit
+- Turn it off (Controls tab, tray or right-click) and Windows' taskbar comes straight back
+
+## Day clock (desktop)
+
+- A big "THURSDAY" with the date and time on your wallpaper. Drag it anywhere, scroll on it to resize, right-click to hide
+- For a moving wallpaper like the video, install **Lively Wallpaper** (free, Microsoft Store)
 
 ## Tray menu (icon next to the clock)
 

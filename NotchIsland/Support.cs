@@ -270,6 +270,10 @@ namespace NotchIsland
         public bool DockEnabled { get; set; } = true;
         public bool HideTaskbar { get; set; }
         public int SettingsVersion { get; set; }
+        public bool DayClockEnabled { get; set; }
+        public double? DayClockLeft { get; set; }
+        public double? DayClockTop { get; set; }
+        public double DayClockScale { get; set; } = 1.0;
         public List<string> DockPins { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
@@ -290,11 +294,13 @@ namespace NotchIsland
                     {
                         loaded.Todos ??= new List<TodoItem>();
                         loaded.Reminders ??= new List<ReminderItem>();
-                        if (loaded.SettingsVersion < 3)
+                        if (loaded.SettingsVersion < 4)
                         {
-                            // Version 3: the dock replaces the Windows taskbar by default.
+                            // Version 4: NotchPixel-style taskbar notch replaces Windows' taskbar, and the day clock is on.
                             loaded.HideTaskbar = true;
-                            loaded.SettingsVersion = 3;
+                            loaded.DockEnabled = true;
+                            loaded.DayClockEnabled = true;
+                            loaded.SettingsVersion = 4;
                             loaded.Save();
                         }
                         return loaded;
@@ -302,7 +308,7 @@ namespace NotchIsland
                 }
             }
             catch (Exception ex) { Log.Write(ex); }
-            return new Settings { HideTaskbar = true, SettingsVersion = 3 };
+            return new Settings { HideTaskbar = true, DayClockEnabled = true, SettingsVersion = 4 };
         }
 
         public void Save()

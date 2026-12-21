@@ -67,8 +67,9 @@ namespace NotchIsland
             }, settings.AutoHide));
             menu.Items.Add(new WF.ToolStripSeparator());
 
-            menu.Items.Add(DarkMenuColors.Item("Show Dock", () => _app.SetDockEnabled(!settings.DockEnabled), settings.DockEnabled));
+            menu.Items.Add(DarkMenuColors.Item("Notch taskbar at the bottom", () => _app.SetDockEnabled(!settings.DockEnabled), settings.DockEnabled));
             menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => _app.SetTaskbarHidden(!settings.HideTaskbar), settings.HideTaskbar));
+            menu.Items.Add(DarkMenuColors.Item("Day clock on desktop", () => _app.SetDayClock(!settings.DayClockEnabled), settings.DayClockEnabled));
             menu.Items.Add(new WF.ToolStripSeparator());
 
             menu.Items.Add(DarkMenuColors.Item("Start with Windows", () => AutoStart.Set(!AutoStart.IsEnabled), AutoStart.IsEnabled));

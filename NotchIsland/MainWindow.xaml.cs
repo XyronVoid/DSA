@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -32,12 +33,13 @@ namespace NotchIsland
         private sealed class TabView
         {
             public SolidColorBrush Brush;
-            public Ellipse Dot;
+            public Rectangle Dot;
         }
 
         private sealed class Tile
         {
             public Border Root;
+            public Border Circle;
             public ContentControl IconHost;
             public TextBlock Sub;
             public string Stroke;
@@ -49,23 +51,26 @@ namespace NotchIsland
         }
 
         private const int HotkeyMic = 0x4E49;
-        private const double ExpandedWidth = 480, ExpandedHeight = 216, ExpandedRadius = 38;
-        private const double CompactBarMax = 14;
+        private const double ExpandedWidth = 480, ExpandedRadius = 38;
+        private const int EqColumns = 5, EqRows = 5;
 
         private static readonly Color DefaultAccent = Color.FromRgb(235, 235, 245);
         private static readonly Brush PlaceholderBrush = Frozen(Color.FromRgb(0x2C, 0x2C, 0x2E));
         private static readonly Brush GreenBrush = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
         private static readonly Brush RedBrush = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
         private static readonly Brush BlueBrush = Frozen(Color.FromRgb(0x0A, 0x84, 0xFF));
+        private static readonly Brush DeepBlueBrush = Frozen(Color.FromRgb(0x0B, 0x35, 0x66));
         private static readonly Brush OrangeBrush = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
-        private static readonly Brush SecondaryBrush = Frozen(Color.FromRgb(0xA0, 0xA0, 0xA8));
-        private static readonly Brush CardBrush = Frozen(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
-        private static readonly Brush DarkIconBrush = Frozen(Color.FromRgb(0x1C, 0x1C, 0x1E));
+        private static readonly Brush SecondaryBrush = Frozen(Color.FromRgb(0x9C, 0x9C, 0xA4));
+        private static readonly Brush DarkIconBrush = Frozen(Color.FromRgb(0x14, 0x14, 0x16));
+        private static readonly Brush CircleBrush = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
 
         private readonly Settings _settings;
         private readonly VolumeService _volume;
         private readonly PowerService _power;
+        private readonly SystemStats _stats = new SystemStats();
         private IslandTheme _theme;
+        private Brush _cardBrush = Frozen(Color.FromRgb(0x1E, 0x1E, 0x22));
 
         // shape springs
         private readonly Spring _width = new Spring(126);
@@ -82,6 +87,8 @@ namespace NotchIsland
         private Tab _tab = Tab.Widgets;
         private Tab _lastTab = Tab.Widgets;
         private DateTime? _timerEnd;
+        private TimeSpan? _timerPausedLeft;
+        private int _focusMinutes = 25;
         private ReminderItem _activeReminder;
         private FrameworkElement _currentLayer;
         private bool _userHidden, _fullscreenHidden;
@@ -97,11 +104,12 @@ namespace NotchIsland
         private Color _lastAccent = DefaultAccent;
         private DateTime _micToggledAt = DateTime.MinValue;
         private bool _micMutedByUs;
+        private bool _ambientShown;
 
         private readonly DispatcherTimer _hoverTimer, _leaveTimer, _hudTimer, _uiTick, _housekeeping, _barTimer;
         private readonly DispatcherTimer _watchTimer, _glassTimer, _waveTimer, _themeNameTimer;
 
-        private readonly List<Rectangle> _compactBars = new List<Rectangle>();
+        private readonly List<List<Rectangle>> _eq = new List<List<Rectangle>>();
         private readonly SolidColorBrush _accent = new SolidColorBrush(DefaultAccent);
         private readonly Random _random = new Random();
         private readonly ScreenSampler _sampler = new ScreenSampler();
@@ -114,6 +122,8 @@ namespace NotchIsland
         private string _dragPath;
 
         public MediaService Media { get; }
+        public VolumeService Volume => _volume;
+        public PowerService Power => _power;
 
         public MainWindow(Settings settings)
         {
@@ -130,7 +140,7 @@ namespace NotchIsland
             _hudTimer = MakeTimer(1600, () => { _hudTimer.Stop(); _hud = Hud.None; UpdateVisual(); });
             _uiTick = MakeTimer(250, OnUiTick);
             _housekeeping = MakeTimer(1000, OnHousekeeping);
-            _barTimer = MakeTimer(160, AnimateBars);
+            _barTimer = MakeTimer(150, AnimateBars);
             _watchTimer = MakeTimer(100, OnWatch);
             _glassTimer = MakeTimer(70, CaptureGlass);
             _waveTimer = MakeTimer(33, () => DrawWave(true));
@@ -140,38 +150,14 @@ namespace NotchIsland
                 ThemeName.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(400)));
             });
 
-            for (int i = 0; i < 4; i++)
-            {
-                var bar = new Rectangle
-                {
-                    Width = 3,
-                    Height = CompactBarMax * 0.28,
-                    RadiusX = 1.5,
-                    RadiusY = 1.5,
-                    Fill = _accent,
-                    Margin = new Thickness(i == 0 ? 0 : 2.4, 0, 0, 0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                CompactBars.Children.Add(bar);
-                _compactBars.Add(bar);
-            }
-
+            BuildEqualizer();
             BuildIcons();
             BuildTabs();
             BuildTiles();
 
             MusicVolume.ValueChanged += v => _volume.SetLevel((float)v);
-            ControlsVolume.ValueChanged += v =>
-            {
-                _volume.SetLevel((float)v);
-                ControlsVolumeText.Text = (int)Math.Round(v * 100) + "%";
-            };
-            ControlsBrightness.ValueChanged += v =>
-            {
-                int percent = (int)Math.Round(v * 100);
-                ControlsBrightnessText.Text = percent + "%";
-                BrightnessService.Set(percent);
-            };
+            VolumeSlider.ValueChanged += v => _volume.SetLevel((float)v);
+            BrightnessSlider.ValueChanged += v => BrightnessService.Set((int)Math.Round(v * 100));
 
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
@@ -184,11 +170,12 @@ namespace NotchIsland
             SystemEvents.DisplaySettingsChanged += (s, e) => Dispatcher.BeginInvoke(new Action(PositionWindow));
         }
 
-        // ================================================================= used by the tray menu and the dock
+        // ================================================================= used by the tray menu and the taskbar
 
         public IntPtr Handle => _hwnd;
         public bool NotchStyle => _settings.NotchStyle;
         public string ThemeTitle => _theme.Name;
+        public IslandTheme Theme => _theme;
 
         public bool UserHidden
         {
@@ -217,11 +204,12 @@ namespace NotchIsland
             foreach (Tile tile in _tiles)
             {
                 bool on = tile.IsOn();
-                tile.Root.Background = on ? tile.OnBrush : CardBrush;
+                tile.Root.Background = on ? DeepBlueBrush : _cardBrush;
+                tile.Circle.Background = on ? tile.OnBrush : CircleBrush;
                 tile.Sub.Text = tile.SubText();
                 string stroke = tile.Stroke;
                 if (tile.Slashed != null && tile.Slashed()) stroke += " " + Glyphs.Slash;
-                tile.IconHost.Content = Glyphs.Icon(stroke, tile.Fill, Brushes.White, 18, 1.6);
+                tile.IconHost.Content = Glyphs.Icon(stroke, tile.Fill, Brushes.White, 16, 1.6);
             }
         }
 
@@ -299,19 +287,52 @@ namespace NotchIsland
             return timer;
         }
 
+        /// <summary>The NotchPixel-style dot-matrix equalizer: 5 columns of little squares.</summary>
+        private void BuildEqualizer()
+        {
+            for (int c = 0; c < EqColumns; c++)
+            {
+                var column = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(c == 0 ? 0 : 1.6, 0, 0, 0) };
+                var squares = new List<Rectangle>();
+                for (int r = 0; r < EqRows; r++)
+                {
+                    var square = new Rectangle { Width = 3.2, Height = 3.2, RadiusX = 0.6, RadiusY = 0.6, Fill = _accent, Margin = new Thickness(0, r == 0 ? 0 : 0.9, 0, 0), Opacity = 0.18 };
+                    column.Children.Add(square);
+                    squares.Add(square);
+                }
+                CompactBars.Children.Add(column);
+                _eq.Add(squares);
+            }
+            SetEqLevels(null);
+        }
+
+        private void SetEqLevels(int[] levels)
+        {
+            for (int c = 0; c < _eq.Count; c++)
+            {
+                int level = levels != null ? levels[c] : 1;
+                List<Rectangle> squares = _eq[c];
+                for (int r = 0; r < squares.Count; r++)
+                {
+                    bool lit = r >= squares.Count - level; // light from the bottom up
+                    squares[r].Opacity = lit ? 1 : 0.18;
+                }
+            }
+        }
+
         private void BuildIcons()
         {
             CompactTimerIcon.Content = Glyphs.Icon(Glyphs.Timer, null, OrangeBrush, 17, 1.8);
             TimerDoneIcon.Content = Glyphs.Icon(Glyphs.Timer, null, OrangeBrush, 17, 1.8);
             VolumeHudIcon.Content = Glyphs.Icon(Glyphs.SpeakerWaves, Glyphs.Speaker, Brushes.White, 18, 1.6);
             ReminderHudIcon.Content = Glyphs.Icon(Glyphs.Bell, null, OrangeBrush, 16, 1.6);
-            AppBadgeIcon.Content = Glyphs.Icon(Glyphs.Music, Glyphs.MusicHeads, DarkIconBrush, 13, 1.6);
+            AppBadgeIcon.Content = Glyphs.Icon(Glyphs.Music, Glyphs.MusicHeads, DarkIconBrush, 12, 1.7);
             MusicVolumeIcon.Content = Glyphs.Icon(Glyphs.SpeakerWaves, Glyphs.Speaker, SecondaryBrush, 16, 1.5);
-            ControlsVolumeIcon.Content = Glyphs.Icon(Glyphs.SpeakerWaves, Glyphs.Speaker, Brushes.White, 16, 1.5);
-            ControlsBrightnessIcon.Content = Glyphs.Icon(Glyphs.Sun, null, Brushes.White, 16, 1.5);
-            ThemeButton.Content = Glyphs.Icon(Glyphs.Palette, Glyphs.PaletteDots, SecondaryBrush, 18, 1.4);
+            ThemeButton.Content = Glyphs.Icon(Glyphs.Palette, Glyphs.PaletteDots, Brushes.White, 17, 1.4);
             TodoAddButton.Content = Glyphs.Icon(Glyphs.Plus, null, Brushes.White, 13, 1.8);
             AppBadge.Background = _accent;
+            BrightnessSlider.SetIcon(Glyphs.Sun, null);
+            VolumeSlider.SetIcon(Glyphs.SpeakerWaves, Glyphs.Speaker);
         }
 
         private void BuildTabs()
@@ -322,6 +343,20 @@ namespace NotchIsland
             AddTab(Tab.Clipboard, Glyphs.Clipboard, null);
             AddTab(Tab.Reminders, Glyphs.Bell, null);
             AddTab(Tab.Controls, Glyphs.Sliders, Glyphs.SlidersKnobs);
+
+            // thin divider, then a gear that opens every setting
+            TabBar.Children.Add(new Rectangle { Width = 1, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(6, 0, 6, 4), VerticalAlignment = VerticalAlignment.Center });
+            var gearBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+            Grid gear = Glyphs.Icon(Glyphs.Gear, null, gearBrush, 17, 1.4);
+            gear.HorizontalAlignment = HorizontalAlignment.Center;
+            gear.VerticalAlignment = VerticalAlignment.Center;
+            gear.Margin = new Thickness(0, 0, 0, 5);
+            var gearHost = new Grid { Width = 34, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            gearHost.Children.Add(gear);
+            gearHost.MouseEnter += (s, e) => gearBrush.Color = Colors.White;
+            gearHost.MouseLeave += (s, e) => gearBrush.Color = Color.FromRgb(0x8E, 0x8E, 0x93);
+            gearHost.MouseLeftButtonUp += (s, e) => { App.Instance.ShowMenu(); e.Handled = true; };
+            TabBar.Children.Add(gearHost);
         }
 
         private void AddTab(Tab tab, string stroke, string fill)
@@ -331,19 +366,20 @@ namespace NotchIsland
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             icon.VerticalAlignment = VerticalAlignment.Center;
             icon.Margin = new Thickness(0, 0, 0, 5);
-            var dot = new Ellipse
+            var dot = new Rectangle
             {
-                Width = 4,
-                Height = 4,
-                Fill = new SolidColorBrush(Color.FromRgb(0x64, 0xD2, 0xFF)),
+                Width = 3.4,
+                Height = 3.4,
+                Fill = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 1),
                 Visibility = Visibility.Hidden
             };
             var host = new Grid { Width = 36, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
             host.Children.Add(icon);
             host.Children.Add(dot);
-            host.MouseEnter += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0xD0, 0xD0, 0xD6); };
+            host.MouseEnter += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0xD8, 0xD8, 0xDE); };
             host.MouseLeave += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0x8E, 0x8E, 0x93); };
             host.MouseLeftButtonUp += (s, e) =>
             {
@@ -357,32 +393,38 @@ namespace NotchIsland
 
         private void BuildTiles()
         {
-            AddTile("Mic", Glyphs.Mic, null, () => _volume.MicMuted, () => _volume.MicMuted, () => !_volume.MicAvailable ? "None" : _volume.MicMuted ? "Muted" : "On", RedBrush,
+            AddTile("Wi-Fi", Glyphs.Wifi, Glyphs.WifiDot, () => { NetworkStatus.Get(out bool c, out bool w); return c; }, null,
+                () => { NetworkStatus.Get(out bool c, out bool w); return !c ? "Offline" : w ? "Connected" : "Ethernet"; }, BlueBrush,
+                () => Shell.Open("ms-settings:network-wifi"));
+            AddTile("Mic", Glyphs.Mic, null, () => _volume.MicAvailable && !_volume.MicMuted, () => _volume.MicMuted || !_volume.MicAvailable,
+                () => !_volume.MicAvailable ? "None" : _volume.MicMuted ? "Muted" : "On", BlueBrush,
                 () => { _micToggledAt = DateTime.Now; _volume.ToggleMic(); });
-            AddTile("Sound", Glyphs.SpeakerWaves, Glyphs.Speaker, () => _volume.Muted, () => _volume.Muted, () => _volume.Muted ? "Muted" : "On", RedBrush,
+            AddTile("Sound", Glyphs.SpeakerWaves, Glyphs.Speaker, () => !_volume.Muted, () => _volume.Muted, () => _volume.Muted ? "Muted" : "On", BlueBrush,
                 () => _volume.ToggleMute());
-            AddTile("Dock", Glyphs.Dock, null, () => _settings.DockEnabled, null, () => _settings.DockEnabled ? "On" : "Off", BlueBrush,
+            AddTile("Taskbar", Glyphs.Taskbar, null, () => _settings.DockEnabled, null, () => _settings.DockEnabled ? "Notch" : "Windows", BlueBrush,
                 () => App.Instance.SetDockEnabled(!_settings.DockEnabled));
-            AddTile("Taskbar", Glyphs.Taskbar, null, () => _settings.HideTaskbar, null, () => _settings.HideTaskbar ? "Hidden" : "Shown", BlueBrush,
-                () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar));
+            AddTile("Day clock", Glyphs.Clock, null, () => _settings.DayClockEnabled, null, () => _settings.DayClockEnabled ? "On desktop" : "Off", BlueBrush,
+                () => App.Instance.SetDayClock(!_settings.DayClockEnabled));
             AddTile("Hover", Glyphs.Cursor, null, () => _settings.OpenOnHover, null, () => _settings.OpenOnHover ? "Opens" : "Click", BlueBrush,
                 () => { _settings.OpenOnHover = !_settings.OpenOnHover; _settings.Save(); });
         }
 
         private void AddTile(string label, string stroke, string fill, Func<bool> isOn, Func<bool> slashed, Func<string> subText, Brush onBrush, Action toggle)
         {
-            var iconHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false };
-            var title = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
-            var sub = new TextBlock { FontSize = 10, Foreground = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)), HorizontalAlignment = HorizontalAlignment.Center };
+            var iconHost = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            var circle = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = CircleBrush, HorizontalAlignment = HorizontalAlignment.Left, Child = iconHost };
+            var title = new TextBlock { Text = label, FontSize = 11.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 7, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var sub = new TextBlock { FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            stack.Children.Add(iconHost);
+            stack.Children.Add(circle);
             stack.Children.Add(title);
             stack.Children.Add(sub);
             var root = new Border
             {
                 CornerRadius = new CornerRadius(18),
-                Margin = new Thickness(4, 0, 4, 0),
-                Background = CardBrush,
+                Margin = new Thickness(3),
+                Padding = new Thickness(11, 6, 8, 6),
+                Background = _cardBrush,
                 Cursor = Cursors.Hand,
                 Child = stack
             };
@@ -393,10 +435,12 @@ namespace NotchIsland
                 e.Handled = true;
             };
             TilesGrid.Children.Add(root);
-            _tiles.Add(new Tile { Root = root, IconHost = iconHost, Sub = sub, Stroke = stroke, Fill = fill, IsOn = isOn, Slashed = slashed, SubText = subText, OnBrush = onBrush });
+            _tiles.Add(new Tile { Root = root, Circle = circle, IconHost = iconHost, Sub = sub, Stroke = stroke, Fill = fill, IsOn = isOn, Slashed = slashed, SubText = subText, OnBrush = onBrush });
         }
 
         // ================================================================= what the island should show
+
+        private double TabHeight(Tab tab) => tab == Tab.Widgets || tab == Tab.Controls ? 178 : 150;
 
         private void GetTarget(out FrameworkElement layer, out double w, out double h, out double r, out double top)
         {
@@ -404,7 +448,7 @@ namespace NotchIsland
             double extra = notch ? 40 : 0;
             top = 8;
 
-            if (_expanded) { layer = ExpandedPanel; w = ExpandedWidth; h = ExpandedHeight; r = ExpandedRadius; return; }
+            if (_expanded) { layer = ExpandedPanel; w = ExpandedWidth; h = 8 + 34 + 6 + TabHeight(_tab) + 16; r = ExpandedRadius; return; }
             if (_activeReminder != null) { layer = ReminderHud; w = 470; h = 56; r = 28; return; }
             if (_hud == Hud.TimerDone) { layer = TimerDoneLayer; w = 290 + extra; h = 36; r = 18; return; }
             if (_hud == Hud.Volume) { layer = VolumeHud; w = 256 + extra; h = 32; r = 16; return; }
@@ -417,7 +461,7 @@ namespace NotchIsland
             }
             if (_timerEnd.HasValue) { layer = CompactTimer; w = 220 + extra; h = 32; r = 16; return; }
             if (_volume.MicMuted && _micMutedByUs) { layer = MicHud; w = 200 + extra; h = 32; r = 16; return; }
-            if (Media.HasSession) { layer = CompactMedia; w = 226 + extra; h = 32; r = 16; return; }
+            if (Media.HasSession) { layer = CompactMedia; w = 236 + extra; h = 34; r = 17; return; }
             layer = null; w = notch ? 190 : 126; h = 32; r = notch ? 12 : 16;
         }
 
@@ -427,6 +471,7 @@ namespace NotchIsland
             if (layer != _currentLayer) SwitchLayer(layer);
             AnimateTo(w, h, r, top);
             RefreshLiveContent();
+            UpdateAmbient();
             UpdateTimers();
             UpdateClickThrough();
             UpdateGlassTimer();
@@ -491,6 +536,17 @@ namespace NotchIsland
             _clickThrough = through;
             if (through) Native.ChangeExStyle(_hwnd, Native.WS_EX_TRANSPARENT, 0);
             else Native.ChangeExStyle(_hwnd, 0, Native.WS_EX_TRANSPARENT);
+        }
+
+        /// <summary>Fades the blurred album-art glow in behind music, like the video.</summary>
+        private void UpdateAmbient()
+        {
+            bool show = !_theme.Glass && Media.HasSession && Media.Art != null &&
+                        (_currentLayer == CompactMedia || (_expanded && _tab == Tab.Music));
+            if (show && !ReferenceEquals(AmbientImage.Source, Media.Art)) AmbientImage.Source = Media.Art;
+            if (show == _ambientShown) return;
+            _ambientShown = show;
+            AmbientHost.BeginAnimation(OpacityProperty, new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 450 : 250)));
         }
 
         // ================================================================= spring animation
@@ -588,9 +644,18 @@ namespace NotchIsland
             GlassHost.Visibility = _theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             Shine.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
             Rim.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
+
+            // Cards: solid dark grey on black, frosted white on glass and colour themes.
+            _cardBrush = _theme.Name == "Pure Black" ? Frozen(Color.FromRgb(0x1E, 0x1E, 0x22)) : Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            Resources["CardBrush"] = _cardBrush;
+            RefreshTiles();
+            if (_expanded) SelectTab(_tab);
+
             if (_theme.Glass) CaptureGlass();
             UpdateGlassTimer();
+            UpdateAmbient();
             ApplyFrame();
+            App.Instance?.Dock?.ApplyTheme();
 
             if (announce)
             {
@@ -641,6 +706,7 @@ namespace NotchIsland
 
         private void SelectTab(Tab tab)
         {
+            bool heightChanges = TabHeight(tab) != TabHeight(_tab);
             _tab = tab;
             foreach (KeyValuePair<Tab, TabView> pair in _tabs)
             {
@@ -659,13 +725,15 @@ namespace NotchIsland
             switch (tab)
             {
                 case Tab.Music: RefreshMusic(); break;
-                case Tab.Widgets: RefreshWidgets(); break;
+                case Tab.Widgets: _stats.Sample(); RefreshWidgets(); break;
                 case Tab.Shelf: RefreshShelf(); break;
                 case Tab.Clipboard: RefreshClipboard(); break;
                 case Tab.Reminders: RefreshReminders(); break;
                 case Tab.Controls: RefreshControls(); break;
             }
+            UpdateAmbient();
             UpdateTimers();
+            if (heightChanges && _expanded) UpdateVisual();
         }
 
         private void RefreshLiveContent()
@@ -692,6 +760,7 @@ namespace NotchIsland
 
             TitleText.Text = Media.Title;
             ArtistText.Text = Media.Artist;
+            ArtistText.Foreground = _accent;
             SetArt(ExpandedArt, Media.Art);
             PlayIcon.Visibility = Media.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
             PauseIcon.Visibility = Media.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
@@ -760,19 +829,148 @@ namespace NotchIsland
 
         private void RefreshWidgets()
         {
-            UpdateClock();
+            DateTime now = DateTime.Now;
+            CalDay.Text = now.Day.ToString();
+            CalWeekday.Text = now.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant();
+            CalMonth.Text = now.ToString("MMM", CultureInfo.InvariantCulture).ToUpperInvariant();
+            CalWeek.Text = "Week " + ISOWeek.GetWeekOfYear(now);
+            BuildWeekStrip(now);
+            UpdateFocus();
+            UpdateStats();
             UpdateBattery();
-            UpdateTimerTexts();
-            bool timer = _timerEnd.HasValue;
-            TimerPresets.Visibility = timer ? Visibility.Collapsed : Visibility.Visible;
-            TimerRunningPanel.Visibility = timer ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void UpdateClock()
+        private DateTime _stripDate = DateTime.MinValue;
+
+        private void BuildWeekStrip(DateTime now)
         {
-            DateTime now = DateTime.Now;
-            ClockText.Text = now.ToString("h:mm tt");
-            DateText.Text = now.ToString("dddd, d MMMM");
+            if (_stripDate == now.Date && CalStrip.Children.Count == 7) return;
+            _stripDate = now.Date;
+            CalStrip.Children.Clear();
+            DateTime sunday = now.Date.AddDays(-(int)now.DayOfWeek);
+            for (int i = 0; i < 7; i++)
+            {
+                DateTime day = sunday.AddDays(i);
+                bool today = day == now.Date;
+                var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                stack.Children.Add(new TextBlock
+                {
+                    Text = day.ToString("ddd", CultureInfo.InvariantCulture).Substring(0, 1),
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = today ? Brushes.White : SecondaryBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
+                stack.Children.Add(new TextBlock
+                {
+                    Text = day.Day.ToString(),
+                    FontSize = 12,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
+                CalStrip.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(0, 2, 0, 3),
+                    Margin = new Thickness(1, 0, 1, 0),
+                    Background = today ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) : Brushes.Transparent,
+                    Child = stack
+                });
+            }
+        }
+
+        private TimeSpan FocusLeft()
+        {
+            if (_timerEnd.HasValue)
+            {
+                TimeSpan left = _timerEnd.Value - DateTime.Now;
+                return left < TimeSpan.Zero ? TimeSpan.Zero : left;
+            }
+            return _timerPausedLeft ?? TimeSpan.FromMinutes(_focusMinutes);
+        }
+
+        private void UpdateFocus()
+        {
+            TimeSpan left = FocusLeft();
+            FocusTimeText.Text = Format(TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds)));
+            FocusSubText.Text = _focusMinutes + " + 5 min";
+            bool running = _timerEnd.HasValue;
+            FocusPlayIcon.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+            FocusPauseIcon.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+
+            double total = _focusMinutes * 60.0;
+            double fraction = Math.Max(0, Math.Min(1, left.TotalSeconds / total));
+            FocusRingArc.Data = Ring(36, 36, 34, (running || _timerPausedLeft.HasValue) ? fraction : 1);
+            FocusRingArc.Stroke = running ? OrangeBrush : Brushes.White;
+        }
+
+        /// <summary>An arc around a circle, starting at 12 o'clock, for the given fraction (0..1).</summary>
+        private static Geometry Ring(double cx, double cy, double radius, double fraction)
+        {
+            if (fraction >= 0.999) return new EllipseGeometry(new Point(cx, cy), radius, radius);
+            if (fraction <= 0.001) return Geometry.Empty;
+            double angle = fraction * 2 * Math.PI;
+            var start = new Point(cx, cy - radius);
+            var end = new Point(cx + radius * Math.Sin(angle), cy - radius * Math.Cos(angle));
+            var figure = new PathFigure { StartPoint = start, IsClosed = false };
+            figure.Segments.Add(new ArcSegment(end, new Size(radius, radius), 0, fraction > 0.5, SweepDirection.Clockwise, true));
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            return geometry;
+        }
+
+        private void FocusPlay_Click(object sender, RoutedEventArgs e)
+        {
+            if (_timerEnd.HasValue)
+            {
+                _timerPausedLeft = _timerEnd.Value - DateTime.Now;
+                _timerEnd = null;
+            }
+            else
+            {
+                _timerEnd = DateTime.Now + (_timerPausedLeft ?? TimeSpan.FromMinutes(_focusMinutes));
+                _timerPausedLeft = null;
+            }
+            UpdateFocus();
+            UpdateTimers();
+        }
+
+        private void FocusMinus_Click(object sender, RoutedEventArgs e) => ChangeFocus(-5);
+        private void FocusPlus_Click(object sender, RoutedEventArgs e) => ChangeFocus(5);
+
+        private void ChangeFocus(int minutes)
+        {
+            if (_timerEnd.HasValue)
+            {
+                _timerEnd = _timerEnd.Value.AddMinutes(minutes);
+                if (_timerEnd.Value <= DateTime.Now) _timerEnd = DateTime.Now.AddMinutes(1);
+            }
+            _focusMinutes = Math.Max(5, Math.Min(120, _focusMinutes + minutes));
+            if (!_timerEnd.HasValue) _timerPausedLeft = null;
+            UpdateFocus();
+        }
+
+        private void UpdateStats()
+        {
+            StatsCpuText.Text = (int)Math.Round(_stats.Cpu) + "%";
+            StatsRamText.Text = (int)Math.Round(_stats.Ram) + "%";
+            StatsCpuLine.Points = Spark(_stats.CpuHistory, StatsCpuLine.ActualWidth > 0 ? StatsCpuLine.ActualWidth : 110, 12);
+            StatsRamLine.Points = Spark(_stats.RamHistory, StatsRamLine.ActualWidth > 0 ? StatsRamLine.ActualWidth : 110, 12);
+        }
+
+        private static PointCollection Spark(List<double> values, double width, double height)
+        {
+            var points = new PointCollection();
+            if (values.Count == 0) return points;
+            double step = width / 29.0;
+            double x = width - step * (values.Count - 1);
+            foreach (double v in values)
+            {
+                points.Add(new Point(x, height - Math.Max(0, Math.Min(100, v)) / 100 * height));
+                x += step;
+            }
+            return points;
         }
 
         private void UpdateBattery()
@@ -781,18 +979,17 @@ namespace NotchIsland
             ChargingPercent.Text = _power.Percent + "%";
             ChargingFill.Width = (25 - 2 * 1.2 - 2 * 1.6) * fraction;
 
+            double track = StatsBatteryTrack.ActualWidth > 0 ? StatsBatteryTrack.ActualWidth - 4 : 100;
             if (!_power.HasBattery)
             {
-                BatteryText.Text = "AC";
-                BatteryStatusText.Text = "Desktop power";
-                BatteryBar.Width = 64;
-                BatteryBar.Background = GreenBrush;
+                StatsBatteryText.Text = "AC";
+                StatsBatteryFill.Width = Math.Max(0, track);
+                StatsBatteryFill.Background = GreenBrush;
                 return;
             }
-            BatteryText.Text = _power.Percent + "%";
-            BatteryStatusText.Text = _power.PluggedIn ? (_power.Percent >= 100 ? "Fully charged" : "Charging") : "On battery";
-            BatteryBar.Width = 64 * fraction;
-            BatteryBar.Background = _power.PluggedIn ? GreenBrush : (_power.Percent <= 20 ? RedBrush : Brushes.White);
+            StatsBatteryText.Text = _power.Percent + "%";
+            StatsBatteryFill.Width = Math.Max(0, track * fraction);
+            StatsBatteryFill.Background = _power.PluggedIn ? GreenBrush : (_power.Percent <= 20 ? RedBrush : Brushes.White);
         }
 
         private void RefreshTodos()
@@ -855,31 +1052,12 @@ namespace NotchIsland
             }
         }
 
-        private void Preset_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button button && int.TryParse(button.Tag as string, out int minutes))
-            {
-                _timerEnd = DateTime.Now.AddMinutes(minutes);
-                RefreshWidgets();
-                UpdateVisual();
-            }
-        }
-
-        private void CancelTimer_Click(object sender, RoutedEventArgs e)
-        {
-            _timerEnd = null;
-            RefreshWidgets();
-            UpdateVisual();
-        }
-
         private void UpdateTimerTexts()
         {
             if (!_timerEnd.HasValue) return;
             TimeSpan left = _timerEnd.Value - DateTime.Now;
             if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-            string text = Format(TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds)));
-            CompactTimerText.Text = text;
-            HomeTimerText.Text = text;
+            CompactTimerText.Text = Format(TimeSpan.FromSeconds(Math.Ceiling(left.TotalSeconds)));
         }
 
         // ---------------------------------------------------------------- shelf (drop files)
@@ -1038,7 +1216,6 @@ namespace NotchIsland
                 }
                 _clips.Insert(0, item);
 
-                // Keep memory small: at most 4 pictures and 25 items.
                 List<ClipItem> images = _clips.Where(c => c.Image != null).ToList();
                 for (int i = 4; i < images.Count; i++) _clips.Remove(images[i]);
                 while (_clips.Count > 25) _clips.RemoveAt(_clips.Count - 1);
@@ -1093,7 +1270,7 @@ namespace NotchIsland
                 Grid.SetColumn(time, 2);
                 grid.Children.Add(time);
 
-                var row = new Border { CornerRadius = new CornerRadius(12), Background = CardBrush, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 5), Cursor = Cursors.Hand, Child = grid };
+                var row = new Border { CornerRadius = new CornerRadius(12), Background = _cardBrush, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 0, 5), Cursor = Cursors.Hand, Child = grid };
                 ClipItem captured = clip;
                 row.MouseLeftButtonUp += (s, e) =>
                 {
@@ -1209,7 +1386,7 @@ namespace NotchIsland
                 Grid.SetColumn(remove, 3);
                 grid.Children.Add(remove);
 
-                ReminderList.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = CardBrush, Padding = new Thickness(10, 4, 6, 4), Margin = new Thickness(0, 0, 0, 5), Child = grid });
+                ReminderList.Children.Add(new Border { CornerRadius = new CornerRadius(12), Background = _cardBrush, Padding = new Thickness(10, 4, 6, 4), Margin = new Thickness(0, 0, 0, 5), Child = grid });
             }
         }
 
@@ -1257,15 +1434,12 @@ namespace NotchIsland
 
         private async void RefreshControls()
         {
-            if (!ControlsVolume.IsDragging) ControlsVolume.Value = _volume.Muted ? 0 : _volume.Level;
-            ControlsVolumeText.Text = (int)Math.Round(_volume.Level * 100) + "%";
+            if (!VolumeSlider.IsDragging) VolumeSlider.Value = _volume.Muted ? 0 : _volume.Level;
             RefreshTiles();
 
             int? brightness = await BrightnessService.GetAsync();
-            BrightnessRow.Opacity = brightness.HasValue ? 1 : 0.35;
-            BrightnessRow.IsEnabled = brightness.HasValue;
-            ControlsBrightnessText.Text = brightness.HasValue ? brightness.Value + "%" : "n/a";
-            if (brightness.HasValue && !ControlsBrightness.IsDragging) ControlsBrightness.Value = brightness.Value / 100.0;
+            BrightnessSlider.SetAvailable(brightness.HasValue);
+            if (brightness.HasValue && !BrightnessSlider.IsDragging) BrightnessSlider.Value = brightness.Value / 100.0;
         }
 
         // ---------------------------------------------------------------- keyboard (only while typing)
@@ -1296,25 +1470,14 @@ namespace NotchIsland
             Native.ChangeExStyle(_hwnd, Native.WS_EX_NOACTIVATE, 0);
         }
 
-        // ================================================================= compact music bars
+        // ================================================================= equalizer + timers
 
         private void AnimateBars()
         {
             if (_currentLayer != CompactMedia) return;
-            foreach (Rectangle bar in _compactBars)
-            {
-                double target = CompactBarMax * (0.22 + _random.NextDouble() * 0.78);
-                bar.BeginAnimation(HeightProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(160))
-                {
-                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
-            }
-        }
-
-        private void RestBars()
-        {
-            foreach (Rectangle bar in _compactBars)
-                bar.BeginAnimation(HeightProperty, new DoubleAnimation(CompactBarMax * 0.28, TimeSpan.FromMilliseconds(300)));
+            var levels = new int[EqColumns];
+            for (int c = 0; c < EqColumns; c++) levels[c] = 1 + _random.Next(EqRows);
+            SetEqLevels(levels);
         }
 
         private void UpdateTimers()
@@ -1328,7 +1491,7 @@ namespace NotchIsland
             else if (!needBars && _barTimer.IsEnabled)
             {
                 _barTimer.Stop();
-                RestBars();
+                SetEqLevels(null);
             }
 
             bool needWave = _expanded && _tab == Tab.Music && Media.HasSession && (Media.IsPlaying || _waveAmp > 0.05);
@@ -1354,8 +1517,7 @@ namespace NotchIsland
             double width = muted ? 0 : 104 * level;
             VolumeFill.BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(120)));
             if (!MusicVolume.IsDragging) MusicVolume.Value = muted ? 0 : level;
-            if (!ControlsVolume.IsDragging) ControlsVolume.Value = muted ? 0 : level;
-            ControlsVolumeText.Text = (int)Math.Round(level * 100) + "%";
+            if (!VolumeSlider.IsDragging) VolumeSlider.Value = muted ? 0 : level;
             RefreshTiles();
 
             if ((DateTime.Now - _startedAt).TotalSeconds < 2) return;
@@ -1395,14 +1557,15 @@ namespace NotchIsland
             if (_timerEnd.HasValue && DateTime.Now >= _timerEnd.Value)
             {
                 _timerEnd = null;
+                _timerPausedLeft = null;
                 PlayChime();
-                RefreshWidgets();
+                if (_expanded && _tab == Tab.Widgets) UpdateFocus();
                 ShowHud(Hud.TimerDone, 10000);
                 return;
             }
             UpdateTimerTexts();
             if (_expanded && _tab == Tab.Music && !_waveTimer.IsEnabled) DrawWave(false);
-            if (_expanded && _tab == Tab.Widgets) UpdateClock();
+            if (_expanded && _tab == Tab.Widgets) UpdateFocus();
         }
 
         private void OnHousekeeping()
@@ -1418,6 +1581,12 @@ namespace NotchIsland
             _power.Poll();
             if (++_houseTicks % 5 == 0) _volume.CheckDefaultDevice();
             CheckReminders();
+
+            if (_expanded && _tab == Tab.Widgets)
+            {
+                _stats.Sample();
+                RefreshWidgets();
+            }
         }
 
         // ================================================================= hiding over apps + peeking from the top edge
@@ -1438,7 +1607,7 @@ namespace NotchIsland
                 if (fg != IntPtr.Zero)
                 {
                     Native.GetWindowThreadProcessId(fg, out uint pid);
-                    if (pid == (uint)Environment.ProcessId) decided = false; // our own window or menu: keep things as they are
+                    if (pid == (uint)Environment.ProcessId) decided = false;
                     else if (!Native.IsShellWindow(fg) && !Native.IsIconic(fg) && Native.TryGetFrame(fg, out Native.RECT rc))
                     {
                         double zoneHalf = 210 * s;
@@ -1551,7 +1720,7 @@ namespace NotchIsland
         private void OnLeaveTimer()
         {
             _leaveTimer.Stop();
-            if (_keyboardMode || MusicVolume.IsDragging || ControlsVolume.IsDragging || ControlsBrightness.IsDragging) return;
+            if (_keyboardMode || MusicVolume.IsDragging || VolumeSlider.IsDragging || BrightnessSlider.IsDragging) return;
             if (IsCursorNearIsland(2)) return;
             _dragOver = false;
             SetExpanded(false);

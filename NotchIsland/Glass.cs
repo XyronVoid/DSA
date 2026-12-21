@@ -140,7 +140,7 @@ namespace NotchIsland
     }
 
     /// <summary>The island's looks.</summary>
-    internal sealed class IslandTheme
+    public sealed class IslandTheme
     {
         public string Name { get; private set; }
         public Brush Background { get; private set; }

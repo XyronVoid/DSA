@@ -4,12 +4,12 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using NotchIsland.Services;
@@ -18,33 +18,24 @@ using WF = System.Windows.Forms;
 namespace NotchIsland
 {
     /// <summary>
-    /// A glossy, macOS-style dock for the bottom of the screen: pinned and open apps with magnification,
-    /// running dots and bounce, plus now-playing, the clock, and the Recycle Bin.
+    /// The taskbar, NotchPixel style: a slim dark notch hanging from the bottom edge with flared corners.
+    /// Start, pinned and open apps (white line under the active one), the song playing, Wi-Fi / sound / battery,
+    /// the clock and notifications. It reserves its space like a real taskbar, so maximised windows stop above it.
     /// </summary>
     public sealed class DockWindow : Window
     {
-        private enum Kind { Launcher, App, Separator, Music, Quick, Clock, Trash }
-
-        private sealed class DockItem
+        private sealed class AppItem
         {
-            public Kind Kind;
             public string LaunchPath;
             public string ExePath;
             public string AppId;
             public string Name;
             public bool Pinned;
             public readonly List<IntPtr> Windows = new List<IntPtr>();
-            public FrameworkElement View;
+            public Grid View;
             public Image Icon;
-            public Ellipse Dot;
+            public Border Indicator;
             public TranslateTransform Bounce;
-            public double Size = BaseSize;
-            public double TargetSize = BaseSize;
-            public double FixedWidth;
-
-            public bool Magnifies => Kind == Kind.Launcher || Kind == Kind.App || Kind == Kind.Trash;
-            public double CurrentSlot => Magnifies ? Size + Gap : FixedWidth;
-            public double BaseSlot => Magnifies ? BaseSize + Gap : FixedWidth;
 
             public bool Matches(string exe, string appId)
             {
@@ -56,59 +47,84 @@ namespace NotchIsland
             }
         }
 
-        private const double BaseSize = 48;
-        private const double MaxSize = 76;
-        private const double Gap = 8;
-        private const double BarHeight = 64;
-        private const double BarRadius = 22;
-        private const double BarPadding = 8;
-        private const double BottomGap = 8;
-        private const double Sigma = 62;
-        private const double DockHeight = 170;
-        private const string RecycleBin = "::{645FF040-5081-101B-9F08-00AA002F954E}";
+        private const double BarHeight = 48;
+        private const double Corner = 16;
+        private const double Ear = 12;
+        private const double WindowHeight = 120;
+        private const double Slot = 44;
+        private const double IconSize = 26;
+        private const double BarPadding = 10;
 
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-        private static extern int SHEmptyRecycleBin(IntPtr hwnd, string rootPath, uint flags);
+        // ---- taskbar (AppBar) registration so Windows keeps maximised windows above us
+        [StructLayout(LayoutKind.Sequential)]
+        private struct APPBARDATA
+        {
+            public int cbSize;
+            public IntPtr hWnd;
+            public uint uCallbackMessage;
+            public uint uEdge;
+            public Native.RECT rc;
+            public IntPtr lParam;
+        }
+
+        [DllImport("shell32.dll")]
+        private static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string name);
+
+        private const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
+        private const uint ABE_BOTTOM = 3;
+        private const int ABN_POSCHANGED = 1, ABN_FULLSCREENAPP = 2;
+
+        private static readonly Brush HoverBrush = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush RunningBrush = Frozen(Color.FromRgb(0x9A, 0x9A, 0xA2));
+        private static readonly Brush GrayText = Frozen(Color.FromRgb(0xA8, 0xA8, 0xB0));
+        private static readonly Brush GreenBrush = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
+        private static readonly Brush RedBrush = Frozen(Color.FromRgb(0xFF, 0x45, 0x3A));
 
         private readonly Settings _settings;
+        private readonly MainWindow _island;
         private readonly MediaService _media;
+
         private readonly Grid _root = new Grid();
-        private readonly Grid _content = new Grid();
-        private readonly TranslateTransform _slide = new TranslateTransform();
-        private readonly Grid _glassHost = new Grid { IsHitTestVisible = false };
+        private readonly Grid _glassHost = new Grid { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Image _glassImage = new Image { Stretch = Stretch.Fill };
-        private readonly Border _shadow;
-        private readonly Border _bar;
-        private readonly StackPanel _row = new StackPanel { Orientation = Orientation.Horizontal };
+        private readonly Path _shape = new Path();
+        private readonly Path _rim = new Path { IsHitTestVisible = false, StrokeThickness = 1 };
+        private readonly StackPanel _items = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Height = BarHeight };
+        private readonly StackPanel _appsPanel = new StackPanel { Orientation = Orientation.Horizontal };
         private readonly Canvas _overlay = new Canvas { IsHitTestVisible = false };
         private readonly Border _label;
-        private readonly TextBlock _labelText;
-        private readonly List<DockItem> _apps = new List<DockItem>();
-        private readonly List<DockItem> _ordered = new List<DockItem>();
-        private readonly DockItem _launcher, _separator, _music, _quick, _clock, _trash;
-        private readonly ScreenSampler _sampler = new ScreenSampler();
-        private readonly DispatcherTimer _refreshTimer, _watchTimer, _glassTimer, _slowTimer;
+        private readonly TextBlock _labelText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
 
-        // music + clock widgets
+        private readonly Grid _musicView;
         private readonly Border _musicArt;
-        private readonly TextBlock _musicTitle;
         private readonly Path _musicPlay, _musicPause;
-        private readonly TextBlock _clockTime, _clockDate;
+        private readonly ContentControl _netIcon = new ContentControl { VerticalAlignment = VerticalAlignment.Center };
+        private readonly ContentControl _volIcon = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        private readonly StackPanel _battery = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        private readonly Border _batteryFill = new Border { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.4), Width = 10 };
+        private readonly TextBlock _clockTime = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
+        private readonly TextBlock _clockDate = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
+
+        private readonly List<AppItem> _apps = new List<AppItem>();
+        private readonly ScreenSampler _sampler = new ScreenSampler();
+        private readonly DispatcherTimer _refreshTimer, _activeTimer, _slowTimer, _glassTimer;
 
         private IntPtr _hwnd;
-        private bool _hovering, _hidden, _peeking, _clickThrough, _animating, _fullscreen;
-        private int _peekTicks, _unpeekTicks;
-        private double _mouseX;
-        private double _lastFrame;
-        private readonly System.Diagnostics.Stopwatch _clockWatch = System.Diagnostics.Stopwatch.StartNew();
-        private DockItem _hoverItem;
+        private uint _appBarMessage;
+        private bool _appBarRegistered;
+        private bool _fullscreen;
+        private bool _glass;
 
-        public DockWindow(Settings settings, MediaService media)
+        public DockWindow(Settings settings, MainWindow island)
         {
             _settings = settings;
-            _media = media;
+            _island = island;
+            _media = island.Media;
 
-            Title = "Notch Island Dock";
+            Title = "Notch Island Taskbar";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -119,64 +135,27 @@ namespace NotchIsland
             FontFamily = new FontFamily("Segoe UI");
             Foreground = Brushes.White;
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
-            Height = DockHeight;
-            PositionWindow();
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = WindowHeight;
+            Left = 0;
+            Top = SystemParameters.PrimaryScreenHeight - WindowHeight;
 
-            // ---- glass bar
-            _shadow = new Border
-            {
-                Height = BarHeight,
-                CornerRadius = new CornerRadius(BarRadius),
-                Background = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, BottomGap),
-                IsHitTestVisible = false,
-                Effect = new DropShadowEffect { BlurRadius = 28, ShadowDepth = 6, Direction = 270, Opacity = 0.45, Color = Colors.Black }
-            };
-
+            // ---- the notch shape
             _glassImage.Effect = new BlurEffect { Radius = 18, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance };
             RenderOptions.SetBitmapScalingMode(_glassImage, BitmapScalingMode.HighQuality);
             _glassHost.Children.Add(_glassImage);
-
-            var tint = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x70, 0x3A, 0x3A, 0x42), 0));
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x80, 0x22, 0x22, 0x28), 0.5));
-            tint.GradientStops.Add(new GradientStop(Color.FromArgb(0x99, 0x14, 0x14, 0x18), 1));
+            _shape.Effect = new DropShadowEffect { BlurRadius = 22, ShadowDepth = 0, Opacity = 0.45, Color = Colors.Black };
+            _shape.MouseRightButtonUp += (s, e) => { ShowBarMenu(); e.Handled = true; };
             var rim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), 0));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF), 0.6));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF), 1));
-            var shine = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            shine.GradientStops.Add(new GradientStop(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF), 0));
-            shine.GradientStops.Add(new GradientStop(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF), 0.42));
-            shine.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.5));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), 0));
+            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 1));
+            _rim.Stroke = rim;
 
-            _bar = new Border
-            {
-                Height = BarHeight,
-                CornerRadius = new CornerRadius(BarRadius),
-                Background = tint,
-                BorderBrush = rim,
-                BorderThickness = new Thickness(1),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, BottomGap),
-                Child = new Border { CornerRadius = new CornerRadius(BarRadius - 1), Background = shine, IsHitTestVisible = false }
-            };
-            _bar.MouseRightButtonUp += (s, e) => { ShowDockMenu(); e.Handled = true; };
-
-            // The row has an almost invisible background so the whole magnified area keeps the mouse.
-            _row.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
-            _row.HorizontalAlignment = HorizontalAlignment.Center;
-            _row.VerticalAlignment = VerticalAlignment.Bottom;
-            _row.Margin = new Thickness(0, 0, 0, BottomGap + 2);
-
-            _labelText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+            _labelText.Margin = new Thickness(0);
             _label = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(0xE6, 0x26, 0x26, 0x2A)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
+                Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x1E, 0x1E, 0x22)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(0.8),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 4, 10, 5),
@@ -185,82 +164,77 @@ namespace NotchIsland
             };
             _overlay.Children.Add(_label);
 
-            _content.RenderTransform = _slide;
-            _content.Children.Add(_shadow);
-            _content.Children.Add(_glassHost);
-            _content.Children.Add(_bar);
-            _content.Children.Add(_row);
-            _content.Children.Add(_overlay);
-            _root.Children.Add(_content);
-            Content = _root;
+            // ---- Start
+            var logo = new UniformGrid { Rows = 2, Columns = 2, Width = 18, Height = 18 };
+            for (int i = 0; i < 4; i++)
+                logo.Children.Add(new Rectangle { Margin = new Thickness(0.9), RadiusX = 1.4, RadiusY = 1.4, Fill = new SolidColorBrush(Color.FromRgb(0xEC, 0xEC, 0xF2)) });
+            Grid start = MakeButton(logo, Slot, "Start", Native.PressWindowsKey);
+            start.MouseRightButtonUp += (s, e) => { ShowStartMenu(); e.Handled = true; };
 
-            // ---- fixed items
-            _launcher = new DockItem { Kind = Kind.Launcher, Name = "Start" };
-            MakeIconView(_launcher, LauncherImage());
-            _separator = new DockItem { Kind = Kind.Separator, FixedWidth = 18 };
-            _separator.View = new Grid
-            {
-                Width = 18,
-                Height = 44,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 8),
-                Children = { new Rectangle { Width = 1, Fill = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)), HorizontalAlignment = HorizontalAlignment.Center } }
-            };
-
-            _music = new DockItem { Kind = Kind.Music, FixedWidth = 0 };
-            _musicArt = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)) };
-            _musicTitle = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 92, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
-            _musicPlay = new Path { Data = Geometry.Parse("M1,0 L1,14 L12,7 Z"), Fill = Brushes.White, Stroke = Brushes.White, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round };
-            _musicPause = new Path { Data = Geometry.Parse("M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z"), Fill = Brushes.White, Stroke = Brushes.White, StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round };
-            var playButton = new Grid { Width = 30, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
-            playButton.Children.Add(_musicPlay);
-            playButton.Children.Add(_musicPause);
-            _musicPlay.HorizontalAlignment = _musicPause.HorizontalAlignment = HorizontalAlignment.Center;
-            _musicPlay.VerticalAlignment = _musicPause.VerticalAlignment = VerticalAlignment.Center;
-            playButton.MouseLeftButtonUp += (s, e) => { _media.TogglePlayPause(); e.Handled = true; };
-            var musicRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(4, 0, 4, 13), Background = Brushes.Transparent };
+            // ---- music (art + play/pause)
+            _musicArt = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)), VerticalAlignment = VerticalAlignment.Center };
+            _musicPlay = new Path { Data = Geometry.Parse("M1,0 L1,13 L11,6.5 Z"), Fill = Brushes.White, Stroke = Brushes.White, StrokeThickness = 1.2, StrokeLineJoin = PenLineJoin.Round, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            _musicPause = new Path { Data = Geometry.Parse("M0,0 H3.6 V13 H0 Z M7.4,0 H11 V13 H7.4 Z"), Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var playHost = new Grid { Width = 26, Height = 30 };
+            playHost.Children.Add(_musicPlay);
+            playHost.Children.Add(_musicPause);
+            var musicRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             musicRow.Children.Add(_musicArt);
-            musicRow.Children.Add(_musicTitle);
-            musicRow.Children.Add(playButton);
-            _music.View = musicRow;
+            musicRow.Children.Add(playHost);
+            _musicView = MakeButton(musicRow, 66, null, () => _media.TogglePlayPause());
+            _musicView.MouseEnter += (s, e) => ShowLabel(_media.Title + (string.IsNullOrEmpty(_media.Artist) ? "" : "  ·  " + _media.Artist), _musicView);
 
-            _quick = new DockItem { Kind = Kind.Quick, FixedWidth = 48 };
-            var quickButton = new Border
+            // ---- Wi-Fi, sound, battery (opens Windows quick settings)
+            var batteryShell = new Border
             {
-                Width = 38,
-                Height = 38,
-                CornerRadius = new CornerRadius(19),
-                Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(0.8),
-                Cursor = Cursors.Hand,
-                ToolTip = "Wi-Fi, sound, battery (Win + A)",
-                Child = Glyphs.Icon(Glyphs.Sliders, Glyphs.SlidersKnobs, Brushes.White, 18, 1.6)
+                Width = 21,
+                Height = 11,
+                CornerRadius = new CornerRadius(3),
+                BorderThickness = new Thickness(1.1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)),
+                Padding = new Thickness(1.3),
+                Child = _batteryFill,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            ((FrameworkElement)quickButton.Child).HorizontalAlignment = HorizontalAlignment.Center;
-            ((FrameworkElement)quickButton.Child).VerticalAlignment = VerticalAlignment.Center;
-            quickButton.MouseLeftButtonUp += (s, e) => { PressWinPlus(0x41); e.Handled = true; }; // Win+A: quick settings
-            _quick.View = new Grid
+            _battery.Children.Add(batteryShell);
+            _battery.Children.Add(new Border { Width = 1.6, Height = 4, CornerRadius = new CornerRadius(0, 1, 1, 0), Background = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.8, 0, 0, 0) });
+            var tray = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            tray.Children.Add(_netIcon);
+            tray.Children.Add(_volIcon);
+            tray.Children.Add(_battery);
+            Grid trayView = MakeButton(tray, double.NaN, "Wi-Fi, sound and battery", () => PressWinPlus(0x41));
+            ((Border)trayView.Children[0]).Padding = new Thickness(10, 0, 10, 0);
+            trayView.MouseWheel += (s, e) =>
             {
-                Width = 48,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 13),
-                Background = Brushes.Transparent,
-                Children = { quickButton }
+                _island.Volume.SetLevel(_island.Volume.Level + 0.02f * (e.Delta / 120f));
+                e.Handled = true;
             };
 
-            _clock = new DockItem { Kind = Kind.Clock, FixedWidth = 76 };
-            _clockTime = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
-            _clockDate = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)), HorizontalAlignment = HorizontalAlignment.Center };
-            var clockStack = new StackPanel { Width = 76, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 14), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            clockStack.Children.Add(_clockTime);
-            clockStack.Children.Add(_clockDate);
-            clockStack.Effect = new DropShadowEffect { BlurRadius = 6, ShadowDepth = 0, Opacity = 0.5, Color = Colors.Black };
-            clockStack.MouseLeftButtonUp += (s, e) => { PressWinPlus(0x4E); e.Handled = true; }; // Win+N: calendar & notifications
-            _clock.View = clockStack;
+            // ---- clock and notifications
+            _clockDate.Foreground = GrayText;
+            var clock = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            clock.Children.Add(_clockTime);
+            clock.Children.Add(_clockDate);
+            Grid clockView = MakeButton(clock, double.NaN, null, () => PressWinPlus(0x4E));
+            ((Border)clockView.Children[0]).Padding = new Thickness(10, 0, 10, 0);
+            Grid bell = MakeButton(Glyphs.Icon(Glyphs.Bell, null, Brushes.White, 16, 1.5), 40, "Notifications", () => PressWinPlus(0x4E));
 
-            _trash = new DockItem { Kind = Kind.Trash, Name = "Recycle Bin" };
-            MakeIconView(_trash, Shell.GetImage(RecycleBin, 128, true));
+            _items.Margin = new Thickness(0);
+            _items.Children.Add(start);
+            _items.Children.Add(_appsPanel);
+            _items.Children.Add(new Rectangle { Width = 1, Height = 22, Fill = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+            _items.Children.Add(_musicView);
+            _items.Children.Add(trayView);
+            _items.Children.Add(clockView);
+            _items.Children.Add(bell);
+            _items.SizeChanged += (s, e) => UpdateShape();
+
+            _root.Children.Add(_glassHost);
+            _root.Children.Add(_shape);
+            _root.Children.Add(_rim);
+            _root.Children.Add(_items);
+            _root.Children.Add(_overlay);
+            Content = _root;
 
             // ---- pinned apps
             if (_settings.DockPins == null)
@@ -270,97 +244,154 @@ namespace NotchIsland
             }
             foreach (string pin in _settings.DockPins)
             {
-                DockItem item = FromPin(pin);
+                AppItem item = FromPin(pin);
                 if (item != null) _apps.Add(item);
             }
 
             _refreshTimer = MakeTimer(1000, RefreshWindows);
-            _watchTimer = MakeTimer(100, OnWatch);
-            _glassTimer = MakeTimer(80, CaptureGlass);
+            _activeTimer = MakeTimer(300, UpdateIndicators);
             _slowTimer = MakeTimer(2000, OnSlowTick);
-
-            MouseMove += (s, e) =>
-            {
-                _mouseX = e.GetPosition(_root).X;
-                _hovering = true;
-                UpdateTargets();
-                StartAnimating();
-            };
-            MouseLeave += (s, e) =>
-            {
-                _hovering = false;
-                _hoverItem = null;
-                _label.Visibility = Visibility.Collapsed;
-                UpdateTargets();
-                StartAnimating();
-            };
+            _glassTimer = MakeTimer(80, CaptureGlass);
 
             SourceInitialized += (s, e) =>
             {
                 _hwnd = new WindowInteropHelper(this).Handle;
                 Native.ChangeExStyle(_hwnd, Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, 0);
+                HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+                RegisterAppBar();
             };
             Loaded += (s, e) =>
             {
                 _media.Changed += OnMediaChanged;
+                _island.Volume.Changed += OnVolumeChanged;
                 RefreshWindows();
                 OnMediaChanged();
-                UpdateClock();
-                ApplySizes();
+                OnSlowTick();
+                ApplyTheme();
+                UpdateShape();
                 _refreshTimer.Start();
-                _watchTimer.Start();
-                _glassTimer.Start();
+                _activeTimer.Start();
                 _slowTimer.Start();
             };
             Closed += (s, e) =>
             {
                 _media.Changed -= OnMediaChanged;
+                _island.Volume.Changed -= OnVolumeChanged;
                 _refreshTimer.Stop();
-                _watchTimer.Stop();
-                _glassTimer.Stop();
+                _activeTimer.Stop();
                 _slowTimer.Stop();
+                _glassTimer.Stop();
                 _sampler.Dispose();
-                SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+                RemoveAppBar();
             };
-            SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+            Closed += (s, e) => Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         }
 
-        // ================================================================= position
+        // ================================================================= look
 
-        private void OnSystemParametersChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        public void ApplyTheme()
         {
-            if (e.PropertyName == "WorkArea") Dispatcher.BeginInvoke(new Action(PositionWindow));
-        }
-
-        private void PositionWindow()
-        {
-            Rect area = SystemParameters.WorkArea;
-            Left = area.Left;
-            Width = area.Width;
-            Top = area.Bottom - DockHeight;
-            if (IsLoaded) ApplySizes();
-        }
-
-        private void OnSlowTick()
-        {
-            Rect area = SystemParameters.WorkArea;
-            if (Math.Abs(Top - (area.Bottom - DockHeight)) > 0.5 || Math.Abs(Width - area.Width) > 0.5) PositionWindow();
-            _fullscreen = Native.IsFullscreenAppRunning();
-            if (!_hidden) Native.KeepOnTop(_hwnd);
-            UpdateClock();
-        }
-
-        private DispatcherTimer MakeTimer(int ms, Action tick)
-        {
-            var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = TimeSpan.FromMilliseconds(ms) };
-            timer.Tick += (s, e) =>
+            IslandTheme theme = _island.Theme;
+            _glass = theme.Glass;
+            if (theme.Glass)
             {
-                try { tick(); } catch (Exception ex) { Log.Write(ex); }
-            };
-            return timer;
+                _shape.Fill = new SolidColorBrush(Color.FromArgb(0x8C, 0x12, 0x12, 0x16));
+                _glassHost.Visibility = Visibility.Visible;
+                _glassTimer.Start();
+                CaptureGlass();
+            }
+            else
+            {
+                _shape.Fill = theme.Name == "Pure Black" ? new SolidColorBrush(Color.FromArgb(0xF4, 0x0B, 0x0B, 0x0D)) : theme.Background;
+                _glassHost.Visibility = Visibility.Collapsed;
+                _glassTimer.Stop();
+            }
         }
 
-        // ================================================================= items
+        private void UpdateShape()
+        {
+            double rootWidth = _root.ActualWidth > 0 ? _root.ActualWidth : Width;
+            double w = _items.ActualWidth + 2 * BarPadding;
+            if (w <= 2 * BarPadding) return;
+            double x = (rootWidth - w) / 2;
+            double top = WindowHeight - BarHeight;
+            _items.Margin = new Thickness(0);
+            Geometry filled = NotchShape(x, top, w, WindowHeight, true);
+            _shape.Data = filled;
+            _rim.Data = NotchShape(x, top, w, WindowHeight, false);
+            _glassHost.Clip = filled;
+        }
+
+        /// <summary>Rounded top corners, and corners that flare out into the bottom edge like a notch.</summary>
+        private static Geometry NotchShape(double x, double top, double w, double bottom, bool closed)
+        {
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext c = geometry.Open())
+            {
+                c.BeginFigure(new Point(x - Ear, bottom), closed, closed);
+                c.ArcTo(new Point(x, bottom - Ear), new Size(Ear, Ear), 0, false, SweepDirection.Counterclockwise, true, true);
+                c.LineTo(new Point(x, top + Corner), true, true);
+                c.ArcTo(new Point(x + Corner, top), new Size(Corner, Corner), 0, false, SweepDirection.Clockwise, true, true);
+                c.LineTo(new Point(x + w - Corner, top), true, true);
+                c.ArcTo(new Point(x + w, top + Corner), new Size(Corner, Corner), 0, false, SweepDirection.Clockwise, true, true);
+                c.LineTo(new Point(x + w, bottom - Ear), true, true);
+                c.ArcTo(new Point(x + w + Ear, bottom), new Size(Ear, Ear), 0, false, SweepDirection.Counterclockwise, true, true);
+            }
+            geometry.Freeze();
+            return geometry;
+        }
+
+        /// <summary>A bar button: rounded hover highlight, optional name label above it.</summary>
+        private Grid MakeButton(FrameworkElement content, double width, string label, Action click)
+        {
+            var hover = new Border
+            {
+                Height = 38,
+                CornerRadius = new CornerRadius(9),
+                Background = Brushes.Transparent,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(3, 0, 3, 0),
+                Child = content
+            };
+            content.HorizontalAlignment = HorizontalAlignment.Center;
+            content.VerticalAlignment = VerticalAlignment.Center;
+            var view = new Grid { Height = BarHeight, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            if (!double.IsNaN(width)) view.Width = width;
+            view.Children.Add(hover);
+            view.MouseEnter += (s, e) =>
+            {
+                hover.Background = HoverBrush;
+                if (label != null) ShowLabel(label, view);
+            };
+            view.MouseLeave += (s, e) =>
+            {
+                hover.Background = Brushes.Transparent;
+                _label.Visibility = Visibility.Collapsed;
+            };
+            view.MouseLeftButtonDown += (s, e) => { hover.RenderTransform = new ScaleTransform(0.92, 0.92); hover.RenderTransformOrigin = new Point(0.5, 0.5); };
+            view.MouseLeftButtonUp += (s, e) =>
+            {
+                hover.RenderTransform = null;
+                try { click?.Invoke(); } catch (Exception ex) { Log.Write(ex); }
+                e.Handled = true;
+            };
+            return view;
+        }
+
+        private void ShowLabel(string text, FrameworkElement over)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            _labelText.Text = text.Length > 60 ? text.Substring(0, 59) + "…" : text;
+            _label.Visibility = Visibility.Visible;
+            _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Point center = over.TranslatePoint(new Point(over.ActualWidth / 2, 0), _root);
+            double left = Math.Max(4, center.X - _label.DesiredSize.Width / 2);
+            Canvas.SetLeft(_label, left);
+            Canvas.SetTop(_label, WindowHeight - BarHeight - _label.DesiredSize.Height - 8);
+        }
+
+        // ================================================================= apps
 
         private static List<string> ImportTaskbarPins()
         {
@@ -379,11 +410,11 @@ namespace NotchIsland
             return pins;
         }
 
-        private DockItem FromPin(string path)
+        private AppItem FromPin(string path)
         {
             try
             {
-                var item = new DockItem { Kind = Kind.App, LaunchPath = path, Pinned = true };
+                var item = new AppItem { LaunchPath = path, Pinned = true };
                 const string appsFolder = "shell:AppsFolder\\";
                 if (path.StartsWith(appsFolder, StringComparison.OrdinalIgnoreCase))
                 {
@@ -404,7 +435,7 @@ namespace NotchIsland
                     item.ExePath = path;
                     item.Name = path.EndsWith("explorer.exe", StringComparison.OrdinalIgnoreCase) ? "File Explorer" : Shell.FriendlyName(path);
                 }
-                MakeIconView(item, Shell.GetImage(path, 128, true));
+                MakeAppView(item, Shell.GetImage(path, 64, true));
                 return item;
             }
             catch (Exception ex)
@@ -414,51 +445,46 @@ namespace NotchIsland
             }
         }
 
-        private void MakeIconView(DockItem item, ImageSource icon)
+        private void MakeAppView(AppItem item, ImageSource icon)
         {
             item.Bounce = new TranslateTransform();
             item.Icon = new Image
             {
-                Source = icon ?? FallbackImage(),
+                Source = icon,
+                Width = IconSize,
+                Height = IconSize,
                 Stretch = Stretch.Uniform,
-                VerticalAlignment = VerticalAlignment.Top,
-                HorizontalAlignment = HorizontalAlignment.Center,
                 RenderTransform = item.Bounce
             };
             RenderOptions.SetBitmapScalingMode(item.Icon, BitmapScalingMode.HighQuality);
-            item.Dot = new Ellipse
+            item.Indicator = new Border
             {
-                Width = 4.5,
-                Height = 4.5,
-                Fill = new SolidColorBrush(Color.FromArgb(0xEE, 0xFF, 0xFF, 0xFF)),
+                Height = 3,
+                Width = 6,
+                CornerRadius = new CornerRadius(1.5),
+                Background = RunningBrush,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 1),
-                Visibility = Visibility.Hidden
+                Margin = new Thickness(0, 0, 0, 3),
+                Visibility = Visibility.Hidden,
+                IsHitTestVisible = false
             };
-            var view = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Background = Brushes.Transparent };
-            view.Children.Add(item.Icon);
-            view.Children.Add(item.Dot);
-            view.MouseLeftButtonUp += (s, e) => { OnItemClick(item); e.Handled = true; };
-            view.MouseRightButtonUp += (s, e) => { ShowItemMenu(item); e.Handled = true; };
-            view.MouseEnter += (s, e) => { _hoverItem = item; };
+            Grid view = MakeButton(item.Icon, Slot, null, () => OnAppClick(item));
+            view.Children.Add(item.Indicator);
+            view.MouseEnter += (s, e) =>
+            {
+                string name = item.Name;
+                if ((string.IsNullOrEmpty(name) || name == "App") && item.Windows.Count > 0) name = Native.TitleOf(item.Windows[0]);
+                ShowLabel(name, view);
+            };
+            view.MouseRightButtonUp += (s, e) => { ShowAppMenu(item); e.Handled = true; };
             item.View = view;
-            SetItemSize(item, BaseSize);
-        }
-
-        private static void SetItemSize(DockItem item, double size)
-        {
-            item.Size = size;
-            item.View.Width = size + Gap;
-            item.View.Height = size + 10;
-            item.Icon.Width = size;
-            item.Icon.Height = size;
         }
 
         private void RefreshWindows()
         {
             List<AppWindow> windows = AppWindows.List();
-            foreach (DockItem app in _apps) app.Windows.Clear();
+            foreach (AppItem app in _apps) app.Windows.Clear();
             bool changed = false;
 
             foreach (AppWindow window in windows)
@@ -468,20 +494,18 @@ namespace NotchIsland
                 string appId = window.AppId;
                 if (exe == null && appId == null) continue;
 
-                DockItem match = _apps.FirstOrDefault(a => a.Matches(exe, appId));
+                AppItem match = _apps.FirstOrDefault(a => a.Matches(exe, appId));
                 if (match == null)
                 {
                     string launch = store ? "shell:AppsFolder\\" + appId : exe;
-                    match = new DockItem
+                    match = new AppItem
                     {
-                        Kind = Kind.App,
                         ExePath = exe,
                         AppId = appId,
                         LaunchPath = launch,
-                        Name = store || exe == null ? window.Title : Shell.FriendlyName(exe),
-                        Pinned = false
+                        Name = store || exe == null ? window.Title : Shell.FriendlyName(exe)
                     };
-                    MakeIconView(match, Shell.GetImage(store ? launch : exe, 128, true));
+                    MakeAppView(match, Shell.GetImage(store ? launch : exe, 64, true));
                     _apps.Add(match);
                     changed = true;
                 }
@@ -493,236 +517,67 @@ namespace NotchIsland
             _apps.RemoveAll(a => !a.Pinned && a.Windows.Count == 0);
             if (_apps.Count != before) changed = true;
 
-            foreach (DockItem app in _apps)
-                app.Dot.Visibility = app.Windows.Count > 0 ? Visibility.Visible : Visibility.Hidden;
-
-            if (changed || _ordered.Count == 0) RebuildRow();
+            if (changed || _appsPanel.Children.Count == 0) RebuildApps();
+            UpdateIndicators();
         }
 
-        private void RebuildRow()
+        private void RebuildApps()
         {
-            _ordered.Clear();
-            _ordered.Add(_launcher);
-            _ordered.AddRange(_apps.Where(a => a.Pinned));
-            _ordered.AddRange(_apps.Where(a => !a.Pinned));
-            _ordered.Add(_separator);
-            _ordered.Add(_music);
-            _ordered.Add(_quick);
-            _ordered.Add(_clock);
-            _ordered.Add(_trash);
-
-            _row.Children.Clear();
-            foreach (DockItem item in _ordered) _row.Children.Add(item.View);
-            UpdateTargets();
-            ApplySizes();
+            _appsPanel.Children.Clear();
+            foreach (AppItem app in _apps.Where(a => a.Pinned)) _appsPanel.Children.Add(app.View);
+            foreach (AppItem app in _apps.Where(a => !a.Pinned)) _appsPanel.Children.Add(app.View);
         }
 
-        // ================================================================= magnification
-
-        private void UpdateTargets()
+        /// <summary>Gray dot under open apps, a longer white line under the one you're using.</summary>
+        private void UpdateIndicators()
         {
-            double total = _ordered.Sum(i => i.BaseSlot);
-            double left = (Width - total) / 2;
-            double acc = 0;
-            foreach (DockItem item in _ordered)
+            IntPtr foreground = Native.GetForegroundWindow();
+            foreach (AppItem app in _apps)
             {
-                double slot = item.BaseSlot;
-                double center = left + acc + slot / 2;
-                acc += slot;
-                if (!item.Magnifies) continue;
-                if (_hovering && !_hidden)
+                bool active = app.Windows.Contains(foreground);
+                bool running = app.Windows.Count > 0;
+                app.Indicator.Visibility = running ? Visibility.Visible : Visibility.Hidden;
+                double width = active ? 16 : 6;
+                if (app.Indicator.Width != width) app.Indicator.Width = width;
+                app.Indicator.Background = active ? Brushes.White : RunningBrush;
+            }
+        }
+
+        private void OnAppClick(AppItem item)
+        {
+            if (item.Windows.Count == 0)
+            {
+                if (item.LaunchPath == null) return;
+                Shell.Open(item.LaunchPath);
+                Bounce(item);
+                return;
+            }
+            IntPtr foreground = Native.GetForegroundWindow();
+            if (item.Windows.Contains(foreground))
+            {
+                if (item.Windows.Count > 1)
                 {
-                    double d = _mouseX - center;
-                    double t = Math.Exp(-(d * d) / (2 * Sigma * Sigma));
-                    item.TargetSize = BaseSize + (MaxSize - BaseSize) * t;
+                    int index = item.Windows.IndexOf(foreground);
+                    Native.BringToFront(item.Windows[(index + 1) % item.Windows.Count]);
                 }
-                else item.TargetSize = BaseSize;
+                else Native.ShowWindow(foreground, Native.SW_MINIMIZE);
             }
+            else Native.BringToFront(item.Windows[0]);
+            Dispatcher.BeginInvoke(new Action(UpdateIndicators), DispatcherPriority.Background);
         }
 
-        private void StartAnimating()
+        private static void Bounce(AppItem item)
         {
-            if (_animating) return;
-            _animating = true;
-            _lastFrame = _clockWatch.Elapsed.TotalSeconds;
-            CompositionTarget.Rendering += OnRendering;
-        }
-
-        private void OnRendering(object sender, EventArgs e)
-        {
-            double now = _clockWatch.Elapsed.TotalSeconds;
-            double dt = Math.Min(now - _lastFrame, 1.0 / 30);
-            if (dt <= 0.0005) return;
-            _lastFrame = now;
-
-            double k = 1 - Math.Exp(-dt * 20);
-            bool moving = false;
-            foreach (DockItem item in _ordered)
-            {
-                if (!item.Magnifies) continue;
-                double diff = item.TargetSize - item.Size;
-                double next = Math.Abs(diff) < 0.15 ? item.TargetSize : item.Size + diff * k;
-                if (next != item.TargetSize) moving = true;
-                if (next != item.Size) SetItemSize(item, next);
-            }
-            ApplySizes();
-
-            if (!moving)
-            {
-                CompositionTarget.Rendering -= OnRendering;
-                _animating = false;
-            }
-        }
-
-        /// <summary>Sizes the glass bar to the icons and moves the name label over the hovered icon.</summary>
-        private void ApplySizes()
-        {
-            double rowWidth = _ordered.Sum(i => i.CurrentSlot);
-            double barWidth = rowWidth + 2 * BarPadding;
-            _bar.Width = barWidth;
-            _shadow.Width = barWidth;
-            double x = (Width - barWidth) / 2;
-            double y = DockHeight - BottomGap - BarHeight;
-            _glassHost.Clip = new RectangleGeometry(new Rect(x, y, barWidth, BarHeight), BarRadius, BarRadius);
-
-            if (_hovering && _hoverItem != null && _hoverItem.Magnifies && _ordered.Contains(_hoverItem))
-            {
-                double acc = (Width - rowWidth) / 2;
-                foreach (DockItem item in _ordered)
-                {
-                    if (item == _hoverItem) break;
-                    acc += item.CurrentSlot;
-                }
-                double center = acc + _hoverItem.CurrentSlot / 2;
-                string name = _hoverItem.Kind == Kind.App && _hoverItem.Windows.Count > 0 && string.IsNullOrEmpty(_hoverItem.Name)
-                    ? Native.TitleOf(_hoverItem.Windows[0]) : _hoverItem.Name;
-                _labelText.Text = name ?? "";
-                _label.Visibility = string.IsNullOrEmpty(name) ? Visibility.Collapsed : Visibility.Visible;
-                _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                Canvas.SetLeft(_label, center - _label.DesiredSize.Width / 2);
-                Canvas.SetTop(_label, DockHeight - BottomGap - 2 - (_hoverItem.Size + 10) - _label.DesiredSize.Height - 8);
-            }
-            else _label.Visibility = Visibility.Collapsed;
-        }
-
-        // ================================================================= clicks
-
-        private void OnItemClick(DockItem item)
-        {
-            switch (item.Kind)
-            {
-                case Kind.Launcher:
-                    Native.PressWindowsKey();
-                    break;
-                case Kind.Trash:
-                    Shell.Open("shell:RecycleBinFolder");
-                    Bounce(item);
-                    break;
-                case Kind.App:
-                    if (item.Windows.Count == 0)
-                    {
-                        if (item.LaunchPath != null)
-                        {
-                            Shell.Open(item.LaunchPath);
-                            Bounce(item);
-                        }
-                        return;
-                    }
-                    IntPtr foreground = Native.GetForegroundWindow();
-                    if (item.Windows.Contains(foreground))
-                    {
-                        if (item.Windows.Count > 1)
-                        {
-                            int index = item.Windows.IndexOf(foreground);
-                            Native.BringToFront(item.Windows[(index + 1) % item.Windows.Count]);
-                        }
-                        else Native.ShowWindow(foreground, Native.SW_MINIMIZE);
-                    }
-                    else
-                    {
-                        Native.BringToFront(item.Windows[0]);
-                    }
-                    break;
-            }
-        }
-
-        private static void Bounce(DockItem item)
-        {
-            var animation = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(900) };
+            var animation = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(700) };
             animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            animation.KeyFrames.Add(new EasingDoubleKeyFrame(-22, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-            animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(400)), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
-            animation.KeyFrames.Add(new EasingDoubleKeyFrame(-11, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(580)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-            animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(760)), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(-7, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(320)), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(-3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(450)), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+            animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(580)), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
             item.Bounce.BeginAnimation(TranslateTransform.YProperty, animation);
         }
 
-        private void ShowItemMenu(DockItem item)
-        {
-            WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
-
-            if (item.Kind == Kind.Launcher)
-            {
-                menu.Items.Add(DarkMenuColors.Item("Open Start", Native.PressWindowsKey));
-                menu.Items.Add(DarkMenuColors.Item("Quick settings", () => PressWinPlus(0x41)));
-                menu.Items.Add(DarkMenuColors.Item("Notifications", () => PressWinPlus(0x4E)));
-                menu.Items.Add(new WF.ToolStripSeparator());
-                menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
-            }
-            else if (item.Kind == Kind.Trash)
-            {
-                menu.Items.Add(DarkMenuColors.Item("Open", () => Shell.Open("shell:RecycleBinFolder")));
-                menu.Items.Add(DarkMenuColors.Item("Empty Recycle Bin", () =>
-                {
-                    try { SHEmptyRecycleBin(IntPtr.Zero, null, 0); } catch (Exception ex) { Log.Write(ex); }
-                }));
-            }
-            else if (item.Kind == Kind.App)
-            {
-                menu.Items.Add(DarkMenuColors.Item(item.Name ?? "App", null, false, false));
-                menu.Items.Add(new WF.ToolStripSeparator());
-                foreach (IntPtr window in item.Windows.Take(8))
-                {
-                    string title = Native.TitleOf(window);
-                    if (title.Length > 46) title = title.Substring(0, 45) + "…";
-                    IntPtr captured = window;
-                    menu.Items.Add(DarkMenuColors.Item(title, () => Native.BringToFront(captured)));
-                }
-                if (item.Windows.Count > 0) menu.Items.Add(new WF.ToolStripSeparator());
-                if (item.LaunchPath != null)
-                {
-                    menu.Items.Add(DarkMenuColors.Item(item.Windows.Count > 0 ? "New window" : "Open", () =>
-                    {
-                        Shell.Open(item.LaunchPath);
-                        Bounce(item);
-                    }));
-                    menu.Items.Add(DarkMenuColors.Item(item.Pinned ? "Remove from Dock" : "Keep in Dock", () => TogglePin(item)));
-                }
-                if (item.Windows.Count > 0)
-                {
-                    menu.Items.Add(DarkMenuColors.Item(item.Windows.Count > 1 ? "Close all windows" : "Close window", () =>
-                    {
-                        foreach (IntPtr window in item.Windows.ToList())
-                            Native.PostMessage(window, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                    }));
-                }
-            }
-            if (menu.Items.Count == 0) return;
-            DarkMenuColors.ShowAtCursor(menu);
-        }
-
-        private void ShowDockMenu()
-        {
-            WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
-            menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar), _settings.HideTaskbar));
-            menu.Items.Add(DarkMenuColors.Item("Turn off Dock", () => App.Instance.SetDockEnabled(false)));
-            menu.Items.Add(new WF.ToolStripSeparator());
-            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
-            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
-            DarkMenuColors.ShowAtCursor(menu);
-        }
-
-        private void TogglePin(DockItem item)
+        private void TogglePin(AppItem item)
         {
             if (item.LaunchPath == null) return;
             if (item.Pinned)
@@ -737,7 +592,66 @@ namespace NotchIsland
                 if (!_settings.DockPins.Contains(item.LaunchPath, StringComparer.OrdinalIgnoreCase)) _settings.DockPins.Add(item.LaunchPath);
             }
             _settings.Save();
-            RebuildRow();
+            RebuildApps();
+        }
+
+        // ================================================================= menus
+
+        private void ShowAppMenu(AppItem item)
+        {
+            _label.Visibility = Visibility.Collapsed;
+            WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
+            menu.Items.Add(DarkMenuColors.Item(string.IsNullOrEmpty(item.Name) ? "App" : item.Name, null, false, false));
+            menu.Items.Add(new WF.ToolStripSeparator());
+            foreach (IntPtr window in item.Windows.Take(8))
+            {
+                string title = Native.TitleOf(window);
+                if (title.Length > 46) title = title.Substring(0, 45) + "…";
+                IntPtr captured = window;
+                menu.Items.Add(DarkMenuColors.Item(title, () => Native.BringToFront(captured)));
+            }
+            if (item.Windows.Count > 0) menu.Items.Add(new WF.ToolStripSeparator());
+            if (item.LaunchPath != null)
+            {
+                menu.Items.Add(DarkMenuColors.Item(item.Windows.Count > 0 ? "New window" : "Open", () =>
+                {
+                    Shell.Open(item.LaunchPath);
+                    Bounce(item);
+                }));
+                menu.Items.Add(DarkMenuColors.Item(item.Pinned ? "Unpin from taskbar" : "Pin to taskbar", () => TogglePin(item)));
+            }
+            if (item.Windows.Count > 0)
+            {
+                menu.Items.Add(DarkMenuColors.Item(item.Windows.Count > 1 ? "Close all windows" : "Close window", () =>
+                {
+                    foreach (IntPtr window in item.Windows.ToList())
+                        Native.PostMessage(window, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                }));
+            }
+            DarkMenuColors.ShowAtCursor(menu);
+        }
+
+        private void ShowStartMenu()
+        {
+            WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
+            menu.Items.Add(DarkMenuColors.Item("Open Start", Native.PressWindowsKey));
+            menu.Items.Add(DarkMenuColors.Item("File Explorer", () => Shell.Open("explorer.exe")));
+            menu.Items.Add(DarkMenuColors.Item("Settings", () => Shell.Open("ms-settings:")));
+            menu.Items.Add(DarkMenuColors.Item("Quick settings", () => PressWinPlus(0x41)));
+            menu.Items.Add(new WF.ToolStripSeparator());
+            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
+            DarkMenuColors.ShowAtCursor(menu);
+        }
+
+        private void ShowBarMenu()
+        {
+            WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
+            menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar), _settings.HideTaskbar));
+            menu.Items.Add(DarkMenuColors.Item("Use the Windows taskbar instead", () => App.Instance.SetDockEnabled(false)));
+            menu.Items.Add(new WF.ToolStripSeparator());
+            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
+            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
+            DarkMenuColors.ShowAtCursor(menu);
         }
 
         private static void PressWinPlus(byte key)
@@ -748,109 +662,136 @@ namespace NotchIsland
             Native.keybd_event(Native.VK_LWIN, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
 
-        // ================================================================= music + clock
+        // ================================================================= music, tray, clock
 
         private void OnMediaChanged()
         {
             bool has = _media.HasSession;
-            _music.FixedWidth = has ? 178 : 0;
-            _music.View.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-            if (has)
-            {
-                _musicTitle.Text = _media.Title;
-                _musicArt.Background = _media.Art != null
-                    ? new ImageBrush(_media.Art) { Stretch = Stretch.UniformToFill }
-                    : (Brush)new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E));
-                _musicPlay.Visibility = _media.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
-                _musicPause.Visibility = _media.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
-            }
-            UpdateTargets();
-            ApplySizes();
+            _musicView.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+            if (!has) return;
+            _musicArt.Background = _media.Art != null
+                ? new ImageBrush(_media.Art) { Stretch = Stretch.UniformToFill }
+                : (Brush)new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E));
+            _musicPlay.Visibility = _media.IsPlaying ? Visibility.Collapsed : Visibility.Visible;
+            _musicPause.Visibility = _media.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void UpdateClock()
+        private void OnVolumeChanged(float level, bool muted) => UpdateTray();
+
+        private void UpdateTray()
+        {
+            NetworkStatus.Get(out bool connected, out bool wifi);
+            _netIcon.Content = !connected
+                ? Glyphs.Icon(Glyphs.Globe + " " + Glyphs.Slash, null, Brushes.White, 16, 1.4)
+                : wifi ? Glyphs.Icon(Glyphs.Wifi, Glyphs.WifiDot, Brushes.White, 16, 1.6)
+                       : Glyphs.Icon(Glyphs.Ethernet, null, Brushes.White, 16, 1.4);
+
+            VolumeService volume = _island.Volume;
+            string speaker = volume.Muted || volume.Level <= 0.001 ? Glyphs.Slash : Glyphs.SpeakerWaves;
+            _volIcon.Content = Glyphs.Icon(speaker, Glyphs.Speaker, Brushes.White, 16, 1.5);
+
+            PowerService power = _island.Power;
+            _battery.Visibility = power.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+            _batteryFill.Width = Math.Max(1.5, 16 * power.Percent / 100.0);
+            _batteryFill.Background = power.PluggedIn ? GreenBrush : power.Percent <= 20 ? RedBrush : Brushes.White;
+        }
+
+        private void OnSlowTick()
         {
             DateTime now = DateTime.Now;
-            _clockTime.Text = now.ToString("h:mm");
-            _clockDate.Text = now.ToString("ddd d MMM");
+            _clockTime.Text = now.ToString("h:mm tt");
+            _clockDate.Text = now.ToShortDateString();
+            UpdateTray();
+
+            bool fullscreen = _fullscreen || Native.IsFullscreenAppRunning();
+            Visibility wanted = fullscreen ? Visibility.Hidden : Visibility.Visible;
+            if (Visibility != wanted) Visibility = wanted;
+            if (!fullscreen) Native.KeepOnTop(_hwnd);
         }
 
-        // ================================================================= auto-hide
+        // ================================================================= reserve space like a real taskbar
 
-        private void OnWatch()
+        private void RegisterAppBar()
         {
-            if (_hwnd == IntPtr.Zero) return;
+            try
+            {
+                _appBarMessage = RegisterWindowMessage("NotchIsland.Taskbar");
+                var data = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = _hwnd, uCallbackMessage = _appBarMessage };
+                SHAppBarMessage(ABM_NEW, ref data);
+                _appBarRegistered = true;
+            }
+            catch (Exception ex) { Log.Write(ex); }
+            PlaceAppBar();
+        }
+
+        private void PlaceAppBar()
+        {
             double s = DpiScale();
-            Native.GetCursorPos(out Native.POINT cursor);
-
-            double barWidth = _bar.Width;
-            double barLeft = (Left + (Width - barWidth) / 2) * s;
-            double barRight = barLeft + barWidth * s;
-            double barTop = (Top + DockHeight - BottomGap - BarHeight) * s;
-            double screenBottom = (Top + DockHeight) * s;
-
-            bool covered = false;
-            bool ours = false;
-            IntPtr fg = Native.GetForegroundWindow();
-            if (fg != IntPtr.Zero)
+            int screenWidth = (int)Math.Round(SystemParameters.PrimaryScreenWidth * s);
+            int screenHeight = (int)Math.Round(SystemParameters.PrimaryScreenHeight * s);
+            int barHeight = (int)Math.Round(BarHeight * s);
+            var data = new APPBARDATA
             {
-                Native.GetWindowThreadProcessId(fg, out uint pid);
-                ours = pid == (uint)Environment.ProcessId;
-                if (!ours && !Native.IsShellWindow(fg) && !Native.IsIconic(fg) && Native.TryGetFrame(fg, out Native.RECT rc))
+                cbSize = Marshal.SizeOf<APPBARDATA>(),
+                hWnd = _hwnd,
+                uEdge = ABE_BOTTOM,
+                rc = new Native.RECT { Left = 0, Right = screenWidth, Top = screenHeight - barHeight, Bottom = screenHeight }
+            };
+            if (_appBarRegistered)
+            {
+                try
                 {
-                    covered = Native.IsZoomed(fg) ||
-                              (rc.Bottom > barTop && rc.Top < screenBottom && rc.Left < barRight && rc.Right > barLeft);
+                    SHAppBarMessage(ABM_QUERYPOS, ref data);
+                    data.rc.Top = data.rc.Bottom - barHeight;
+                    SHAppBarMessage(ABM_SETPOS, ref data);
                 }
+                catch (Exception ex) { Log.Write(ex); }
             }
-
-            bool nearBottom = cursor.Y >= screenBottom - 3 && cursor.X >= barLeft - 60 * s && cursor.X <= barRight + 60 * s;
-            if (!_peeking && (covered || _fullscreen))
-            {
-                if (nearBottom && !_fullscreen)
-                {
-                    if (++_peekTicks >= 2) { _peeking = true; _peekTicks = 0; _unpeekTicks = 0; }
-                }
-                else _peekTicks = 0;
-            }
-            else if (_peeking)
-            {
-                bool inside = cursor.X >= barLeft - 40 * s && cursor.X <= barRight + 40 * s && cursor.Y >= barTop - 110 * s;
-                if (inside || ours) _unpeekTicks = 0;
-                else if (++_unpeekTicks >= 6) { _peeking = false; _unpeekTicks = 0; }
-            }
-
-            SetHidden(_fullscreen || (covered && !_peeking && !_hovering));
+            Left = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Top = data.rc.Bottom / s - WindowHeight;
         }
 
-        private void SetHidden(bool hidden)
+        private void RemoveAppBar()
         {
-            if (hidden == _hidden) return;
-            _hidden = hidden;
-            _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(hidden ? BarHeight + BottomGap + 24 : 0, TimeSpan.FromMilliseconds(hidden ? 220 : 320))
+            if (!_appBarRegistered) return;
+            try
             {
-                EasingFunction = new CubicEase { EasingMode = hidden ? EasingMode.EaseIn : EasingMode.EaseOut }
-            });
-
-            bool through = hidden;
-            if (through != _clickThrough)
-            {
-                _clickThrough = through;
-                if (through) Native.ChangeExStyle(_hwnd, Native.WS_EX_TRANSPARENT, 0);
-                else Native.ChangeExStyle(_hwnd, 0, Native.WS_EX_TRANSPARENT);
+                var data = new APPBARDATA { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = _hwnd };
+                SHAppBarMessage(ABM_REMOVE, ref data);
             }
-            if (!hidden) CaptureGlass();
+            catch { }
+            _appBarRegistered = false;
+        }
+
+        private void OnDisplayChanged(object sender, EventArgs e) => Dispatcher.BeginInvoke(new Action(PlaceAppBar));
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (_appBarMessage != 0 && msg == (int)_appBarMessage)
+            {
+                int code = wParam.ToInt32();
+                if (code == ABN_POSCHANGED) Dispatcher.BeginInvoke(new Action(PlaceAppBar));
+                else if (code == ABN_FULLSCREENAPP)
+                {
+                    _fullscreen = lParam != IntPtr.Zero;
+                    Dispatcher.BeginInvoke(new Action(OnSlowTick));
+                }
+                handled = true;
+            }
+            return IntPtr.Zero;
         }
 
         // ================================================================= glass
 
         private void CaptureGlass()
         {
-            if (_hidden || !IsVisible) return;
+            if (!_glass || !IsVisible) return;
             double s = DpiScale();
             try
             {
                 bool changed = _sampler.Capture((int)Math.Round(Left * s), (int)Math.Round(Top * s),
-                    (int)Math.Round(Width * s), (int)Math.Round(DockHeight * s), 6);
+                    (int)Math.Round(Width * s), (int)Math.Round(WindowHeight * s), 6);
                 if (!ReferenceEquals(_glassImage.Source, _sampler.Bitmap)) _glassImage.Source = _sampler.Bitmap;
                 _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 80 : 260);
             }
@@ -861,48 +802,29 @@ namespace NotchIsland
             }
         }
 
+        // ================================================================= helpers
+
+        private DispatcherTimer MakeTimer(int ms, Action tick)
+        {
+            var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = TimeSpan.FromMilliseconds(ms) };
+            timer.Tick += (s, e) =>
+            {
+                try { tick(); } catch (Exception ex) { Log.Write(ex); }
+            };
+            return timer;
+        }
+
         private double DpiScale()
         {
             PresentationSource source = PresentationSource.FromVisual(this);
             return source?.CompositionTarget != null ? source.CompositionTarget.TransformToDevice.M11 : 1.0;
         }
 
-        // ================================================================= drawn images
-
-        /// <summary>A Launchpad-style icon: a glossy dark tile with a grid of colourful dots.</summary>
-        private static ImageSource LauncherImage()
+        private static Brush Frozen(Color color)
         {
-            var group = new DrawingGroup();
-            var tile = new LinearGradientBrush(Color.FromRgb(0x5A, 0x5A, 0x62), Color.FromRgb(0x1E, 0x1E, 0x22), new Point(0, 0), new Point(0, 1));
-            group.Children.Add(new GeometryDrawing(tile, new Pen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), 1.5),
-                new RectangleGeometry(new Rect(2, 2, 124, 124), 28, 28)));
-            Color[] colors =
-            {
-                Color.FromRgb(0xFF, 0x45, 0x3A), Color.FromRgb(0xFF, 0x9F, 0x0A), Color.FromRgb(0xFF, 0xD6, 0x0A),
-                Color.FromRgb(0x30, 0xD1, 0x58), Color.FromRgb(0x64, 0xD2, 0xFF), Color.FromRgb(0x0A, 0x84, 0xFF),
-                Color.FromRgb(0x5E, 0x5C, 0xE6), Color.FromRgb(0xBF, 0x5A, 0xF2), Color.FromRgb(0xFF, 0x37, 0x5F)
-            };
-            for (int i = 0; i < 9; i++)
-            {
-                double x = 27 + (i % 3) * 28;
-                double y = 27 + (i / 3) * 28;
-                group.Children.Add(new GeometryDrawing(new SolidColorBrush(colors[i]), null, new RectangleGeometry(new Rect(x, y, 18, 18), 6, 6)));
-            }
-            var gloss = new LinearGradientBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), new Point(0, 0), new Point(0, 0.55));
-            group.Children.Add(new GeometryDrawing(gloss, null, new RectangleGeometry(new Rect(2, 2, 124, 124), 28, 28)));
-            var image = new DrawingImage(group);
-            image.Freeze();
-            return image;
-        }
-
-        private static ImageSource FallbackImage()
-        {
-            var group = new DrawingGroup();
-            var tile = new LinearGradientBrush(Color.FromRgb(0x8E, 0x8E, 0x93), Color.FromRgb(0x48, 0x48, 0x4A), new Point(0, 0), new Point(0, 1));
-            group.Children.Add(new GeometryDrawing(tile, null, new RectangleGeometry(new Rect(4, 4, 120, 120), 28, 28)));
-            var image = new DrawingImage(group);
-            image.Freeze();
-            return image;
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
         }
     }
 }

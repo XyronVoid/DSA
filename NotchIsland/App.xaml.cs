@@ -17,6 +17,7 @@ namespace NotchIsland
         public Settings Settings { get; private set; }
         public MainWindow Island { get; private set; }
         public DockWindow Dock { get; private set; }
+        public DayClockWindow DayClock { get; private set; }
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -53,6 +54,7 @@ namespace NotchIsland
 
                 if (Settings.DockEnabled) CreateDock();
                 ApplyTaskbar();
+                if (Settings.DayClockEnabled) CreateDayClock();
                 SessionEnding += (s, args) => TaskbarService.Restore();
 
                 _tray = new Tray(this);
@@ -69,7 +71,7 @@ namespace NotchIsland
         {
             try
             {
-                Dock = new DockWindow(Settings, Island.Media);
+                Dock = new DockWindow(Settings, Island);
                 Dock.Show();
             }
             catch (Exception ex)
@@ -77,6 +79,33 @@ namespace NotchIsland
                 Log.Write(ex);
                 Dock = null;
             }
+        }
+
+        private void CreateDayClock()
+        {
+            try
+            {
+                DayClock = new DayClockWindow(Settings);
+                DayClock.Show();
+            }
+            catch (Exception ex)
+            {
+                Log.Write(ex);
+                DayClock = null;
+            }
+        }
+
+        public void SetDayClock(bool enabled)
+        {
+            Settings.DayClockEnabled = enabled;
+            Settings.Save();
+            if (enabled && DayClock == null) CreateDayClock();
+            else if (!enabled && DayClock != null)
+            {
+                DayClock.Close();
+                DayClock = null;
+            }
+            Island?.RefreshTiles();
         }
 
         public void SetDockEnabled(bool enabled)
@@ -127,6 +156,7 @@ namespace NotchIsland
         {
             _tray?.Dispose();
             _taskbarTimer?.Stop();
+            try { Dock?.Close(); } catch { }
             TaskbarService.Restore();
             if (_ownsMutex)
             {

@@ -123,6 +123,13 @@ namespace NotchIsland
         public const string Check = "M3.6,8.4 L6.6,11.2 L12.4,4.8";
         public const string Timer = "M12.6,9 A4.6,4.6 0 1 1 3.4,9 A4.6,4.6 0 1 1 12.6,9 Z M8,9 V6.4 M6.4,2 H9.6";
         public const string Copy = "M5.4,5.4 H13.6 V14.2 H5.4 Z M2.4,10.6 V1.8 H10.6";
+        public const string Gear = "M12.8,8 A4.8,4.8 0 1 1 3.2,8 A4.8,4.8 0 1 1 12.8,8 Z M9.9,8 A1.9,1.9 0 1 1 6.1,8 A1.9,1.9 0 1 1 9.9,8 Z M8,1.2 V3.2 M8,12.8 V14.8 M1.2,8 H3.2 M12.8,8 H14.8 M3.2,3.2 L4.6,4.6 M11.4,11.4 L12.8,12.8 M3.2,12.8 L4.6,11.4 M11.4,4.6 L12.8,3.2";
+        public const string Wifi = "M1.6,6.4 A9.2,9.2 0 0 1 14.4,6.4 M4,9 A5.8,5.8 0 0 1 12,9 M6.4,11.6 A2.4,2.4 0 0 1 9.6,11.6";
+        public const string WifiDot = "M9.1,13.6 A1.1,1.1 0 1 1 6.9,13.6 A1.1,1.1 0 1 1 9.1,13.6 Z";
+        public const string Ethernet = "M2,3.4 H14 V10.6 H2 Z M6,13.4 H10 M8,10.6 V13.4";
+        public const string Globe = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M1.8,8 H14.2 M8,1.8 C5.6,4.2 5.6,11.8 8,14.2 C10.4,11.8 10.4,4.2 8,1.8 Z";
+        public const string Moon = "M12.8,9.8 A5.6,5.6 0 1 1 6.2,3.2 A4.4,4.4 0 0 0 12.8,9.8 Z";
+        public const string Clock = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M8,4.6 V8 L10.4,9.6";
 
         public static Grid Icon(string stroke, string fill, Brush brush, double size = 16, double thickness = 1.5)
         {
@@ -207,6 +214,127 @@ namespace NotchIsland
         {
             menu.Show(WF.Cursor.Position);
             try { Native.SetForegroundWindow(menu.Handle); } catch { }
+        }
+    }
+
+    /// <summary>A big vertical slider like the video's brightness and volume (fills from the bottom).</summary>
+    public sealed class TallSlider : Grid
+    {
+        private readonly Border _track;
+        private readonly Border _fill;
+        private readonly TextBlock _label;
+        private readonly ContentControl _icon;
+        private double _value;
+        private bool _dragging;
+        private string _stroke;
+        private string _fillGlyph;
+        private bool _enabled = true;
+        private static readonly Brush Dark = Frozen(Color.FromRgb(0x1C, 0x1C, 0x1E));
+
+        public event Action<double> ValueChanged;
+
+        public TallSlider()
+        {
+            Cursor = Cursors.Hand;
+            Background = Brushes.Transparent;
+            _track = new Border
+            {
+                CornerRadius = new CornerRadius(20),
+                Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+                IsHitTestVisible = false
+            };
+            _fill = new Border { VerticalAlignment = VerticalAlignment.Bottom, Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xF0)), Height = 0 };
+            _track.Child = _fill;
+            _label = new TextBlock
+            {
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 12, 0, 0),
+                IsHitTestVisible = false
+            };
+            _icon = new ContentControl { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 12), IsHitTestVisible = false };
+            Children.Add(_track);
+            Children.Add(_label);
+            Children.Add(_icon);
+
+            _track.SizeChanged += (s, e) => _track.Clip = new RectangleGeometry(new Rect(e.NewSize), 20, 20);
+            SizeChanged += (s, e) => Refresh();
+            MouseLeftButtonDown += (s, e) =>
+            {
+                if (!_enabled) return;
+                _dragging = true;
+                CaptureMouse();
+                SetFromPosition(e.GetPosition(this).Y);
+                e.Handled = true;
+            };
+            MouseMove += (s, e) => { if (_dragging) SetFromPosition(e.GetPosition(this).Y); };
+            MouseLeftButtonUp += (s, e) =>
+            {
+                if (!_dragging) return;
+                _dragging = false;
+                ReleaseMouseCapture();
+                e.Handled = true;
+            };
+            LostMouseCapture += (s, e) => _dragging = false;
+            MouseWheel += (s, e) =>
+            {
+                if (!_enabled) return;
+                _value = Clamp(_value + (e.Delta > 0 ? 0.04 : -0.04));
+                Refresh();
+                ValueChanged?.Invoke(_value);
+                e.Handled = true;
+            };
+        }
+
+        public bool IsDragging => _dragging;
+
+        public double Value
+        {
+            get => _value;
+            set { _value = Clamp(value); Refresh(); }
+        }
+
+        /// <summary>Greys the slider out when the feature isn't available (e.g. brightness on a desktop monitor).</summary>
+        public void SetAvailable(bool available)
+        {
+            _enabled = available;
+            Opacity = available ? 1 : 0.4;
+            Refresh();
+        }
+
+        public void SetIcon(string stroke, string fill)
+        {
+            _stroke = stroke;
+            _fillGlyph = fill;
+            Refresh();
+        }
+
+        private void SetFromPosition(double y)
+        {
+            _value = Clamp(1 - y / Math.Max(1, ActualHeight));
+            Refresh();
+            ValueChanged?.Invoke(_value);
+        }
+
+        private void Refresh()
+        {
+            double height = ActualHeight * _value;
+            _fill.Height = Math.Max(0, height);
+            _label.Text = _enabled ? (int)Math.Round(_value * 100) + "%" : "n/a";
+            _label.Foreground = height > ActualHeight - 34 ? Dark : Brushes.White;
+            if (_stroke != null || _fillGlyph != null)
+                _icon.Content = Glyphs.Icon(_stroke, _fillGlyph, height > 38 ? Dark : Brushes.White, 18, 1.6);
+        }
+
+        private static double Clamp(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+
+        private static Brush Frozen(Color c)
+        {
+            var b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
         }
     }
 }
