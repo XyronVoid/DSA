@@ -650,7 +650,7 @@ namespace NotchIsland
             menu.Items.Add(DarkMenuColors.Item("Use the Windows taskbar instead", () => App.Instance.SetDockEnabled(false)));
             menu.Items.Add(new WF.ToolStripSeparator());
             menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
-            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
+            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => App.Instance.ExitApp()));
             DarkMenuColors.ShowAtCursor(menu);
         }
 

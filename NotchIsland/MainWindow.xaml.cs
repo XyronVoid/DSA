@@ -51,6 +51,7 @@ namespace NotchIsland
         }
 
         private const int HotkeyMic = 0x4E49;
+        private const int HotkeyExit = 0x4E4A;
         private const double ExpandedWidth = 480, ExpandedRadius = 38;
         private const int EqColumns = 5, EqRows = 5;
 
@@ -222,6 +223,8 @@ namespace NotchIsland
             HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
             if (!Native.RegisterHotKey(_hwnd, HotkeyMic, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, 0x4D))
                 Log.Write("Ctrl+Alt+M is already used by another app.");
+            if (!Native.RegisterHotKey(_hwnd, HotkeyExit, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x51))
+                Log.Write("Ctrl+Alt+Shift+Q is already used by another app.");
             Native.AddClipboardFormatListener(_hwnd);
             PositionWindow();
         }
@@ -263,7 +266,12 @@ namespace NotchIsland
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyMic)
+            if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyExit)
+            {
+                handled = true;
+                App.Instance.ExitApp();
+            }
+            else if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyMic)
             {
                 _micToggledAt = DateTime.Now;
                 if (_volume.MicAvailable) _volume.ToggleMic();

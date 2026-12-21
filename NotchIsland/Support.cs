@@ -36,6 +36,7 @@ namespace NotchIsland
         public const uint GW_OWNER = 4;
         public const uint MOD_ALT = 0x0001;
         public const uint MOD_CONTROL = 0x0002;
+        public const uint MOD_SHIFT = 0x0004;
         public const uint MOD_NOREPEAT = 0x4000;
         public const byte VK_LWIN = 0x5B;
         public const uint KEYEVENTF_KEYUP = 0x0002;

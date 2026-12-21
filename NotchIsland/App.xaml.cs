@@ -152,6 +152,28 @@ namespace NotchIsland
             Island?.RefreshTiles();
         }
 
+        /// <summary>
+        /// Exit that always works: brings Windows' taskbar back first, closes normally,
+        /// and if anything hangs, ends the process after two seconds anyway.
+        /// </summary>
+        public void ExitApp()
+        {
+            try { _taskbarTimer?.Stop(); } catch { }
+            try { TaskbarService.Restore(); } catch (Exception ex) { Log.Write(ex); }
+            var watchdog = new System.Threading.Thread(() =>
+            {
+                System.Threading.Thread.Sleep(2000);
+                Environment.Exit(0);
+            }) { IsBackground = true };
+            watchdog.Start();
+            try { Shutdown(); }
+            catch (Exception ex)
+            {
+                Log.Write(ex);
+                Environment.Exit(0);
+            }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
             _tray?.Dispose();

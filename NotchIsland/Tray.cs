@@ -75,7 +75,7 @@ namespace NotchIsland
             menu.Items.Add(DarkMenuColors.Item("Start with Windows", () => AutoStart.Set(!AutoStart.IsEnabled), AutoStart.IsEnabled));
             menu.Items.Add(DarkMenuColors.Item(island.UserHidden ? "Show island" : "Hide island", () => island.UserHidden = !island.UserHidden));
             menu.Items.Add(new WF.ToolStripSeparator());
-            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
+            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => App.Instance.ExitApp()));
         }
 
         private static SD.Icon LoadIcon()
