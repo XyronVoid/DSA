@@ -10,6 +10,7 @@ If Windows shows "Windows protected your PC", click **More info → Run anyway**
 
 ## The island (top of the screen)
 
+- **Right-click** the island for settings and **Exit Notch Island**.
 - **Click** the island to open it (turn on *Open on hover* in Controls or the tray if you prefer hover).
 - **Gets out of the way:** when a browser or any app is open under it, the island shrinks to a thin line and
   clicks go straight through to your app. Touch the very top edge of the screen above it to bring it back.

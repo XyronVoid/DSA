@@ -1571,6 +1571,14 @@ namespace NotchIsland
             }
         }
 
+        private void Island_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (e.Handled) return;
+            _leaveTimer.Stop();
+            App.Instance.ShowMenu();
+            e.Handled = true;
+        }
+
         private void Island_MouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_expanded || e.Handled) return;

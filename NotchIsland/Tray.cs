@@ -9,11 +9,13 @@ namespace NotchIsland
     {
         private readonly App _app;
         private readonly WF.NotifyIcon _icon;
+        private readonly WF.ContextMenuStrip _menu;
 
         public Tray(App app)
         {
             _app = app;
             WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
+            _menu = menu;
             menu.Opening += (s, e) => Build(menu);
             Build(menu);
 
@@ -72,7 +74,7 @@ namespace NotchIsland
             menu.Items.Add(DarkMenuColors.Item("Start with Windows", () => AutoStart.Set(!AutoStart.IsEnabled), AutoStart.IsEnabled));
             menu.Items.Add(DarkMenuColors.Item(island.UserHidden ? "Show island" : "Hide island", () => island.UserHidden = !island.UserHidden));
             menu.Items.Add(new WF.ToolStripSeparator());
-            menu.Items.Add(DarkMenuColors.Item("Exit", () => System.Windows.Application.Current.Shutdown()));
+            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
         }
 
         private static SD.Icon LoadIcon()
@@ -88,6 +90,13 @@ namespace NotchIsland
             }
             catch { }
             return SD.SystemIcons.Application;
+        }
+
+        /// <summary>Shows the same menu (with Exit) at the mouse, e.g. when the island is right-clicked.</summary>
+        public void ShowMenu()
+        {
+            Build(_menu);
+            DarkMenuColors.ShowAtCursor(_menu);
         }
 
         public void Dispose()

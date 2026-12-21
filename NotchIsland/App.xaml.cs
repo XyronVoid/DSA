@@ -89,6 +89,11 @@ namespace NotchIsland
             Island?.RefreshTiles();
         }
 
+        public void ShowMenu()
+        {
+            try { _tray?.ShowMenu(); } catch (Exception ex) { Log.Write(ex); }
+        }
+
         public void SetTaskbarHidden(bool hidden)
         {
             Settings.HideTaskbar = hidden;

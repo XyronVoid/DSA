@@ -640,6 +640,8 @@ namespace NotchIsland
                 menu.Items.Add(DarkMenuColors.Item("Open Start", Native.PressWindowsKey));
                 menu.Items.Add(DarkMenuColors.Item("Quick settings", () => PressWinPlus(0x41)));
                 menu.Items.Add(DarkMenuColors.Item("Notifications", () => PressWinPlus(0x4E)));
+                menu.Items.Add(new WF.ToolStripSeparator());
+                menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
             }
             else if (item.Kind == Kind.Trash)
             {
@@ -688,6 +690,9 @@ namespace NotchIsland
             WF.ContextMenuStrip menu = DarkMenuColors.CreateMenu();
             menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar), _settings.HideTaskbar));
             menu.Items.Add(DarkMenuColors.Item("Turn off Dock", () => App.Instance.SetDockEnabled(false)));
+            menu.Items.Add(new WF.ToolStripSeparator());
+            menu.Items.Add(DarkMenuColors.Item("Notch Island settings", () => App.Instance.ShowMenu()));
+            menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => System.Windows.Application.Current.Shutdown()));
             DarkMenuColors.ShowAtCursor(menu);
         }
 

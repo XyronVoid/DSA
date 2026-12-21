@@ -109,7 +109,7 @@
             <Border x:Name="Island" Background="Black" VerticalAlignment="Top"
                     Width="126" Height="32" CornerRadius="16" Margin="0,8,0,0" AllowDrop="True"
                     MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
-                    MouseLeftButtonUp="Island_MouseLeftButtonUp" MouseWheel="Island_MouseWheel"
+                    MouseLeftButtonUp="Island_MouseLeftButtonUp" MouseRightButtonUp="Island_MouseRightButtonUp" MouseWheel="Island_MouseWheel"
                     DragEnter="Island_DragEnter" DragOver="Island_DragOver" DragLeave="Island_DragLeave" Drop="Island_Drop">
                 <Grid>
                     <!-- top shine for glass and colour themes -->
