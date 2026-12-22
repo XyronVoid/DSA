@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WF = System.Windows.Forms;
 
@@ -109,6 +110,7 @@ namespace NotchIsland
                     ApplySettings();
                 }));
                 menu.Items.Add(new WF.ToolStripSeparator());
+                menu.Items.Add(DarkMenuColors.Item("Live wallpaper…", () => App.Instance.ShowSettings("Wallpaper")));
                 menu.Items.Add(DarkMenuColors.Item("Hide day clock", () => App.Instance.SetDayClock(false)));
                 DarkMenuColors.ShowAtCursor(menu);
                 e.Handled = true;
@@ -160,6 +162,30 @@ namespace NotchIsland
 
             _lastWeekday = _lastDate = _lastTime = null;
             Tick();
+        }
+
+        private BitmapSource _softPicture;
+
+        /// <summary>A small blurred picture of the clock, for the glass in front of it. Made again only when the text changes.</summary>
+        public BitmapSource SoftPicture
+        {
+            get
+            {
+                if (_softPicture != null || !IsLoaded || ActualWidth < 4 || ActualHeight < 4) return _softPicture;
+                try
+                {
+                    int w = Math.Max(1, (int)(ActualWidth / 2)), h = Math.Max(1, (int)(ActualHeight / 2));
+                    var render = new RenderTargetBitmap(w, h, 48, 48, PixelFormats.Pbgra32);
+                    render.Render((Visual)Content);
+                    var pixels = new byte[w * h * 4];
+                    render.CopyPixels(pixels, w * 4, 0);
+                    BoxBlur.Apply(pixels, w, h, 1, 2);
+                    _softPicture = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, pixels, w * 4);
+                    _softPicture.Freeze();
+                }
+                catch (Exception ex) { Log.Write(ex); }
+                return _softPicture;
+            }
         }
 
         public void ResetPosition()
@@ -239,6 +265,7 @@ namespace NotchIsland
         private void Spell(StackPanel panel, string text, FontFamily font, double size, FontWeight weight, double spacing)
         {
             panel.Children.Clear();
+            _softPicture = null;
             for (int i = 0; i < text.Length; i++)
             {
                 panel.Children.Add(new TextBlock

@@ -242,6 +242,16 @@ namespace NotchIsland
             }
         }
 
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetKeyboardLayout(uint thread);
+
+        /// <summary>Presses keys together, like Win + Shift + S.</summary>
+        public static void Press(params byte[] keys)
+        {
+            foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
+            for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
         public static void PressWindowsKey()
         {
             keybd_event(VK_LWIN, 0, 0, UIntPtr.Zero);
@@ -261,11 +271,39 @@ namespace NotchIsland
         public DateTime Due { get; set; }
     }
 
+    /// <summary>A website on the island's Web tab.</summary>
+    public sealed class SiteItem
+    {
+        public string Name { get; set; } = "";
+        public string Url { get; set; } = "";
+
+        /// <summary>Turns what someone typed ("github.com") into a site, or null when it isn't a web address.</summary>
+        public static SiteItem FromText(string text)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length == 0 || text.Contains(' ')) return null;
+            if (text.IndexOf("://", StringComparison.Ordinal) < 0) text = "https://" + text;
+            if (!Uri.TryCreate(text, UriKind.Absolute, out Uri uri)) return null;
+            if ((uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || !uri.Host.Contains('.')) return null;
+            string[] parts = uri.Host.Split('.');
+            string name = parts[Math.Max(0, parts.Length - 2)];
+            if (name.Length <= 3 && parts.Length > 2 && parts[parts.Length - 3] != "www") name = parts[parts.Length - 3]; // bbc.co.uk
+            return new SiteItem { Name = char.ToUpperInvariant(name[0]) + name.Substring(1), Url = uri.AbsoluteUri };
+        }
+
+        public static List<SiteItem> Defaults() => new List<SiteItem>
+        {
+            new SiteItem { Name = "YT Music", Url = "https://music.youtube.com/" },
+            new SiteItem { Name = "YouTube", Url = "https://www.youtube.com/" },
+            new SiteItem { Name = "Spotify", Url = "https://open.spotify.com/" }
+        };
+    }
+
     /// <summary>Settings saved as JSON in %AppData%\NotchIsland.</summary>
     public sealed class Settings
     {
         public bool NotchStyle { get; set; }
-        public string Theme { get; set; } = "Black";
+        public string Theme { get; set; } = "Clear glass";
         public bool OpenOnHover { get; set; }
         public bool AutoHide { get; set; } = true;
         public bool DockEnabled { get; set; } = true;
@@ -295,6 +333,18 @@ namespace NotchIsland
         /// <summary>How Windows' taskbar was before we hid it. Kept on disk so it survives the app being force-closed.</summary>
         public bool? TaskbarWasAutoHide { get; set; }
         public List<string> DockPins { get; set; }
+        /// <summary>"Floating": a rounded bar a little above the edge. "Notch": hangs from the bottom edge.</summary>
+        public string TaskbarShape { get; set; } = "Floating";
+        public List<SiteItem> Sites { get; set; }
+        public List<string> AppShortcuts { get; set; }
+
+        public bool WallpaperEnabled { get; set; }
+        public string WallpaperPath { get; set; }
+        public List<string> Wallpapers { get; set; }
+        public string WallpaperFit { get; set; } = "Fill";
+        public bool WallpaperSound { get; set; }
+        public bool WallpaperPauseCovered { get; set; } = true;
+        public bool WallpaperPauseOnBattery { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
 
@@ -331,12 +381,31 @@ namespace NotchIsland
                             loaded.SettingsVersion = 5;
                             loaded.Save();
                         }
+                        if (loaded.SettingsVersion < 6)
+                        {
+                            // Version 6: clear glass notch and floating glass taskbar.
+                            loaded.Theme = "Clear glass";
+                            loaded.NotchStyle = true;
+                            loaded.TaskbarShape = "Floating";
+                            loaded.SettingsVersion = 6;
+                            loaded.Save();
+                        }
+                        loaded.FillGaps();
                         return loaded;
                     }
                 }
             }
             catch (Exception ex) { Log.Write(ex); }
-            return new Settings { HideTaskbar = true, DayClockEnabled = true, SettingsVersion = 5 };
+            var fresh = new Settings { HideTaskbar = true, DayClockEnabled = true, NotchStyle = true, SettingsVersion = 6 };
+            fresh.FillGaps();
+            return fresh;
+        }
+
+        private void FillGaps()
+        {
+            Sites ??= SiteItem.Defaults();
+            AppShortcuts ??= new List<string>();
+            Wallpapers ??= new List<string>();
         }
 
         public void Save()
@@ -413,6 +482,29 @@ namespace NotchIsland
 
         public static bool IsHidden => _hidden;
 
+        private static DateTime _peekUntil;
+
+        /// <summary>
+        /// Opens Windows' own list of hidden icons. It belongs to the Windows taskbar, so that one is allowed
+        /// back for a few seconds; <see cref="Enforce"/> puts it away again once the list closes.
+        /// </summary>
+        public static async void ShowHiddenIcons()
+        {
+            try
+            {
+                if (_hidden)
+                {
+                    _peekUntil = DateTime.Now.AddSeconds(4);
+                    ShowTaskbars(true);
+                    await System.Threading.Tasks.Task.Delay(250);
+                }
+                Native.Press(Native.VK_LWIN, 0x42);  // Win + B: the "^" button
+                await System.Threading.Tasks.Task.Delay(200);
+                Native.Press(0x0D);
+            }
+            catch (Exception ex) { Log.Write(ex); }
+        }
+
         public static bool IsAutoHide
         {
             get
@@ -467,7 +559,7 @@ namespace NotchIsland
         /// <summary>Called often while hidden: Windows likes to bring the taskbar back (after Start, display changes...).</summary>
         public static void Enforce()
         {
-            if (!_hidden || ShellFlyoutOpen()) return;
+            if (!_hidden || DateTime.Now < _peekUntil || ShellFlyoutOpen()) return;
             ShowTaskbars(false);
         }
 

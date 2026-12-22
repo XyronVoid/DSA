@@ -20,7 +20,7 @@ namespace NotchIsland
     public partial class MainWindow : Window
     {
         private enum Hud { None, Volume, Charging, TimerDone, Mic }
-        private enum Tab { Music, Widgets, Shelf, Clipboard, Reminders, Controls }
+        private enum Tab { Music, Web, Reminders, Shelf, Clipboard, Widgets, Controls, Apps, Phone, Sound }
 
         private sealed class ClipItem
         {
@@ -52,6 +52,7 @@ namespace NotchIsland
 
         private const int HotkeyMic = 0x4E49;
         private const int HotkeyExit = 0x4E4A;
+        private const int HotkeyShow = 0x4E4B;
         private const double ExpandedWidth = 480, ExpandedRadius = 38;
         private const int EqColumns = 5, EqRows = 5;
 
@@ -95,6 +96,7 @@ namespace NotchIsland
         private bool _userHidden, _fullscreenHidden;
         private DateTime _lastPlayingAt = DateTime.MinValue;
         private ImageSource _ambientFor;
+        private bool _covered;
         private bool _lineMode, _peeking, _clickThrough;
         private int _peekTicks, _unpeekTicks;
         private bool _keyboardMode;
@@ -229,6 +231,8 @@ namespace NotchIsland
                 Log.Write("Ctrl+Alt+M is already used by another app.");
             if (!Native.RegisterHotKey(_hwnd, HotkeyExit, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_SHIFT | Native.MOD_NOREPEAT, 0x51))
                 Log.Write("Ctrl+Alt+Shift+Q is already used by another app.");
+            if (!Native.RegisterHotKey(_hwnd, HotkeyShow, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, 0x49))
+                Log.Write("Ctrl+Alt+I is already used by another app.");
             Native.AddClipboardFormatListener(_hwnd);
             PositionWindow();
             if (_settings.SoftwareDrawing == true) Smooth.Apply(this, true);
@@ -270,7 +274,7 @@ namespace NotchIsland
             if (_expanded || _currentLayer == ExpandedPanel) return;
             ExpandedPanel.Opacity = 0;
             ExpandedPanel.Visibility = Visibility.Visible;
-            foreach (FrameworkElement tab in new FrameworkElement[] { MusicTab, WidgetsTab, ShelfTab, ClipboardTab, RemindersTab, ControlsTab })
+            foreach (FrameworkElement tab in new FrameworkElement[] { MusicTab, WebTab, AppsTab, PhoneTab, SoundTab, WidgetsTab, ShelfTab, ClipboardTab, RemindersTab, ControlsTab })
             {
                 Visibility before = tab.Visibility;
                 tab.Visibility = Visibility.Visible;
@@ -278,23 +282,6 @@ namespace NotchIsland
                 tab.Visibility = before;
             }
             ExpandedPanel.Visibility = Visibility.Collapsed;
-        }
-
-        /// <summary>Used by the build: opens and closes the island a few times, then exits. Problems end up in the error log.</summary>
-        public void RunSelfTest()
-        {
-            int step = 0;
-            var tabs = new[] { Tab.Widgets, Tab.Controls, Tab.Shelf, Tab.Music };
-            DispatcherTimer timer = null;
-            timer = MakeTimer(1100, () =>
-            {
-                if (step == 2) SetTheme("Glass");
-                if (step == 12) { timer.Stop(); App.Instance.ExitApp(); return; }
-                _lastTab = tabs[step / 2 % tabs.Length];
-                SetExpanded(step % 2 == 0);
-                step++;
-            });
-            timer.Start();
         }
 
         private void PositionWindow()
@@ -309,6 +296,11 @@ namespace NotchIsland
             {
                 handled = true;
                 App.Instance.ExitApp();
+            }
+            else if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyShow)
+            {
+                handled = true;
+                UserHidden = !UserHidden;
             }
             else if (msg == Native.WM_HOTKEY && wParam.ToInt64() == HotkeyMic)
             {
@@ -422,20 +414,24 @@ namespace NotchIsland
         private void BuildTabs()
         {
             AddTab(Tab.Music, Glyphs.Music, Glyphs.MusicHeads);
-            AddTab(Tab.Widgets, Glyphs.Widgets, null);
+            AddTab(Tab.Web, Glyphs.Globe, null);
+            AddTab(Tab.Reminders, Glyphs.Bell, null);
             AddTab(Tab.Shelf, Glyphs.Shelf, null);
             AddTab(Tab.Clipboard, Glyphs.Clipboard, null);
-            AddTab(Tab.Reminders, Glyphs.Bell, null);
+            AddTab(Tab.Widgets, Glyphs.Widgets, null);
             AddTab(Tab.Controls, Glyphs.Sliders, Glyphs.SlidersKnobs);
+            AddTab(Tab.Apps, Glyphs.Apps, null, 2.6);
+            AddTab(Tab.Phone, Glyphs.Phone, null);
+            AddTab(Tab.Sound, Glyphs.Headphones, null);
 
             // thin divider, then a gear that opens every setting
-            TabBar.Children.Add(new Rectangle { Width = 1, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(6, 0, 6, 4), VerticalAlignment = VerticalAlignment.Center });
+            TabBar.Children.Add(new Rectangle { Width = 1, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(5, 0, 4, 4), VerticalAlignment = VerticalAlignment.Center });
             var gearBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
             Grid gear = Glyphs.Icon(Glyphs.Gear, null, gearBrush, 17, 1.4);
             gear.HorizontalAlignment = HorizontalAlignment.Center;
             gear.VerticalAlignment = VerticalAlignment.Center;
             gear.Margin = new Thickness(0, 0, 0, 5);
-            var gearHost = new Grid { Width = 34, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var gearHost = new Grid { Width = 29, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
             gearHost.Children.Add(gear);
             gearHost.MouseEnter += (s, e) => gearBrush.Color = Colors.White;
             gearHost.MouseLeave += (s, e) => gearBrush.Color = Color.FromRgb(0x8E, 0x8E, 0x93);
@@ -443,10 +439,10 @@ namespace NotchIsland
             TabBar.Children.Add(gearHost);
         }
 
-        private void AddTab(Tab tab, string stroke, string fill)
+        private void AddTab(Tab tab, string stroke, string fill, double thickness = 1.4)
         {
             var brush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
-            Grid icon = Glyphs.Icon(stroke, fill, brush, 17, 1.5);
+            Grid icon = Glyphs.Icon(stroke, fill, brush, 16.5, thickness);
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             icon.VerticalAlignment = VerticalAlignment.Center;
             icon.Margin = new Thickness(0, 0, 0, 5);
@@ -460,7 +456,7 @@ namespace NotchIsland
                 Margin = new Thickness(0, 0, 0, 1),
                 Visibility = Visibility.Hidden
             };
-            var host = new Grid { Width = 36, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var host = new Grid { Width = 29.5, Height = 30, ToolTip = tab.ToString(), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             host.Children.Add(icon);
             host.Children.Add(dot);
             host.MouseEnter += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0xD8, 0xD8, 0xDE); };
@@ -599,6 +595,7 @@ namespace NotchIsland
                 _dragOver = false;
                 TodoInput.Visibility = Visibility.Collapsed;
                 TodoList.Visibility = Visibility.Visible;
+                HideSiteInput();
             }
             UpdateVisual();
         }
@@ -713,7 +710,7 @@ namespace NotchIsland
             Island.Clip = new RectangleGeometry(new Rect(0, 0, w, fullHeight), r, r);
             Layers.Margin = new Thickness(0, notch ? r : 0, 0, 0);
 
-            bool ears = notch && !_theme.Glass && h > 12;
+            bool ears = notch && h > 12;
             Visibility earVisibility = ears ? Visibility.Visible : Visibility.Collapsed;
             if (EarLeft.Visibility != earVisibility)
             {
@@ -726,12 +723,47 @@ namespace NotchIsland
                 EarRight.Fill = _theme.Background;
             }
 
+            double left = (Width - w) / 2;
             if (GlassHost.Visibility == Visibility.Visible)
             {
-                double earWidth = ears ? 10 : 0;
-                double left = (Width - (w + 2 * earWidth)) / 2 + earWidth;
-                GlassHost.Clip = new RectangleGeometry(new Rect(left, islandTop, w, fullHeight), r, r);
+                GlassHost.Clip = ears
+                    ? NotchOutline(left, w, h, r, true)
+                    : new RectangleGeometry(new Rect(left, islandTop, w, fullHeight), r, r);
             }
+
+            // A notch gets one outline around its flared corners; the floating island keeps its ring.
+            bool outline = ears && _theme.Rim;
+            NotchRim.Visibility = outline ? Visibility.Visible : Visibility.Collapsed;
+            Rim.Visibility = _theme.Rim && !outline ? Visibility.Visible : Visibility.Collapsed;
+            if (outline)
+            {
+                NotchRim.Data = NotchOutline(left, w, h, r, false);
+                NotchRim.Stroke = _theme.BrightRim ? BrightRimBrush : SoftRimBrush;
+            }
+        }
+
+        private static readonly Brush BrightRimBrush = Frozen(Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF));
+        private static readonly Brush SoftRimBrush = Frozen(Color.FromArgb(0x3C, 0xFF, 0xFF, 0xFF));
+
+        /// <summary>The notch hanging from the top edge: flared top corners, straight sides, round bottom corners.</summary>
+        private static Geometry NotchOutline(double x, double w, double h, double r, bool closed)
+        {
+            double ear = Math.Min(10, h / 2);
+            r = Math.Max(0.01, Math.Min(r, h - ear));
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext c = geometry.Open())
+            {
+                c.BeginFigure(new Point(x - ear, 0), closed, closed);
+                c.ArcTo(new Point(x, ear), new Size(ear, ear), 0, false, SweepDirection.Clockwise, true, true);
+                c.LineTo(new Point(x, h - r), true, true);
+                c.ArcTo(new Point(x + r, h), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
+                c.LineTo(new Point(x + w - r, h), true, true);
+                c.ArcTo(new Point(x + w, h - r), new Size(r, r), 0, false, SweepDirection.Counterclockwise, true, true);
+                c.LineTo(new Point(x + w, ear), true, true);
+                c.ArcTo(new Point(x + w + ear, 0), new Size(ear, ear), 0, false, SweepDirection.Clockwise, true, true);
+            }
+            geometry.Freeze();
+            return geometry;
         }
 
         // ================================================================= themes and liquid glass
@@ -741,7 +773,6 @@ namespace NotchIsland
             Island.Background = _theme.Background;
             GlassHost.Visibility = _theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             Shine.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
-            Rim.Visibility = _theme.Rim ? Visibility.Visible : Visibility.Collapsed;
 
             // Cards: solid dark grey on black, frosted white on glass and colour themes.
             _cardBrush = _theme.Card;
@@ -793,7 +824,9 @@ namespace NotchIsland
                         GlassImage.Width = w;
                         GlassImage.Height = h;
                         GlassImage.Margin = new Thickness(left, 0, 0, 0);
-                        _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 110 : 330);
+                        GlassImage.Opacity = _sampler.Exposure;
+                        PlaceGlassClock();
+                        _glassTimer.Interval = TimeSpan.FromMilliseconds(App.Instance.WallpaperMoving ? 66 : changed ? 110 : 330);
                         // the island started growing while this one was being taken: get the bigger area too
                         if (w < Math.Min(Width, _width.Target + 40) - 1 || h < Math.Min(Height, _height.Target + Math.Max(0, _top.Target) + 24) - 1) CaptureGlass();
                     });
@@ -803,6 +836,19 @@ namespace NotchIsland
                 Log.Write(ex);
                 _glassTimer.Stop();
             }
+        }
+
+        /// <summary>Shows the day clock through the glass, but only while the desktop is what's behind it.</summary>
+        private void PlaceGlassClock()
+        {
+            DayClockWindow clock = App.Instance.DayClock;
+            BitmapSource picture = clock != null && !_covered ? clock.SoftPicture : null;
+            GlassClock.Visibility = picture != null ? Visibility.Visible : Visibility.Collapsed;
+            if (picture == null) return;
+            if (!ReferenceEquals(GlassClock.Source, picture)) GlassClock.Source = picture;
+            GlassClock.Width = clock.ActualWidth;
+            GlassClock.Height = clock.ActualHeight;
+            GlassClock.Margin = new Thickness(clock.Left - Left, clock.Top - Top, -5000, -5000);
         }
 
         private void Theme_Click(object sender, RoutedEventArgs e)
@@ -832,6 +878,10 @@ namespace NotchIsland
             ClipboardTab.Visibility = tab == Tab.Clipboard ? Visibility.Visible : Visibility.Collapsed;
             RemindersTab.Visibility = tab == Tab.Reminders ? Visibility.Visible : Visibility.Collapsed;
             ControlsTab.Visibility = tab == Tab.Controls ? Visibility.Visible : Visibility.Collapsed;
+            WebTab.Visibility = tab == Tab.Web ? Visibility.Visible : Visibility.Collapsed;
+            AppsTab.Visibility = tab == Tab.Apps ? Visibility.Visible : Visibility.Collapsed;
+            PhoneTab.Visibility = tab == Tab.Phone ? Visibility.Visible : Visibility.Collapsed;
+            SoundTab.Visibility = tab == Tab.Sound ? Visibility.Visible : Visibility.Collapsed;
 
             switch (tab)
             {
@@ -841,6 +891,10 @@ namespace NotchIsland
                 case Tab.Clipboard: RefreshClipboard(); break;
                 case Tab.Reminders: RefreshReminders(); break;
                 case Tab.Controls: RefreshControls(); break;
+                case Tab.Web: RefreshWeb(); break;
+                case Tab.Apps: RefreshApps(); break;
+                case Tab.Phone: RefreshPhone(); break;
+                case Tab.Sound: RefreshSound(); break;
             }
             UpdateAmbient();
             UpdateTimers();
@@ -1730,6 +1784,8 @@ namespace NotchIsland
                     }
                 }
             }
+
+            if (decided) _covered = covered;
 
             // While a song or video plays, the island shows it as a pill even over apps and full-screen video,
             // instead of shrinking to the thin line. A short pause keeps it for a few seconds.

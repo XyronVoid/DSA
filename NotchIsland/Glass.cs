@@ -63,6 +63,12 @@ namespace NotchIsland
 
         public WriteableBitmap Bitmap { get; private set; }
 
+        /// <summary>
+        /// How much of the glass picture to show over black. Bright pages behind the glass are dimmed,
+        /// so the white icons and text on it stay readable.
+        /// </summary>
+        public double Exposure { get; private set; } = 1;
+
         /// <summary>Blur done on the CPU on the tiny captured picture (in captured pixels). Much cheaper than a GPU blur effect
         /// on a see-through window, which made everything lag.</summary>
         public int BlurRadius { get; set; } = 3;
@@ -142,7 +148,15 @@ namespace NotchIsland
             bool changed = hash != _lastHash;
             _lastHash = hash;
 
-            if (changed) BoxBlur.Apply(_buffer, w, h, BlurRadius, 2);
+            if (changed)
+            {
+                long light = 0;
+                int samples = 0;
+                for (int i = 0; i + 2 < length; i += 28, samples++) light += _buffer[i] * 29 + _buffer[i + 1] * 150 + _buffer[i + 2] * 77;
+                double average = samples > 0 ? light / 256.0 / samples : 0;
+                Exposure = average <= 105 ? 1 : 1 - Math.Min(0.62, (average - 105) / 150 * 0.62);
+                BoxBlur.Apply(_buffer, w, h, BlurRadius, 2);
+            }
             return changed;
         }
 
@@ -289,6 +303,8 @@ namespace NotchIsland
         public bool Glass { get; private set; }
         public bool Shine { get; private set; }
         public bool Rim { get; private set; }
+        /// <summary>A crisp white outline instead of a faint one.</summary>
+        public bool BrightRim { get; private set; }
         public double Blur { get; private set; } = 16;
 
         private IslandTheme() { }
@@ -298,6 +314,7 @@ namespace NotchIsland
 
         public static readonly IslandTheme[] All =
         {
+            new IslandTheme { Name = "Clear glass", Hint = "Almost see-through, with a thin bright edge. Best on a live wallpaper.", Background = Gradient("#1A0A1028", "#400A1028"), Card = Solid(0x26, 0x9C, 0xB8, 0xFF), DockFill = Gradient("#380C1226", "#560C1226"), Glass = true, Rim = true, BrightRim = true, Blur = 5 },
             new IslandTheme { Name = "Black", Hint = "Soft black with a thin edge.", Background = Solid(0xFF, 0x0D, 0x0D, 0x0F), Card = DarkCard, DockFill = Solid(0xF4, 0x0D, 0x0D, 0x0F), Rim = true },
             new IslandTheme { Name = "Pure black", Hint = "True black for OLED screens: the pixels stay off.", Background = Solid(0xFF, 0, 0, 0), Card = Solid(0xFF, 0x1A, 0x1A, 0x1C), DockFill = Solid(0xFF, 0, 0, 0) },
             new IslandTheme { Name = "Graphite", Hint = "A lighter, brushed black.", Background = Gradient("#46464C", "#1F1F23"), Card = FrostCard, DockFill = Gradient("#F0313136", "#F01B1B1F"), Shine = true, Rim = true },

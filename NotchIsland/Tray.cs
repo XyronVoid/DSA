@@ -71,6 +71,8 @@ namespace NotchIsland
 
             menu.Items.Add(DarkMenuColors.Item("Notch taskbar at the bottom", () => _app.SetDockEnabled(!settings.DockEnabled), settings.DockEnabled));
             menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => _app.SetTaskbarHidden(!settings.HideTaskbar), settings.HideTaskbar));
+            menu.Items.Add(DarkMenuColors.Item("Live wallpaper", () => _app.SetWallpaper(!settings.WallpaperEnabled), settings.WallpaperEnabled));
+            menu.Items.Add(DarkMenuColors.Item("Choose or add wallpaper…", () => _app.ShowSettings("Wallpaper")));
             menu.Items.Add(DarkMenuColors.Item("Day clock on desktop", () => _app.SetDayClock(!settings.DayClockEnabled), settings.DayClockEnabled));
             menu.Items.Add(new WF.ToolStripSeparator());
 

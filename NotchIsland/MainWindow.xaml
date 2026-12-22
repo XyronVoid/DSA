@@ -94,8 +94,11 @@
     <Grid x:Name="Root">
 
         <!-- Liquid glass: a blurred picture of what is behind the island, cut to the island's shape. -->
-        <Grid x:Name="GlassHost" Visibility="Collapsed" IsHitTestVisible="False">
+        <Grid x:Name="GlassHost" Background="Black" Visibility="Collapsed" IsHitTestVisible="False">
             <Image x:Name="GlassImage" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"
+                   HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <!-- the desktop clock behind the glass: screen copies leave it out, so it is added here, softly blurred -->
+            <Image x:Name="GlassClock" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear" Visibility="Collapsed"
                    HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Grid>
 
@@ -479,6 +482,49 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
 
+                                <!-- WEB: sites, one click away -->
+                                <Grid x:Name="WebTab" Height="150" Visibility="Collapsed">
+                                    <ScrollViewer x:Name="WebScroll" VerticalScrollBarVisibility="Hidden" Margin="0,0,0,24">
+                                        <UniformGrid x:Name="WebList" Columns="3" VerticalAlignment="Top" />
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="WebHint" Style="{StaticResource SmallLabel}" Foreground="#C8FFFFFF" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                                    <StackPanel x:Name="WebAdd" Visibility="Collapsed" VerticalAlignment="Center">
+                                        <TextBlock Text="Add a site" FontSize="14" FontWeight="Bold" Margin="2,0,0,8" />
+                                        <Grid>
+                                            <TextBox x:Name="WebInput" Style="{StaticResource DarkTextBox}" Margin="0,0,70,0"
+                                                     PreviewMouseLeftButtonDown="TextInput_PreviewMouseLeftButtonDown" KeyDown="WebInput_KeyDown" />
+                                            <Button Style="{StaticResource ChipButton}" Content="Add" Width="60" Height="33" HorizontalAlignment="Right" Click="WebAdd_Click" />
+                                        </Grid>
+                                        <TextBlock x:Name="WebError" Style="{StaticResource SmallLabel}" Foreground="#C8FFFFFF" Margin="2,8,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- APPS: capture buttons and shortcuts -->
+                                <Grid x:Name="AppsTab" Height="150" Visibility="Collapsed">
+                                    <UniformGrid x:Name="CaptureRow" Columns="3" Rows="1" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <UniformGrid x:Name="AppList" Columns="6" Rows="1" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                                </Grid>
+
+                                <!-- PHONE -->
+                                <Grid x:Name="PhoneTab" Height="150" Visibility="Collapsed">
+                                    <UniformGrid x:Name="PhoneList" Columns="2" Rows="2" />
+                                </Grid>
+
+                                <!-- SOUND: which speaker or headphones -->
+                                <Grid x:Name="SoundTab" Height="150" Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="24" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Play sound on" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource ChipButton}" Content="Connect headphones" HorizontalAlignment="Right" Padding="10,2,10,3" Click="SoundConnect_Click" />
+                                    <ScrollViewer Grid.Row="1" Margin="0,8,0,0" VerticalScrollBarVisibility="Hidden">
+                                        <StackPanel x:Name="SoundList" />
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="SoundEmpty" Grid.Row="1" Text="No speakers or headphones found" Style="{StaticResource SmallLabel}" FontSize="13"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                </Grid>
+
                                 <!-- CONTROLS: two tall sliders + tiles -->
                                 <Grid x:Name="ControlsTab" Height="178" Visibility="Collapsed">
                                     <Grid.ColumnDefinitions>
@@ -512,5 +558,8 @@
             <Path x:Name="EarRight" Width="10" Height="10" VerticalAlignment="Top" Fill="Black" Visibility="Collapsed"
                   Data="M0,0 L10,0 A10,10 0 0 0 0,10 Z" />
         </StackPanel>
+
+        <!-- Outline of the notch shape: sides, bottom and the corners that flare into the screen edge -->
+        <Path x:Name="NotchRim" IsHitTestVisible="False" Visibility="Collapsed" StrokeThickness="1.2" StrokeLineJoin="Round" />
     </Grid>
 </Window>

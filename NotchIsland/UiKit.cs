@@ -131,6 +131,13 @@ namespace NotchIsland
         public const string Moon = "M12.8,9.8 A5.6,5.6 0 1 1 6.2,3.2 A4.4,4.4 0 0 0 12.8,9.8 Z";
         public const string Info = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M8,7.2 V11.4 M8,4.7 V5.1";
         public const string Pill = "M5.2,4.8 H10.8 A3.2,3.2 0 0 1 10.8,11.2 H5.2 A3.2,3.2 0 0 1 5.2,4.8 Z";
+        public const string Apps = "M3,5.6 V5.7 M8,5.6 V5.7 M13,5.6 V5.7 M3,10.3 V10.4 M8,10.3 V10.4 M13,10.3 V10.4";
+        public const string Phone = "M5.4,1.6 H10.6 A1.4,1.4 0 0 1 12,3 V13 A1.4,1.4 0 0 1 10.6,14.4 H5.4 A1.4,1.4 0 0 1 4,13 V3 A1.4,1.4 0 0 1 5.4,1.6 Z M7.2,12.2 H8.8";
+        public const string Headphones = "M2.4,11 V8 A5.6,5.6 0 0 1 13.6,8 V11 M2.4,9.4 H4.8 V13.8 H3.8 A1.4,1.4 0 0 1 2.4,12.4 Z M13.6,9.4 H11.2 V13.8 H12.2 A1.4,1.4 0 0 0 13.6,12.4 Z";
+        public const string Camera = "M1.8,5 H4.6 L5.8,3 H10.2 L11.4,5 H14.2 V13 H1.8 Z M10.4,8.8 A2.4,2.4 0 1 1 5.6,8.8 A2.4,2.4 0 1 1 10.4,8.8 Z";
+        public const string Scissors = "M5.8,4 A2,2 0 1 1 1.8,4 A2,2 0 1 1 5.8,4 Z M5.8,12 A2,2 0 1 1 1.8,12 A2,2 0 1 1 5.8,12 Z M5.4,5.4 L14,12.8 M5.4,10.6 L14,3.2";
+        public const string ChevronUp = "M3.6,10 L8,5.6 L12.4,10";
+        public const string Picture = "M1.8,2.8 H14.2 V13.2 H1.8 Z M1.8,11 L5.6,7.2 L8.6,10.2 L10.6,8.4 L14.2,11.6 M11.2,5.8 V5.9";
         public const string Clock = "M14.2,8 A6.2,6.2 0 1 1 1.8,8 A6.2,6.2 0 1 1 14.2,8 Z M8,4.6 V8 L10.4,9.6";
 
         public static Grid Icon(string stroke, string fill, Brush brush, double size = 16, double thickness = 1.5)
