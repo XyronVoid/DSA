@@ -85,14 +85,16 @@ namespace NotchIsland
         /// <summary>The window handed to Explorer. It is "layered" where the newer Windows 11 desktop needs that.</summary>
         private sealed class HostWindow : WF.NativeWindow
         {
-            public HostWindow(bool layered, int width, int height)
+            public HostWindow(IntPtr parent, bool layered, int x, int y, int width, int height)
             {
+                // It has to be born inside the desktop: a window moved there later is never drawn on the newer desktop.
                 CreateHandle(new WF.CreateParams
                 {
                     Caption = "Notch Island Wallpaper",
-                    Style = unchecked((int)0x80000000) | 0x02000000,                // WS_POPUP | WS_CLIPCHILDREN
-                    ExStyle = 0x08000000 | 0x80 | 0x20 | (layered ? 0x00080000 : 0), // no activate, tool window, click-through
-                    X = 0, Y = 0, Width = width, Height = height
+                    Parent = parent,
+                    Style = WS_CHILD | 0x02000000,                                    // WS_CLIPCHILDREN
+                    ExStyle = 0x08000000 | 0x20 | (layered ? 0x00080000 : 0),         // no activate, click-through
+                    X = x, Y = y, Width = width, Height = height
                 });
                 if (layered) SetLayeredWindowAttributes(Handle, 0, 255, 2);
             }
@@ -100,7 +102,6 @@ namespace NotchIsland
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
         [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
-        [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetParent(IntPtr child, IntPtr parent);
         [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint key, byte alpha, uint flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SystemParametersInfo(uint action, uint param, string value, uint flags);
         [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
@@ -108,54 +109,6 @@ namespace NotchIsland
         private const int GWL_STYLE = -16;
         private const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000;
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
-        internal static int TestVariant;
-        [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
-        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(int ex, string cls, string name, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr p);
-        [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr h);
-        [DllImport("user32.dll")] private static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
-        internal static async System.Threading.Tasks.Task Probe(Action<string> save)
-        {
-            IntPtr progman = Native.FindWindow("Progman", null), icons = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null), worker = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
-            void Red(IntPtr h) { using SD.Graphics g = SD.Graphics.FromHwnd(h); g.FillRectangle(SD.Brushes.Red, 0, 0, 2000, 2000); }
-            App.Instance.SetWallpaper(false);
-            var tops = new System.Text.StringBuilder();
-            Native.EnumWindows((h, l) => { string c = Native.ClassOf(h); if (c == "WorkerW" || c == "Progman") tops.Append($"{c} {h} visible {Native.IsWindowVisible(h)}; "); return true; }, IntPtr.Zero);
-            Log.Write("Top: " + tops);
-            // "Static" white boxes (class paints itself), different styles and parents
-            (string n, int ex, IntPtr parent, IntPtr after, bool late, bool hideWorker)[] cases =
-            {
-                ("0-plain-progman", 0, progman, icons, false, false),
-                ("1-layered-progman", 0x80000, progman, icons, false, false),
-                ("2-layered-progman-late", 0x80000, progman, icons, true, false),
-                ("3-plain-worker", 0, worker, IntPtr.Zero, false, false),
-                ("4-layered-progman-top", 0x80000, progman, IntPtr.Zero, false, false),
-                ("5-layered-progman-noworker", 0x80000, progman, icons, false, true),
-                ("6-plain-progman-noworker", 0, progman, icons, false, true),
-                ("7-plain-defview", 0, icons, new IntPtr(1), false, false),
-            };
-            foreach (var c in cases)
-            {
-                IntPtr h = CreateWindowEx(c.ex, "Static", "HELLO", (c.late ? unchecked((int)0x80000000) : WS_CHILD) | WS_VISIBLE | 6, 0, 0, 600, 500, c.late ? IntPtr.Zero : c.parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                int err = Marshal.GetLastWin32Error();
-                bool lay = (c.ex & 0x80000) != 0 && SetLayeredWindowAttributes(h, 0, 255, 2);
-                if (c.late)
-                {
-                    SetParent(h, c.parent);
-                    Native.SetWindowLong(h, GWL_STYLE, (Native.GetWindowLong(h, GWL_STYLE) & 0x7FFFFFFF) | WS_CHILD);
-                }
-                Native.SetWindowPos(h, c.after, 0, 0, 600, 500, 0x50);
-                if (c.hideWorker) Native.ShowWindow(worker, 0);
-                await System.Threading.Tasks.Task.Delay(700);
-                GetLayeredWindowAttributes(h, out _, out byte al, out uint fl);
-                Log.Write($"Probe {c.n}: hwnd {h} error {err} layered {lay} alpha {al} flags {fl} visible {Native.IsWindowVisible(h)}");
-                save("8" + c.n);
-                DestroyWindow(h);
-                if (c.hideWorker) Native.ShowWindow(worker, 4);
-                await System.Threading.Tasks.Task.Delay(200);
-            }
-            App.Instance.SetWallpaper(true);
-        }
-        internal IntPtr TestHost => _host?.Handle ?? IntPtr.Zero;
         private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
 
         private readonly Settings _settings;
@@ -241,31 +194,9 @@ namespace NotchIsland
                 if (parent == IntPtr.Zero) parent = progman;
             }
 
-            if (raised && (TestVariant == 1 || TestVariant == 2))
-            {
-                IntPtr inner = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
-                if (inner != IntPtr.Zero) parent = inner;
-                if (TestVariant == 1) raised = false;
-            }
-            _host = new HostWindow(raised, _screenWidth, _screenHeight);
-            int style = Native.GetWindowLong(_host.Handle, GWL_STYLE);
-            Native.SetWindowLong(_host.Handle, GWL_STYLE, (style & ~unchecked((int)0x80000000)) | WS_CHILD);
-            if (SetParent(_host.Handle, parent) == IntPtr.Zero)
-            {
-                int error = Marshal.GetLastWin32Error();
-                Detach();
-                throw new InvalidOperationException("Windows didn't let the wallpaper into the desktop (" + error + ").");
-            }
-
-            if (raised)
-            {
-                // Moving a window into the desktop can drop its see-through setup; without it Windows draws nothing there.
-                Native.ChangeExStyle(_host.Handle, 0x00080000, 0);
-                SetLayeredWindowAttributes(_host.Handle, 0, 255, 2);
-            }
-
             // The desktop starts at the top-left of all screens together; the main screen may sit further in.
             int x = -GetSystemMetrics(76), y = -GetSystemMetrics(77);
+            _host = new HostWindow(parent, raised, x, y, _screenWidth, _screenHeight);
             IntPtr after = parent == progman && icons != IntPtr.Zero ? icons : IntPtr.Zero; // right under the icons
             Native.SetWindowPos(_host.Handle, after, x, y, _screenWidth, _screenHeight, Native.SWP_NOACTIVATE | 0x0040);
             if (raised)

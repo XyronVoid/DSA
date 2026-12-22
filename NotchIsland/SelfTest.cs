@@ -42,7 +42,6 @@ namespace NotchIsland
                 }
 
                 Log.Write(_app.Wallpaper?.Describe());
-                await LiveWallpaper.Probe(name => Save(name)?.Dispose());
 
                 int number = 3;
                 foreach (string tab in new[] { "Web", "Reminders", "Shelf", "Clipboard", "Widgets", "Controls", "Apps", "Phone", "Sound", "Music" })
