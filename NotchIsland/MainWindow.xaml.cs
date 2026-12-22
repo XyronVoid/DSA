@@ -63,7 +63,7 @@ namespace NotchIsland
         private static readonly Brush BlueBrush = Frozen(Color.FromRgb(0x0A, 0x84, 0xFF));
         private static readonly Brush DeepBlueBrush = Frozen(Color.FromRgb(0x0B, 0x35, 0x66));
         private static readonly Brush OrangeBrush = Frozen(Color.FromRgb(0xFF, 0x9F, 0x0A));
-        private static readonly Brush SecondaryBrush = Frozen(Color.FromRgb(0x9C, 0x9C, 0xA4));
+        private static readonly Brush SecondaryBrush = Frozen(Color.FromRgb(0xBA, 0xBC, 0xC8));
         private static readonly Brush DarkIconBrush = Frozen(Color.FromRgb(0x14, 0x14, 0x16));
         private static readonly Brush CircleBrush = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
 
@@ -426,7 +426,7 @@ namespace NotchIsland
 
             // thin divider, then a gear that opens every setting
             TabBar.Children.Add(new Rectangle { Width = 1, Height = 16, Fill = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(5, 0, 4, 4), VerticalAlignment = VerticalAlignment.Center });
-            var gearBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+            var gearBrush = new SolidColorBrush(Color.FromRgb(0xB0, 0xB2, 0xBE));
             Grid gear = Glyphs.Icon(Glyphs.Gear, null, gearBrush, 17, 1.4);
             gear.HorizontalAlignment = HorizontalAlignment.Center;
             gear.VerticalAlignment = VerticalAlignment.Center;
@@ -434,14 +434,14 @@ namespace NotchIsland
             var gearHost = new Grid { Width = 29, Height = 30, Background = Brushes.Transparent, Cursor = Cursors.Hand };
             gearHost.Children.Add(gear);
             gearHost.MouseEnter += (s, e) => gearBrush.Color = Colors.White;
-            gearHost.MouseLeave += (s, e) => gearBrush.Color = Color.FromRgb(0x8E, 0x8E, 0x93);
+            gearHost.MouseLeave += (s, e) => gearBrush.Color = Color.FromRgb(0xB0, 0xB2, 0xBE);
             gearHost.MouseLeftButtonUp += (s, e) => { SetExpanded(false); App.Instance.ShowSettings(); e.Handled = true; };
             TabBar.Children.Add(gearHost);
         }
 
         private void AddTab(Tab tab, string stroke, string fill, double thickness = 1.4)
         {
-            var brush = new SolidColorBrush(Color.FromRgb(0x8E, 0x8E, 0x93));
+            var brush = new SolidColorBrush(Color.FromRgb(0xB0, 0xB2, 0xBE));
             Grid icon = Glyphs.Icon(stroke, fill, brush, 16.5, thickness);
             icon.HorizontalAlignment = HorizontalAlignment.Center;
             icon.VerticalAlignment = VerticalAlignment.Center;
@@ -460,7 +460,7 @@ namespace NotchIsland
             host.Children.Add(icon);
             host.Children.Add(dot);
             host.MouseEnter += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0xD8, 0xD8, 0xDE); };
-            host.MouseLeave += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0x8E, 0x8E, 0x93); };
+            host.MouseLeave += (s, e) => { if (_tab != tab) brush.Color = Color.FromRgb(0xB0, 0xB2, 0xBE); };
             host.MouseLeftButtonUp += (s, e) =>
             {
                 _lastTab = tab;
@@ -878,7 +878,7 @@ namespace NotchIsland
             foreach (KeyValuePair<Tab, TabView> pair in _tabs)
             {
                 bool selected = pair.Key == tab;
-                pair.Value.Brush.Color = selected ? Colors.White : Color.FromRgb(0x8E, 0x8E, 0x93);
+                pair.Value.Brush.Color = selected ? Colors.White : Color.FromRgb(0xB0, 0xB2, 0xBE);
                 pair.Value.Dot.Visibility = selected ? Visibility.Visible : Visibility.Hidden;
             }
 

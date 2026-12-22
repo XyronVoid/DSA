@@ -15,7 +15,7 @@
         <SolidColorBrush x:Key="Green" Color="#30D158" />
         <SolidColorBrush x:Key="Red" Color="#FF453A" />
         <SolidColorBrush x:Key="Blue" Color="#0A84FF" />
-        <SolidColorBrush x:Key="Secondary" Color="#9C9CA4" />
+        <SolidColorBrush x:Key="Secondary" Color="#BABCC8" />
         <SolidColorBrush x:Key="Track" Color="#40FFFFFF" />
         <SolidColorBrush x:Key="Placeholder" Color="#2C2C2E" />
         <SolidColorBrush x:Key="CardBrush" Color="#1E1E22" />
@@ -98,7 +98,7 @@
             <Image x:Name="GlassImage" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear"
                    HorizontalAlignment="Left" VerticalAlignment="Top" />
             <!-- the desktop clock behind the glass: screen copies leave it out, so it is added here, softly blurred -->
-            <Image x:Name="GlassClock" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear" Visibility="Collapsed"
+            <Image x:Name="GlassClock" Opacity="0.34" Stretch="Fill" RenderOptions.BitmapScalingMode="Linear" Visibility="Collapsed"
                    HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Grid>
 

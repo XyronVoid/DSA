@@ -38,10 +38,9 @@ namespace NotchIsland
                 {
                     await Task.Delay(1500);
                     using SD.Bitmap second = Grab();
-                    Log.Write($"Self test: wallpaper problem '{_app.Wallpaper?.Problem ?? "none"}', moving {_app.WallpaperMoving}, changed pixels {Difference(first, second):0.0}%");
+                    if (Difference(first, second) < 1) Log.Write("Exception: the live wallpaper isn't visible on the desktop.");
+                    Log.Write($"blurred glass {Native.HideFromCapture(_app.Island.Handle, true)}. Self test: wallpaper problem '{_app.Wallpaper?.Problem ?? "none"}', moving {_app.WallpaperMoving}, changed pixels {Difference(first, second):0.0}%");
                 }
-
-                Log.Write(_app.Wallpaper?.Describe());
 
                 int number = 3;
                 foreach (string tab in new[] { "Web", "Reminders", "Shelf", "Clipboard", "Widgets", "Controls", "Apps", "Phone", "Sound", "Music" })

@@ -449,27 +449,6 @@ namespace NotchIsland
             return covered;
         }
 
-        /// <summary>Where the wallpaper ended up on the desktop, for the self test's log.</summary>
-        internal string Describe()
-        {
-            var text = new System.Text.StringBuilder();
-            void Walk(IntPtr parent, int depth)
-            {
-                IntPtr child = IntPtr.Zero;
-                while ((child = FindWindowEx(parent, child, null, null)) != IntPtr.Zero && text.Length < 6000)
-                {
-                    Native.GetWindowRect(child, out Native.RECT r);
-                    text.Append('\n').Append(' ', depth * 2).Append($"{Native.ClassOf(child)} '{Native.TitleOf(child)}' visible {Native.IsWindowVisible(child)} " +
-                        $"style {Native.GetWindowLong(child, GWL_STYLE):X} ex {Native.GetWindowLong(child, Native.GWL_EXSTYLE):X} [{r.Left},{r.Top},{r.Right},{r.Bottom}]");
-                    Walk(child, depth + 1);
-                }
-            }
-            IntPtr progman = Native.FindWindow("Progman", null);
-            text.Append($"Progman ex {Native.GetWindowLong(progman, Native.GWL_EXSTYLE):X}");
-            Walk(progman, 1);
-            return text.ToString();
-        }
-
         public void Dispose()
         {
             _watch.Stop();
