@@ -12,6 +12,10 @@ namespace NotchIsland
         private bool _ownsMutex;
         private Tray _tray;
         private DispatcherTimer _taskbarTimer;
+        private const string ShowEventName = "NotchIsland.Show.v1";
+        private EventWaitHandle _showEvent;
+        public LiveWallpaper Wallpaper { get; private set; }
+        public bool WallpaperMoving => Wallpaper != null && Wallpaper.IsMoving;
 
         public static App Instance => (App)Current;
         public Settings Settings { get; private set; }
@@ -25,6 +29,8 @@ namespace NotchIsland
             _mutex = new Mutex(true, "NotchIsland.SingleInstance.v1", out _ownsMutex);
             if (!_ownsMutex)
             {
+                // Already running: opening it again brings a hidden island back.
+                try { if (EventWaitHandle.TryOpenExisting(ShowEventName, out EventWaitHandle show)) show.Set(); } catch { }
                 Shutdown();
                 return;
             }
@@ -56,11 +62,13 @@ namespace NotchIsland
                 if (Settings.DockEnabled) CreateDock();
                 ApplyTaskbar();
                 TaskbarService.RepairAfterCrash(Settings);
+                if (Settings.WallpaperEnabled) StartWallpaper();
                 if (Settings.DayClockEnabled) CreateDayClock();
+                ListenForSecondStart();
                 SessionEnding += (s, args) => TaskbarService.Restore();
 
                 _tray = new Tray(this);
-                if (Array.IndexOf(e.Args, "--selftest") >= 0) Island.RunSelfTest();
+                if (Array.IndexOf(e.Args, "--selftest") >= 0) new SelfTest(this).Run();
             }
             catch (Exception ex)
             {
@@ -81,6 +89,47 @@ namespace NotchIsland
             {
                 Log.Write(ex);
                 Dock = null;
+            }
+        }
+
+        private void ListenForSecondStart()
+        {
+            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+            ThreadPool.RegisterWaitForSingleObject(_showEvent, (state, timedOut) =>
+                Dispatcher.BeginInvoke(new Action(() => { if (Island != null) Island.UserHidden = false; })), null, -1, false);
+        }
+
+        private void StartWallpaper()
+        {
+            try
+            {
+                Wallpaper = new LiveWallpaper(Settings);
+                Wallpaper.Start();
+            }
+            catch (Exception ex) { Log.Write(ex); }
+        }
+
+        public void SetWallpaper(bool enabled)
+        {
+            Settings.WallpaperEnabled = enabled;
+            Settings.Save();
+            if (enabled && Wallpaper == null) StartWallpaper();
+            else if (!enabled && Wallpaper != null)
+            {
+                Wallpaper.Dispose();
+                Wallpaper = null;
+            }
+        }
+
+        /// <summary>Plays this file on the desktop, turning the live wallpaper on if it was off.</summary>
+        public void PlayWallpaper(string path)
+        {
+            Settings.WallpaperPath = path;
+            if (Wallpaper == null) SetWallpaper(true);
+            else
+            {
+                Settings.Save();
+                Wallpaper.Load();
             }
         }
 
@@ -164,6 +213,8 @@ namespace NotchIsland
             catch (Exception ex) { Log.Write(ex); }
         }
 
+        public void CloseSettings() => _settingsWindow?.Close();
+
         public void SetTaskbarAutoHide(bool autoHide)
         {
             Settings.TaskbarAutoHide = autoHide;
@@ -212,6 +263,7 @@ namespace NotchIsland
             _taskbarTimer?.Stop();
             try { _settingsWindow?.Close(); } catch { }
             try { Dock?.Close(); } catch { }
+            try { Wallpaper?.Dispose(); } catch { }
             TaskbarService.Restore();
             if (_ownsMutex)
             {

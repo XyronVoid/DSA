@@ -23,7 +23,7 @@ namespace NotchIsland
         private static readonly Brush Divider = Frozen(Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
         private static readonly Brush NavSelected = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
 
-        private static readonly string[] Pages = { "General", "Appearance", "Island", "Taskbar", "Widgets", "About" };
+        private static readonly string[] Pages = { "General", "Appearance", "Island", "Taskbar", "Wallpaper", "Widgets", "About" };
 
         private readonly Settings _settings;
         private readonly ScreenSampler _sampler = new ScreenSampler();
@@ -223,6 +223,7 @@ namespace NotchIsland
                 "Appearance" => Glyphs.Palette,
                 "Island" => Glyphs.Pill,
                 "Taskbar" => Glyphs.Taskbar,
+                "Wallpaper" => Glyphs.Picture,
                 "Widgets" => Glyphs.Widgets,
                 _ => Glyphs.Info
             };
@@ -267,6 +268,7 @@ namespace NotchIsland
                     case "Appearance": BuildAppearance(); break;
                     case "Island": BuildIsland(); break;
                     case "Taskbar": BuildTaskbar(); break;
+                    case "Wallpaper": BuildWallpaper(); break;
                     case "Widgets": BuildWidgets(); break;
                     case "About": BuildAbout(); break;
                     default: BuildGeneral(); break;
@@ -397,6 +399,7 @@ namespace NotchIsland
             Section("Shortcuts");
             Row("Mute the microphone", "Works in every app, even in games and calls.", KeyCaps("Ctrl", "Alt", "M"));
             Row("Close Notch Island", "Closes it straight away and brings Windows' taskbar back.", KeyCaps("Ctrl", "Alt", "Shift", "Q"));
+            Row("Hide or show the island", "Opening Notch Island again also brings a hidden island back.", KeyCaps("Ctrl", "Alt", "I"));
             Row("Open these settings", "Click the gear in the open island, or right-click the taskbar.", null);
 
             Section("Files");
@@ -429,6 +432,15 @@ namespace NotchIsland
                 "Glass bends and softly blurs what's behind the island and the taskbar, like liquid glass. Acrylic blurs the desktop heavily, " +
                 "like Windows 11's own menus. Pure black is true black for OLED screens. Rosé, Lavender, Peach, Sakura and Candy glass are soft colour themes.",
                 block);
+
+            Row("Show in screenshots and recordings",
+                "Off: glass blurs what's behind it, and Windows leaves the island and the taskbar out of screenshots. On: they show up in them, and glass is clear without blur.",
+                Toggle(_settings.ShowInCaptures, on =>
+                {
+                    _settings.ShowInCaptures = on;
+                    _settings.Save();
+                    island.ApplyGlassMode(); // the taskbar follows
+                }));
 
             Row("Visualizer", "What plays beside the artwork on the pill while music plays: square pixels, or smooth rounded bars.",
                 Chips(new[] { "Pixels", "Bars" }, _settings.Visualizer, value =>
@@ -568,6 +580,13 @@ namespace NotchIsland
                 "A notch along the bottom of the screen in place of Windows' taskbar: Start, your pinned and open apps, the song playing, " +
                 "Wi-Fi, sound, battery, the clock and notifications. Right-click an app to pin it.",
                 Toggle(_settings.DockEnabled, on => App.Instance.SetDockEnabled(on)));
+            Row("Shape", "Floating is a rounded bar just above the edge; Notch hangs from the bottom edge.",
+                Chips(new[] { "Floating", "Notch" }, _settings.TaskbarShape, value =>
+                {
+                    _settings.TaskbarShape = value;
+                    _settings.Save();
+                    App.Instance.Dock?.ApplyShape();
+                }));
             Row("Auto-hide",
                 "Apps get the full screen. The taskbar slides up when you push the pointer to the bottom edge, and slides away when you leave it.",
                 Toggle(_settings.TaskbarAutoHide, on => App.Instance.SetTaskbarAutoHide(on)));
@@ -576,6 +595,160 @@ namespace NotchIsland
             Row("Hide the Windows taskbar",
                 "Takes Windows' taskbar off the screen. Start still opens with the Windows key. It comes back as it was when you turn this off or close Notch Island.",
                 Toggle(_settings.HideTaskbar, on => App.Instance.SetTaskbarHidden(on)));
+        }
+
+        // ---------------------------------------------------------------- live wallpaper
+
+        private void BuildWallpaper()
+        {
+            Header("Wallpaper");
+            Section("Live wallpaper");
+            Row("Live wallpaper", "Plays a video, GIF or picture behind your desktop icons. Turning it off brings your normal wallpaper back.",
+                Toggle(_settings.WallpaperEnabled, on => { App.Instance.SetWallpaper(on); ShowPage("Wallpaper"); }));
+
+            LiveWallpaper playing = App.Instance.Wallpaper;
+            if (playing != null)
+            {
+                var problem = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A)), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+                void Refresh()
+                {
+                    problem.Text = playing.Problem ?? "";
+                    problem.Visibility = playing.Problem == null ? Visibility.Collapsed : Visibility.Visible;
+                }
+                playing.StatusChanged += Refresh;
+                problem.Unloaded += (s, e) => playing.StatusChanged -= Refresh;
+                Refresh();
+                _page.Children.Add(problem);
+            }
+
+            var gallery = new WrapPanel();
+            foreach (string file in WallpaperLibrary.BuiltIns()) gallery.Children.Add(WallpaperCard(file, false));
+            foreach (string file in _settings.Wallpapers) gallery.Children.Add(WallpaperCard(file, true));
+            gallery.Children.Add(AddWallpaperCard());
+            Block("Choose or add", "Click one to play it. Add your own with +, or drop files here. MP4 (H.264) works best. Right-click one you added to remove it.", gallery);
+
+            Row("Fit", "Fill covers the screen, Fit shows the whole video, Stretch pulls it to the edges.",
+                Chips(new[] { "Fill", "Fit", "Stretch" }, _settings.WallpaperFit, value =>
+                {
+                    _settings.WallpaperFit = value;
+                    _settings.Save();
+                    App.Instance.Wallpaper?.ApplyOptions();
+                }));
+            Row("Sound", "Plays the video's own sound.", Toggle(_settings.WallpaperSound, on =>
+            {
+                _settings.WallpaperSound = on;
+                _settings.Save();
+                App.Instance.Wallpaper?.ApplyOptions();
+            }));
+
+            Section("Battery and speed");
+            Row("Pause behind full windows", "Stops the video while a maximised app or game covers the desktop, so it doesn't slow anything down.",
+                Toggle(_settings.WallpaperPauseCovered, on => { _settings.WallpaperPauseCovered = on; _settings.Save(); }));
+            Row("Pause on battery", "Only plays while the charger is plugged in.",
+                Toggle(_settings.WallpaperPauseOnBattery, on => { _settings.WallpaperPauseOnBattery = on; _settings.Save(); }));
+
+            _page.Background = Brushes.Transparent; // so files can be dropped anywhere on the page
+            _page.AllowDrop = true;
+            _page.Drop -= OnWallpaperDrop;
+            _page.Drop += OnWallpaperDrop;
+        }
+
+        private FrameworkElement WallpaperCard(string file, bool own)
+        {
+            bool selected = _settings.WallpaperEnabled && string.Equals(file, _settings.WallpaperPath, StringComparison.OrdinalIgnoreCase);
+            var picture = new Border { Width = 156, Height = 88, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) };
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                ImageSource thumbnail = WallpaperLibrary.Poster(file) ?? Shell.GetImage(file, 256, false);
+                if (thumbnail != null) picture.Background = new ImageBrush(thumbnail) { Stretch = Stretch.UniformToFill };
+            }));
+            var ring = new Border
+            {
+                CornerRadius = new CornerRadius(13),
+                BorderThickness = new Thickness(2),
+                BorderBrush = selected ? Brushes.White : Brushes.Transparent,
+                Padding = new Thickness(2),
+                Child = picture,
+                Cursor = Cursors.Hand
+            };
+            ring.MouseEnter += (s, e) => { if (!selected) ring.BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)); };
+            ring.MouseLeave += (s, e) => { if (!selected) ring.BorderBrush = Brushes.Transparent; };
+            ring.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                App.Instance.PlayWallpaper(file);
+                ShowPageKeepingPlace("Wallpaper");
+            };
+            if (own) ring.MouseRightButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                _settings.Wallpapers.RemoveAll(w => string.Equals(w, file, StringComparison.OrdinalIgnoreCase));
+                if (string.Equals(_settings.WallpaperPath, file, StringComparison.OrdinalIgnoreCase))
+                {
+                    _settings.WallpaperPath = null; // falls back to the first built-in one
+                    App.Instance.Wallpaper?.Load();
+                }
+                _settings.Save();
+                ShowPageKeepingPlace("Wallpaper");
+            };
+            var card = new StackPanel { Margin = new Thickness(0, 0, 8, 8) };
+            card.Children.Add(ring);
+            card.Children.Add(new TextBlock { Text = System.IO.Path.GetFileNameWithoutExtension(file), FontSize = 11.5, Foreground = selected ? Brushes.White : Gray, Margin = new Thickness(5, 4, 0, 0), MaxWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Left });
+            return card;
+        }
+
+        private FrameworkElement AddWallpaperCard()
+        {
+            var tile = new Grid { Width = 156, Height = 88, Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(4, 4, 12, 8), VerticalAlignment = VerticalAlignment.Top };
+            var outline = new Rectangle { RadiusX = 10, RadiusY = 10, Stroke = Brushes.White, StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 4, 3 }, Opacity = 0.5 };
+            tile.Children.Add(outline);
+            var texts = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Grid plus = Glyphs.Icon(Glyphs.Plus, null, Brushes.White, 18, 1.6);
+            texts.Children.Add(plus);
+            texts.Children.Add(new TextBlock { Text = "Add video or picture", FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) });
+            tile.Children.Add(texts);
+            tile.MouseEnter += (s, e) => outline.Opacity = 1;
+            tile.MouseLeave += (s, e) => outline.Opacity = 0.5;
+            tile.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add a live wallpaper", Filter = WallpaperLibrary.OpenFilter, Multiselect = true };
+                if (dialog.ShowDialog(this) == true) AddWallpapers(dialog.FileNames);
+            };
+            return tile;
+        }
+
+        private void OnWallpaperDrop(object sender, DragEventArgs e)
+        {
+            if (_current != "Wallpaper") return;
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] files) AddWallpapers(files);
+            e.Handled = true;
+        }
+
+        private void AddWallpapers(string[] files)
+        {
+            string last = null;
+            foreach (string file in files)
+            {
+                if (!WallpaperLibrary.IsSupported(file)) continue;
+                last = file;
+                if (!WallpaperLibrary.IsBuiltIn(file) && !_settings.Wallpapers.Exists(w => string.Equals(w, file, StringComparison.OrdinalIgnoreCase)))
+                    _settings.Wallpapers.Add(file);
+            }
+            if (last == null)
+            {
+                MessageBox.Show(this, "Notch Island can play videos (MP4, MOV, WMV, MKV...), GIFs and pictures (JPG, PNG).", "Live wallpaper");
+                return;
+            }
+            App.Instance.PlayWallpaper(last);
+            ShowPageKeepingPlace("Wallpaper");
+        }
+
+        private void ShowPageKeepingPlace(string page)
+        {
+            double offset = _scroll.VerticalOffset;
+            ShowPage(page);
+            _scroll.ScrollToVerticalOffset(offset);
         }
 
         private void BuildWidgets()
@@ -691,9 +864,6 @@ namespace NotchIsland
             texts.Children.Add(new TextBlock { Text = "A Dynamic Island and notch taskbar for your Windows laptop.", FontSize = 12.5, Foreground = Gray, Margin = new Thickness(0, 4, 0, 0) });
             card.Children.Add(texts);
             _page.Children.Add(card);
-
-            Section("Live wallpaper");
-            Row("Moving wallpapers", "For a live wallpaper like the NotchPixel video, install the free app Lively Wallpaper from the Microsoft Store.", null);
 
             Section("Close");
             Row("Exit Notch Island", "Closes the island, the taskbar and the day clock, and brings Windows' taskbar back.", new PillButton("Exit", () => App.Instance.ExitApp(), true));

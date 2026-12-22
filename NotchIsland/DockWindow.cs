@@ -50,7 +50,8 @@ namespace NotchIsland
         private const double BarHeight = 48;
         private const double Corner = 16;
         private const double Ear = 12;
-        private const double WindowHeight = 92;
+        private const double WindowHeight = 100;
+        private const double FloatGap = 8; // space under the floating bar
         private const double SideRoom = 90; // room beside the bar for name labels
         private const double Slot = 44;
         private const double IconSize = 26;
@@ -78,6 +79,8 @@ namespace NotchIsland
         private const uint ABE_BOTTOM = 3;
         private const int ABN_POSCHANGED = 1, ABN_FULLSCREENAPP = 2;
 
+        private static readonly Brush SoftRim = new LinearGradientBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF), 90);
+        private static readonly Brush BrightRim = new LinearGradientBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x78, 0xFF, 0xFF, 0xFF), 90);
         private static readonly Brush HoverBrush = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
         private static readonly Brush RunningBrush = Frozen(Color.FromRgb(0x9A, 0x9A, 0xA2));
         private static readonly Brush GrayText = Frozen(Color.FromRgb(0xA8, 0xA8, 0xB0));
@@ -89,7 +92,7 @@ namespace NotchIsland
         private readonly MediaService _media;
 
         private readonly Grid _root = new Grid();
-        private readonly Grid _glassHost = new Grid { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private readonly Grid _glassHost = new Grid { Background = Brushes.Black, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Image _glassImage = new Image { Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         private readonly Path _shape = new Path();
         private readonly Path _rim = new Path { IsHitTestVisible = false, StrokeThickness = 1 };
@@ -109,15 +112,22 @@ namespace NotchIsland
         private readonly TextBlock _clockTime = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
         private readonly TextBlock _clockDate = new TextBlock { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right };
 
+        private readonly TextBlock _languageName = new TextBlock { FontSize = 11.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+        private readonly TextBlock _languageRegion = new TextBlock { FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center };
+        private int _languageId = -1;
+
         private readonly List<AppItem> _apps = new List<AppItem>();
         private readonly ScreenSampler _sampler = new ScreenSampler();
         private readonly DispatcherTimer _refreshTimer, _activeTimer, _slowTimer, _glassTimer;
 
         // auto-hide: the bar slides below the screen edge and comes back when the pointer touches the bottom
-        private const double HiddenOffset = BarHeight + 8;
+        private const double HiddenOffset = BarHeight + FloatGap + 8;
         private readonly TranslateTransform _slide = new TranslateTransform();
         private readonly DispatcherTimer _edgeTimer;
         private bool _autoHide;
+        private bool Floating => _settings.TaskbarShape != "Notch";
+        private double Gap => Floating ? FloatGap : 0;
+        private double BarTop => WindowHeight - BarHeight - Gap;
         private bool _shown = true;
         private bool _menuOpen;
         private bool _fullscreenApp;
@@ -157,10 +167,6 @@ namespace NotchIsland
             RenderOptions.SetBitmapScalingMode(_glassImage, BitmapScalingMode.Linear);
             _glassHost.Children.Add(_glassImage);
             _shape.MouseRightButtonUp += (s, e) => { ShowBarMenu(); e.Handled = true; };
-            var rim = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF), 0));
-            rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x0C, 0xFF, 0xFF, 0xFF), 1));
-            _rim.Stroke = rim;
 
             _labelText.Margin = new Thickness(0);
             _label = new Border
@@ -181,6 +187,15 @@ namespace NotchIsland
                 logo.Children.Add(new Rectangle { Margin = new Thickness(0.9), RadiusX = 1.4, RadiusY = 1.4, Fill = new SolidColorBrush(Color.FromRgb(0xEC, 0xEC, 0xF2)) });
             Grid start = MakeButton(logo, Slot, "Start", Native.PressWindowsKey);
             start.MouseRightButtonUp += (s, e) => { ShowStartMenu(); e.Handled = true; };
+
+            // ---- hidden icons and keyboard language, like Windows' own tray
+            Grid hiddenIcons = MakeButton(Glyphs.Icon(Glyphs.ChevronUp, null, Brushes.White, 14, 1.5), 32, "Show hidden icons", TaskbarService.ShowHiddenIcons);
+            hiddenIcons.MouseRightButtonUp += (s, e) => { ShowBarMenu(); e.Handled = true; };
+            var language = new StackPanel();
+            language.Children.Add(_languageName);
+            language.Children.Add(_languageRegion);
+            Grid languageView = MakeButton(language, double.NaN, "Keyboard language", () => Native.Press(Native.VK_LWIN, 0x20));
+            ((Border)languageView.Children[0]).Padding = new Thickness(7, 0, 7, 0);
 
             // ---- music (art + play/pause)
             _musicArt = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(Color.FromRgb(0x2C, 0x2C, 0x2E)), VerticalAlignment = VerticalAlignment.Center };
@@ -230,11 +245,12 @@ namespace NotchIsland
             ((Border)clockView.Children[0]).Padding = new Thickness(10, 0, 10, 0);
             Grid bell = MakeButton(Glyphs.Icon(Glyphs.Bell, null, Brushes.White, 16, 1.5), 40, "Notifications", () => PressWinPlus(0x4E));
 
-            _items.Margin = new Thickness(0);
             _items.Children.Add(start);
             _items.Children.Add(_appsPanel);
             _items.Children.Add(new Rectangle { Width = 1, Height = 22, Fill = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)), Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
             _items.Children.Add(_musicView);
+            _items.Children.Add(hiddenIcons);
+            _items.Children.Add(languageView);
             _items.Children.Add(trayView);
             _items.Children.Add(clockView);
             _items.Children.Add(bell);
@@ -314,14 +330,19 @@ namespace NotchIsland
         public void ApplyTheme()
         {
             IslandTheme theme = _island.Theme;
-            _glass = theme.Glass;
+            _glass = theme.Glass && !_settings.ShowInCaptures && Native.HideFromCapture(_hwnd, true);
+            if (!_glass) Native.HideFromCapture(_hwnd, false);
+            _glassHost.Background = _glass ? Brushes.Black : MainWindow.SeeThroughBrush;
+            _glassImage.Visibility = _glass ? Visibility.Visible : Visibility.Collapsed;
             _shape.Fill = theme.DockFill;
             _glassBlurDip = theme.Blur + 4;
+            _rim.Stroke = theme.BrightRim ? BrightRim : SoftRim;
             _rim.Visibility = theme.Rim || theme.Glass ? Visibility.Visible : Visibility.Collapsed;
             if (theme.Glass)
             {
                 _glassHost.Visibility = Visibility.Visible;
-                _glassTimer.Start();
+                if (_glass) _glassTimer.Start();
+                else _glassTimer.Stop();
                 CaptureGlass();
             }
             else
@@ -350,9 +371,19 @@ namespace NotchIsland
             double w = _items.ActualWidth + 2 * BarPadding;
             if (w <= 2 * BarPadding) return;
             double x = (rootWidth - w) / 2;
-            double top = WindowHeight - BarHeight;
-            _items.Margin = new Thickness(0);
+            double top = BarTop;
+            _items.Margin = new Thickness(0, 0, 0, Gap);
             double scale = Math.Max(0, Math.Min(1, _settings.Corners));
+            if (Floating)
+            {
+                double round = BarHeight / 2 * scale;
+                var pill = new RectangleGeometry(new Rect(x, top, w, BarHeight), round, round);
+                pill.Freeze();
+                _shape.Data = pill;
+                _rim.Data = pill;
+                _glassHost.Clip = pill;
+                return;
+            }
             double corner = Math.Max(0.01, Corner * scale);
             double ear = Math.Max(0.01, Ear * scale);
             Geometry filled = NotchShape(x, top, w, WindowHeight, corner, ear, true);
@@ -427,7 +458,7 @@ namespace NotchIsland
             double maxLeft = (_root.ActualWidth > 0 ? _root.ActualWidth : Width) - _label.DesiredSize.Width - 4;
             double left = Math.Max(4, Math.Min(maxLeft, center.X - _label.DesiredSize.Width / 2));
             Canvas.SetLeft(_label, left);
-            Canvas.SetTop(_label, WindowHeight - BarHeight - _label.DesiredSize.Height - 8);
+            Canvas.SetTop(_label, BarTop - _label.DesiredSize.Height - 8);
         }
 
         // ================================================================= apps
@@ -571,6 +602,7 @@ namespace NotchIsland
         private void UpdateIndicators()
         {
             IntPtr foreground = Native.GetForegroundWindow();
+            UpdateLanguage(foreground);
             foreach (AppItem app in _apps)
             {
                 bool active = app.Windows.Contains(foreground);
@@ -580,6 +612,21 @@ namespace NotchIsland
                 if (app.Indicator.Width != width) app.Indicator.Width = width;
                 app.Indicator.Background = active ? Brushes.White : RunningBrush;
             }
+        }
+
+        /// <summary>"ENG / IN": the keyboard language of the app you're typing in.</summary>
+        private void UpdateLanguage(IntPtr foreground)
+        {
+            int id = (int)(Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(foreground, out _)).ToInt64() & 0xFFFF);
+            if (id == 0 || id == _languageId) return;
+            _languageId = id;
+            try
+            {
+                var culture = System.Globalization.CultureInfo.GetCultureInfo(id);
+                _languageName.Text = culture.ThreeLetterISOLanguageName.ToUpperInvariant();
+                _languageRegion.Text = culture.IsNeutralCulture ? "" : new System.Globalization.RegionInfo(culture.Name).TwoLetterISORegionName;
+            }
+            catch { _languageName.Text = "KBD"; _languageRegion.Text = ""; }
         }
 
         private void OnAppClick(AppItem item)
@@ -689,6 +736,8 @@ namespace NotchIsland
             menu.Items.Add(DarkMenuColors.Item("Hide Windows taskbar", () => App.Instance.SetTaskbarHidden(!_settings.HideTaskbar), _settings.HideTaskbar));
             menu.Items.Add(DarkMenuColors.Item("Use the Windows taskbar instead", () => App.Instance.SetDockEnabled(false)));
             menu.Items.Add(new WF.ToolStripSeparator());
+            menu.Items.Add(DarkMenuColors.Item(_island.UserHidden ? "Show island" : "Hide island", () => _island.UserHidden = !_island.UserHidden));
+            menu.Items.Add(DarkMenuColors.Item("Live wallpaper…", () => App.Instance.ShowSettings("Wallpaper")));
             menu.Items.Add(DarkMenuColors.Item("Taskbar settings…", () => App.Instance.ShowSettings("Taskbar")));
             menu.Items.Add(DarkMenuColors.Item("Exit Notch Island", () => App.Instance.ExitApp()));
             Popup(menu);
@@ -775,7 +824,7 @@ namespace NotchIsland
             double s = DpiScale();
             int screenWidth = (int)Math.Round(SystemParameters.PrimaryScreenWidth * s);
             int screenHeight = (int)Math.Round(SystemParameters.PrimaryScreenHeight * s);
-            int barHeight = (int)Math.Round(BarHeight * s);
+            int barHeight = (int)Math.Round((BarHeight + Gap) * s);
             var data = new APPBARDATA
             {
                 cbSize = Marshal.SizeOf<APPBARDATA>(),
@@ -829,6 +878,14 @@ namespace NotchIsland
 
         // ================================================================= auto-hide
 
+        /// <summary>Floating bar or notch: move everything and, when it isn't hiding, reserve the right amount of space.</summary>
+        public void ApplyShape()
+        {
+            PlaceAppBar();
+            UpdateShape();
+            CaptureGlass();
+        }
+
         public void SetAutoHide(bool autoHide)
         {
             _autoHide = autoHide;
@@ -869,7 +926,7 @@ namespace NotchIsland
             double barWidth = _items.ActualWidth + 2 * BarPadding;
             double left = (Left + (rootWidth - barWidth) / 2) * s;
             double right = left + barWidth * s;
-            double top = (Top + WindowHeight - BarHeight) * s;
+            double top = (Top + BarTop) * s;
             bool over = onScreen && p.Y >= top - 16 * s && p.X >= left - 40 * s && p.X <= right + 40 * s;
 
             if (over || atEdge || _menuOpen || DateTime.Now < _holdUntil || IsMouseCaptureWithin)
@@ -922,7 +979,7 @@ namespace NotchIsland
             {
                 double barWidth = _items.ActualWidth + 2 * BarPadding + 2 * Ear;
                 double x = (Width - barWidth) / 2;
-                double y = WindowHeight - BarHeight;
+                double y = BarTop;
                 const int factor = 4;
                 _sampler.BlurRadius = Math.Max(1, (int)Math.Round(_glassBlurDip * s / factor / 1.7));
                 _sampler.CaptureAsync(Dispatcher, (int)Math.Round((Left + x) * s), (int)Math.Round((Top + y) * s),
@@ -932,7 +989,8 @@ namespace NotchIsland
                         _glassImage.Width = barWidth;
                         _glassImage.Height = BarHeight;
                         _glassImage.Margin = new Thickness(x, y, 0, 0);
-                        _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 120 : 360);
+                        _glassImage.Opacity = _sampler.Exposure;
+                        _glassTimer.Interval = TimeSpan.FromMilliseconds(App.Instance.WallpaperMoving ? 66 : changed ? 120 : 360);
                     });
             }
             catch (Exception ex)

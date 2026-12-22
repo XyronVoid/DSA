@@ -2,7 +2,7 @@ name: Build Notch Island (Windows)
 
 on:
   push:
-    branches: [windows-notch]
+    branches: [windows-notch, windows-notch-test]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    # Test builds also run on Windows Server 2022, which still has the older desktop (like Windows 10).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.ref_name == 'windows-notch' && '["windows-latest"]' || '["windows-latest", "windows-2022"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +41,7 @@ jobs:
         run: |
           $app = Start-Process ./NotchIsland.exe -ArgumentList "--selftest" -PassThru
           $null = $app.Handle
-          $finished = $app.WaitForExit(90000)
+          $finished = $app.WaitForExit(150000)
           $log = "$env:APPDATA/NotchIsland/error.log"
           if (Test-Path $log) { Get-Content $log }
           if (Test-Path "$env:APPDATA/NotchIsland/settings.json") { Get-Content "$env:APPDATA/NotchIsland/settings.json" }
@@ -44,12 +49,36 @@ jobs:
           if ($app.ExitCode -ne 0) { throw "Exit code $($app.ExitCode)" }
           if ((Test-Path $log) -and (Select-String -Path $log -Pattern "Exception" -Quiet)) { throw "The app logged an error" }
 
+      - name: Collect pictures and logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Copy-Item "$env:APPDATA/NotchIsland/shots/*", "$env:APPDATA/NotchIsland/error.log", build.log shots -ErrorAction SilentlyContinue
+          exit 0
+
+      - name: Keep the pictures on a side branch (test builds only)
+        if: always() && github.ref_name == 'windows-notch-test'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b windows-notch-shots-${{ matrix.os }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Self test of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" windows-notch-shots-${{ matrix.os }}
+
+      # Builds of the test branch stop here: only windows-notch updates the download.
       - uses: actions/upload-artifact@v4
         with:
-          name: NotchIsland-exe
+          name: NotchIsland-exe-${{ matrix.os }}
           path: NotchIsland.exe
 
       - name: Publish exe as release (direct download link)
+        if: github.ref_name == 'windows-notch'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +90,7 @@ jobs:
             --notes "Download NotchIsland.exe on your laptop and double-click it. If Windows says 'Windows protected your PC', click More info -> Run anyway."
 
       - name: Share the build log if something failed
-        if: failure()
+        if: failure() && github.ref_name == 'windows-notch'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
