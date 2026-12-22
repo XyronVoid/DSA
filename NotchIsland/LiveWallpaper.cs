@@ -109,6 +109,52 @@ namespace NotchIsland
         private const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000;
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
         internal static int TestVariant;
+        [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+        internal static async System.Threading.Tasks.Task Probe(Action<string> save)
+        {
+            IntPtr progman = Native.FindWindow("Progman", null), icons = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null), worker = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+            void Red(IntPtr h) { using SD.Graphics g = SD.Graphics.FromHwnd(h); g.FillRectangle(SD.Brushes.Red, 0, 0, 2000, 2000); }
+            App.Instance.SetWallpaper(false);
+            await System.Threading.Tasks.Task.Delay(800);
+            // A: who paints the wallpaper?
+            Native.ShowWindow(worker, 0); await System.Threading.Tasks.Task.Delay(600); save("80-noworker"); Native.ShowWindow(worker, 4);
+            // B..E: a bare window painted red
+            for (int k = 0; k < 4; k++)
+            {
+                IntPtr old = k >= 2 ? SetThreadDpiAwarenessContext(new IntPtr(-4)) : IntPtr.Zero;
+                var h = new HostWindow(true, 600, 500);
+                if (k >= 2) SetThreadDpiAwarenessContext(old);
+                Native.SetWindowLong(h.Handle, GWL_STYLE, (Native.GetWindowLong(h.Handle, GWL_STYLE) & 0x7FFFFFFF) | WS_CHILD);
+                IntPtr r = SetParent(h.Handle, k % 2 == 0 ? progman : worker);
+                int err = Marshal.GetLastWin32Error();
+                SetLayeredWindowAttributes(h.Handle, 0, 255, 2);
+                Native.SetWindowPos(h.Handle, k % 2 == 0 ? icons : IntPtr.Zero, 0, 0, 600, 500, 0x50);
+                Red(h.Handle);
+                await System.Threading.Tasks.Task.Delay(500);
+                Native.DwmGetWindowAttribute(h.Handle, 14, out int cloaked, 4);
+                Log.Write($"Probe {k}: parent {r} error {err} cloaked {cloaked}");
+                save("8" + (k + 1) + "-red");
+                h.DestroyHandle();
+            }
+            // F: WPF on a normal top-level host
+            var top = new HostWindow(true, 600, 500);
+            Native.SetWindowPos(top.Handle, IntPtr.Zero, 0, 0, 600, 500, 0x50);
+            var src = new HwndSource(new HwndSourceParameters("x") { ParentWindow = top.Handle, WindowStyle = WS_CHILD | WS_VISIBLE, Width = 600, Height = 500 });
+            src.RootVisual = new Grid { Background = Brushes.Lime };
+            await System.Threading.Tasks.Task.Delay(700); save("85-wpftop");
+            src.Dispose(); top.DestroyHandle();
+            // G: WPF straight into Progman / WorkerW
+            for (int k = 0; k < 2; k++)
+            {
+                src = new HwndSource(new HwndSourceParameters("x") { ParentWindow = k == 0 ? worker : progman, WindowStyle = WS_CHILD | WS_VISIBLE, Width = 600, Height = 500 });
+                src.RootVisual = new Grid { Background = Brushes.Lime };
+                if (k == 1) Native.SetWindowPos(src.Handle, icons, 0, 0, 0, 0, 3 | 0x50);
+                await System.Threading.Tasks.Task.Delay(700); save("8" + (6 + k) + "-wpfdirect");
+                src.Dispose();
+            }
+            App.Instance.SetWallpaper(true);
+        }
+
         internal IntPtr TestHost => _host?.Handle ?? IntPtr.Zero;
         private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
 

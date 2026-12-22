@@ -42,22 +42,7 @@ namespace NotchIsland
                 }
 
                 Log.Write(_app.Wallpaper?.Describe());
-                for (int v = 0; v <= 3; v++)
-                {
-                    _app.SetWallpaper(false);
-                    LiveWallpaper.TestVariant = v;
-                    _app.SetWallpaper(true);
-                    await Task.Delay(2500);
-                    if (v == 3)
-                    {
-                        using SD.Graphics g = SD.Graphics.FromHwnd(_app.Wallpaper.TestHost);
-                        g.FillRectangle(SD.Brushes.Red, 0, 0, 2000, 2000);
-                        await Task.Delay(300);
-                    }
-                    Save("9" + v + "-variant")?.Dispose();
-                    Log.Write("Variant " + v + ": " + _app.Wallpaper.Describe());
-                }
-                LiveWallpaper.TestVariant = 0;
+                await LiveWallpaper.Probe(name => Save(name)?.Dispose());
 
                 int number = 3;
                 foreach (string tab in new[] { "Web", "Reminders", "Shelf", "Clipboard", "Widgets", "Controls", "Apps", "Phone", "Sound", "Music" })
