@@ -110,51 +110,51 @@ namespace NotchIsland
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
         internal static int TestVariant;
         [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] private static extern IntPtr CreateWindowEx(int ex, string cls, string name, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr inst, IntPtr p);
+        [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr h);
+        [DllImport("user32.dll")] private static extern bool GetLayeredWindowAttributes(IntPtr h, out uint k, out byte a, out uint f);
         internal static async System.Threading.Tasks.Task Probe(Action<string> save)
         {
             IntPtr progman = Native.FindWindow("Progman", null), icons = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null), worker = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
             void Red(IntPtr h) { using SD.Graphics g = SD.Graphics.FromHwnd(h); g.FillRectangle(SD.Brushes.Red, 0, 0, 2000, 2000); }
             App.Instance.SetWallpaper(false);
-            await System.Threading.Tasks.Task.Delay(800);
-            // A: who paints the wallpaper?
-            Native.ShowWindow(worker, 0); await System.Threading.Tasks.Task.Delay(600); save("80-noworker"); Native.ShowWindow(worker, 4);
-            // B..E: a bare window painted red
-            for (int k = 0; k < 4; k++)
+            var tops = new System.Text.StringBuilder();
+            Native.EnumWindows((h, l) => { string c = Native.ClassOf(h); if (c == "WorkerW" || c == "Progman") tops.Append($"{c} {h} visible {Native.IsWindowVisible(h)}; "); return true; }, IntPtr.Zero);
+            Log.Write("Top: " + tops);
+            // "Static" white boxes (class paints itself), different styles and parents
+            (string n, int ex, IntPtr parent, IntPtr after, bool late, bool hideWorker)[] cases =
             {
-                IntPtr old = k >= 2 ? SetThreadDpiAwarenessContext(new IntPtr(-4)) : IntPtr.Zero;
-                var h = new HostWindow(true, 600, 500);
-                if (k >= 2) SetThreadDpiAwarenessContext(old);
-                Native.SetWindowLong(h.Handle, GWL_STYLE, (Native.GetWindowLong(h.Handle, GWL_STYLE) & 0x7FFFFFFF) | WS_CHILD);
-                IntPtr r = SetParent(h.Handle, k % 2 == 0 ? progman : worker);
+                ("0-plain-progman", 0, progman, icons, false, false),
+                ("1-layered-progman", 0x80000, progman, icons, false, false),
+                ("2-layered-progman-late", 0x80000, progman, icons, true, false),
+                ("3-plain-worker", 0, worker, IntPtr.Zero, false, false),
+                ("4-layered-progman-top", 0x80000, progman, IntPtr.Zero, false, false),
+                ("5-layered-progman-noworker", 0x80000, progman, icons, false, true),
+                ("6-plain-progman-noworker", 0, progman, icons, false, true),
+                ("7-plain-defview", 0, icons, new IntPtr(1), false, false),
+            };
+            foreach (var c in cases)
+            {
+                IntPtr h = CreateWindowEx(c.ex, "Static", "HELLO", (c.late ? unchecked((int)0x80000000) : WS_CHILD) | WS_VISIBLE | 6, 0, 0, 600, 500, c.late ? IntPtr.Zero : c.parent, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 int err = Marshal.GetLastWin32Error();
-                SetLayeredWindowAttributes(h.Handle, 0, 255, 2);
-                Native.SetWindowPos(h.Handle, k % 2 == 0 ? icons : IntPtr.Zero, 0, 0, 600, 500, 0x50);
-                Red(h.Handle);
-                await System.Threading.Tasks.Task.Delay(500);
-                Native.DwmGetWindowAttribute(h.Handle, 14, out int cloaked, 4);
-                Log.Write($"Probe {k}: parent {r} error {err} cloaked {cloaked}");
-                save("8" + (k + 1) + "-red");
-                h.DestroyHandle();
-            }
-            // F: WPF on a normal top-level host
-            var top = new HostWindow(true, 600, 500);
-            Native.SetWindowPos(top.Handle, IntPtr.Zero, 0, 0, 600, 500, 0x50);
-            var src = new HwndSource(new HwndSourceParameters("x") { ParentWindow = top.Handle, WindowStyle = WS_CHILD | WS_VISIBLE, Width = 600, Height = 500 });
-            src.RootVisual = new Grid { Background = Brushes.Lime };
-            await System.Threading.Tasks.Task.Delay(700); save("85-wpftop");
-            src.Dispose(); top.DestroyHandle();
-            // G: WPF straight into Progman / WorkerW
-            for (int k = 0; k < 2; k++)
-            {
-                src = new HwndSource(new HwndSourceParameters("x") { ParentWindow = k == 0 ? worker : progman, WindowStyle = WS_CHILD | WS_VISIBLE, Width = 600, Height = 500 });
-                src.RootVisual = new Grid { Background = Brushes.Lime };
-                if (k == 1) Native.SetWindowPos(src.Handle, icons, 0, 0, 0, 0, 3 | 0x50);
-                await System.Threading.Tasks.Task.Delay(700); save("8" + (6 + k) + "-wpfdirect");
-                src.Dispose();
+                bool lay = (c.ex & 0x80000) != 0 && SetLayeredWindowAttributes(h, 0, 255, 2);
+                if (c.late)
+                {
+                    SetParent(h, c.parent);
+                    Native.SetWindowLong(h, GWL_STYLE, (Native.GetWindowLong(h, GWL_STYLE) & 0x7FFFFFFF) | WS_CHILD);
+                }
+                Native.SetWindowPos(h, c.after, 0, 0, 600, 500, 0x50);
+                if (c.hideWorker) Native.ShowWindow(worker, 0);
+                await System.Threading.Tasks.Task.Delay(700);
+                GetLayeredWindowAttributes(h, out _, out byte al, out uint fl);
+                Log.Write($"Probe {c.n}: hwnd {h} error {err} layered {lay} alpha {al} flags {fl} visible {Native.IsWindowVisible(h)}");
+                save("8" + c.n);
+                DestroyWindow(h);
+                if (c.hideWorker) Native.ShowWindow(worker, 4);
+                await System.Threading.Tasks.Task.Delay(200);
             }
             App.Instance.SetWallpaper(true);
         }
-
         internal IntPtr TestHost => _host?.Handle ?? IntPtr.Zero;
         private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
 
