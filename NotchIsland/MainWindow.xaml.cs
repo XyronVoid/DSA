@@ -643,7 +643,7 @@ namespace NotchIsland
             _height.Target = h;
             _radius.Target = r;
             _top.Target = top;
-            if (_theme != null && _theme.Glass && !(_width.IsResting && _height.IsResting && _top.IsResting)) CaptureGlass(); // grab the glass for the new size straight away
+            if (_blurred && !(_width.IsResting && _height.IsResting && _top.IsResting)) CaptureGlass(); // grab the glass for the new size straight away
             if (_rendering) return;
             if (_width.IsResting && _height.IsResting && _radius.IsResting && _top.IsResting) return;
             _rendering = true;
@@ -772,6 +772,11 @@ namespace NotchIsland
         {
             Island.Background = _theme.Background;
             GlassHost.Visibility = _theme.Glass ? Visibility.Visible : Visibility.Collapsed;
+            _blurred = _theme.Glass && !_settings.ShowInCaptures && Native.HideFromCapture(_hwnd, true);
+            if (!_blurred) Native.HideFromCapture(_hwnd, false);
+            GlassHost.Background = _blurred ? Brushes.Black : SeeThroughBrush;
+            GlassImage.Visibility = _blurred ? Visibility.Visible : Visibility.Collapsed;
+            if (!_blurred) GlassClock.Visibility = Visibility.Collapsed;
             Shine.Visibility = _theme.Shine ? Visibility.Visible : Visibility.Collapsed;
 
             // Cards: solid dark grey on black, frosted white on glass and colour themes.
@@ -780,7 +785,7 @@ namespace NotchIsland
             RefreshTiles();
             if (_expanded) SelectTab(_tab);
 
-            if (_theme.Glass) CaptureGlass();
+            if (_blurred) CaptureGlass();
             UpdateGlassTimer();
             UpdateAmbient();
             ApplyFrame();
@@ -796,7 +801,12 @@ namespace NotchIsland
             }
         }
 
-        private bool GlassNeeded => _theme.Glass && IsVisible && !(_lineMode && !_peeking && !_expanded && _hud == Hud.None && _activeReminder == null);
+        internal static readonly Brush SeeThroughBrush = Frozen(Color.FromArgb(0x48, 0x06, 0x08, 0x14));
+        private bool _blurred; // false: the glass is simply see-through
+
+        public void ApplyGlassMode() => ApplyTheme(false);
+
+        private bool GlassNeeded => _blurred && IsVisible && !(_lineMode && !_peeking && !_expanded && _hud == Hud.None && _activeReminder == null);
 
         private void UpdateGlassTimer()
         {

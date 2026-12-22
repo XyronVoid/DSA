@@ -10,6 +10,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>NotchIsland</AssemblyName>
     <RootNamespace>NotchIsland</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Notch Island</Product>
     <AssemblyTitle>Notch Island</AssemblyTitle>
@@ -20,7 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Wallpapers\*.mp4" LogicalName="NotchIsland.Wallpapers.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Wallpapers\*.*" LogicalName="NotchIsland.Wallpapers.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

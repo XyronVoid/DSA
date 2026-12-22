@@ -27,6 +27,7 @@ namespace NotchIsland
             {
                 Directory.CreateDirectory(_folder);
                 Settings settings = _app.Settings;
+                foreach (Services.AppWindow window in Services.AppWindows.List()) Native.ShowWindow(window.Handle, Native.SW_MINIMIZE);
                 await Task.Delay(1500);
                 Save("01-start");
 
@@ -40,6 +41,8 @@ namespace NotchIsland
                     Log.Write($"Self test: wallpaper problem '{_app.Wallpaper?.Problem ?? "none"}', moving {_app.WallpaperMoving}, changed pixels {Difference(first, second):0.0}%");
                 }
 
+                Log.Write(_app.Wallpaper?.Describe());
+
                 int number = 3;
                 foreach (string tab in new[] { "Web", "Reminders", "Shelf", "Clipboard", "Widgets", "Controls", "Apps", "Phone", "Sound", "Music" })
                 {
@@ -47,6 +50,14 @@ namespace NotchIsland
                     await Task.Delay(number == 3 ? 2600 : 1100);
                     Save($"{number++:00}-{tab}")?.Dispose();
                 }
+                _app.Island.OpenForTest(null);
+
+                settings.ShowInCaptures = true;
+                _app.Island.ApplyGlassMode();
+                _app.Island.OpenForTest("Apps");
+                await Task.Delay(1200);
+                Save("19-see-through")?.Dispose();
+                settings.ShowInCaptures = false;
                 _app.Island.OpenForTest(null);
 
                 settings.TaskbarShape = "Notch";
@@ -103,7 +114,27 @@ namespace NotchIsland
             BitBlt(target, 0, 0, screen.Width, screen.Height, source, 0, 0, 0x00CC0020 | 0x40000000); // with see-through windows
             g.ReleaseHdc(target);
             ReleaseDC(IntPtr.Zero, source);
+            if (!App.Instance.Settings.ShowInCaptures)
+            {
+                // Blurred glass is left out of screen copies: draw those windows on top ourselves.
+                Draw(bitmap, App.Instance.Island);
+                Draw(bitmap, App.Instance.Dock);
+            }
             return bitmap;
+        }
+
+        private static void Draw(SD.Bitmap target, System.Windows.Window window)
+        {
+            if (window == null || !window.IsVisible) return;
+            var render = new System.Windows.Media.Imaging.RenderTargetBitmap((int)window.ActualWidth, (int)window.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            render.Render(window);
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(render));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            using var picture = new SD.Bitmap(stream);
+            using SD.Graphics g = SD.Graphics.FromImage(target);
+            g.DrawImage(picture, (int)window.Left, (int)window.Top, picture.Width, picture.Height);
         }
 
         private static double Difference(SD.Bitmap a, SD.Bitmap b)

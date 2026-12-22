@@ -243,6 +243,21 @@ namespace NotchIsland
         }
 
         [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+
+        /// <summary>
+        /// Leaves a window out of screen copies (Windows 10 2004 and later), so the glass sees what's behind the
+        /// window instead of itself. Returns false when Windows can't do that.
+        /// </summary>
+        public static bool HideFromCapture(IntPtr hwnd, bool hide)
+        {
+            if (hwnd == IntPtr.Zero) return false;
+            if (hide && Environment.OSVersion.Version.Build < 19041) return false; // older versions would paint it black
+            return SetWindowDisplayAffinity(hwnd, hide ? 0x11u : 0u);
+        }
+
+        [DllImport("user32.dll")]
         public static extern IntPtr GetKeyboardLayout(uint thread);
 
         /// <summary>Presses keys together, like Win + Shift + S.</summary>
@@ -334,6 +349,8 @@ namespace NotchIsland
         public bool? TaskbarWasAutoHide { get; set; }
         public List<string> DockPins { get; set; }
         /// <summary>"Floating": a rounded bar a little above the edge. "Notch": hangs from the bottom edge.</summary>
+        /// <summary>On: the glass is plain see-through. Off: it blurs what's behind it, which leaves it out of screen copies.</summary>
+        public bool ShowInCaptures { get; set; }
         public string TaskbarShape { get; set; } = "Floating";
         public List<SiteItem> Sites { get; set; }
         public List<string> AppShortcuts { get; set; }

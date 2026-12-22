@@ -8,7 +8,7 @@ namespace NotchIsland
 {
     /// <summary>
     /// Takes a small, fast picture of the screen behind a window, which is then blurred to make "liquid glass".
-    /// Plain GDI copies skip layered windows (our own island and dock), so the glass never sees itself.
+    /// The island and dock are left out of screen copies (Native.HideFromCapture), so the glass never sees itself.
     /// </summary>
     internal sealed class ScreenSampler : IDisposable
     {

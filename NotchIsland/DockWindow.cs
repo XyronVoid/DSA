@@ -330,7 +330,10 @@ namespace NotchIsland
         public void ApplyTheme()
         {
             IslandTheme theme = _island.Theme;
-            _glass = theme.Glass;
+            _glass = theme.Glass && !_settings.ShowInCaptures && Native.HideFromCapture(_hwnd, true);
+            if (!_glass) Native.HideFromCapture(_hwnd, false);
+            _glassHost.Background = _glass ? Brushes.Black : MainWindow.SeeThroughBrush;
+            _glassImage.Visibility = _glass ? Visibility.Visible : Visibility.Collapsed;
             _shape.Fill = theme.DockFill;
             _glassBlurDip = theme.Blur + 4;
             _rim.Stroke = theme.BrightRim ? BrightRim : SoftRim;
@@ -338,7 +341,8 @@ namespace NotchIsland
             if (theme.Glass)
             {
                 _glassHost.Visibility = Visibility.Visible;
-                _glassTimer.Start();
+                if (_glass) _glassTimer.Start();
+                else _glassTimer.Stop();
                 CaptureGlass();
             }
             else

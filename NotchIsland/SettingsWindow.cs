@@ -433,6 +433,15 @@ namespace NotchIsland
                 "like Windows 11's own menus. Pure black is true black for OLED screens. Rosé, Lavender, Peach, Sakura and Candy glass are soft colour themes.",
                 block);
 
+            Row("Show in screenshots and recordings",
+                "Off: glass blurs what's behind it, and Windows leaves the island and the taskbar out of screenshots. On: they show up in them, and glass is clear without blur.",
+                Toggle(_settings.ShowInCaptures, on =>
+                {
+                    _settings.ShowInCaptures = on;
+                    _settings.Save();
+                    island.ApplyGlassMode(); // the taskbar follows
+                }));
+
             Row("Visualizer", "What plays beside the artwork on the pill while music plays: square pixels, or smooth rounded bars.",
                 Chips(new[] { "Pixels", "Bars" }, _settings.Visualizer, value =>
                 {
@@ -650,7 +659,7 @@ namespace NotchIsland
             var picture = new Border { Width = 156, Height = 88, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)) };
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
             {
-                ImageSource thumbnail = Shell.GetImage(file, 256, false);
+                ImageSource thumbnail = WallpaperLibrary.Poster(file) ?? Shell.GetImage(file, 256, false);
                 if (thumbnail != null) picture.Background = new ImageBrush(thumbnail) { Stretch = Stretch.UniformToFill };
             }));
             var ring = new Border

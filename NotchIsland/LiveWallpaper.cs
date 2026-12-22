@@ -38,6 +38,15 @@ namespace NotchIsland
         public static bool IsSupported(string path) => IsVideo(path) || IsGif(path) || PictureTypes.Contains(System.IO.Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
         public static bool IsBuiltIn(string path) => BuiltIns().Contains(path, StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The preview picture of a built-in wallpaper; null for the user's own files.</summary>
+        public static ImageSource Poster(string path)
+        {
+            if (!IsBuiltIn(path)) return null;
+            using Stream resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NotchIsland.Wallpapers." + System.IO.Path.GetFileNameWithoutExtension(path) + ".jpg");
+            if (resource == null) return null;
+            return BitmapFrame.Create(resource, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        }
+
         /// <summary>The wallpapers inside the exe, copied to the settings folder the first time they are needed.</summary>
         public static List<string> BuiltIns()
         {
@@ -192,6 +201,13 @@ namespace NotchIsland
                 int error = Marshal.GetLastWin32Error();
                 Detach();
                 throw new InvalidOperationException("Windows didn't let the wallpaper into the desktop (" + error + ").");
+            }
+
+            if (raised)
+            {
+                // Moving a window into the desktop can drop its see-through setup; without it Windows draws nothing there.
+                Native.ChangeExStyle(_host.Handle, 0x00080000, 0);
+                SetLayeredWindowAttributes(_host.Handle, 0, 255, 2);
             }
 
             // The desktop starts at the top-left of all screens together; the main screen may sit further in.
@@ -446,6 +462,27 @@ namespace NotchIsland
                 return false;
             }, IntPtr.Zero);
             return covered;
+        }
+
+        /// <summary>Where the wallpaper ended up on the desktop, for the self test's log.</summary>
+        internal string Describe()
+        {
+            var text = new System.Text.StringBuilder();
+            void Walk(IntPtr parent, int depth)
+            {
+                IntPtr child = IntPtr.Zero;
+                while ((child = FindWindowEx(parent, child, null, null)) != IntPtr.Zero && text.Length < 6000)
+                {
+                    Native.GetWindowRect(child, out Native.RECT r);
+                    text.Append('\n').Append(' ', depth * 2).Append($"{Native.ClassOf(child)} '{Native.TitleOf(child)}' visible {Native.IsWindowVisible(child)} " +
+                        $"style {Native.GetWindowLong(child, GWL_STYLE):X} ex {Native.GetWindowLong(child, Native.GWL_EXSTYLE):X} [{r.Left},{r.Top},{r.Right},{r.Bottom}]");
+                    Walk(child, depth + 1);
+                }
+            }
+            IntPtr progman = Native.FindWindow("Progman", null);
+            text.Append($"Progman ex {Native.GetWindowLong(progman, Native.GWL_EXSTYLE):X}");
+            Walk(progman, 1);
+            return text.ToString();
         }
 
         public void Dispose()
