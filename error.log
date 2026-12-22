@@ -1,0 +1,18 @@
+2026-12-22 15:08:40  Self test: wallpaper problem 'none', moving True, changed pixels 0.0%
+2026-12-22 15:08:40  Progman ex 200080
+  SHELLDLL_DefView '' visible True style 56010000 ex 80000 [0,0,1024,768]
+    SysListView32 'FolderView' visible True style 56003A40 ex 0 [0,0,1024,768]
+      SysHeader32 '' visible False style 400108C2 ex 0 [0,0,0,0]
+  WindowsForms10.Window.0.app.0.5c39d4_r3_ad1 'Notch Island Wallpaper' visible True style 56000000 ex 80800A0 [0,0,1024,768]
+    HwndWrapper[NotchIsland;;457442a2-03cf-470f-a41c-bb0f3182ea77] 'Notch Island Wallpaper View' visible True style 52000000 ex 0 [0,0,1024,768]
+  WorkerW '' visible True style 58000000 ex 0 [0,0,1024,768]
+2026-12-22 15:08:40  Top: WorkerW 65948 visible False; WorkerW 131424 visible False; WorkerW 65858 visible False; WorkerW 65856 visible False; WorkerW 65756 visible False; WorkerW 65750 visible False; WorkerW 65714 visible False; WorkerW 131104 visible False; WorkerW 131106 visible False; WorkerW 65962 visible False; Progman 65716 visible True; 
+2026-12-22 15:08:41  Probe 0-plain-progman: hwnd 459212 error 0 layered False alpha 0 flags 0 visible True
+2026-12-22 15:08:42  Probe 1-layered-progman: hwnd 524748 error 0 layered True alpha 255 flags 2 visible True
+2026-12-22 15:08:43  Probe 2-layered-progman-late: hwnd 590284 error 0 layered True alpha 255 flags 2 visible True
+2026-12-22 15:08:44  Probe 3-plain-worker: hwnd 262508 error 0 layered False alpha 0 flags 0 visible True
+2026-12-22 15:08:45  Probe 4-layered-progman-top: hwnd 328044 error 0 layered True alpha 255 flags 2 visible True
+2026-12-22 15:08:46  Probe 5-layered-progman-noworker: hwnd 393580 error 0 layered True alpha 255 flags 2 visible True
+2026-12-22 15:08:47  Probe 6-plain-progman-noworker: hwnd 459116 error 0 layered False alpha 0 flags 0 visible True
+2026-12-22 15:08:48  Probe 7-plain-defview: hwnd 524652 error 0 layered False alpha 0 flags 0 visible True
+2026-12-22 15:08:58  Animation: 20.9 ms per frame, worst 41 ms, drawn by the graphics chip
