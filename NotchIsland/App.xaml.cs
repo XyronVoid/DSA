@@ -55,10 +55,12 @@ namespace NotchIsland
 
                 if (Settings.DockEnabled) CreateDock();
                 ApplyTaskbar();
+                TaskbarService.RepairAfterCrash(Settings);
                 if (Settings.DayClockEnabled) CreateDayClock();
                 SessionEnding += (s, args) => TaskbarService.Restore();
 
                 _tray = new Tray(this);
+                if (Array.IndexOf(e.Args, "--selftest") >= 0) Island.RunSelfTest();
             }
             catch (Exception ex)
             {
@@ -133,7 +135,7 @@ namespace NotchIsland
                 if (_taskbarTimer == null)
                 {
                     _taskbarTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-                    _taskbarTimer.Tick += (s, e) => TaskbarService.Enforce();
+                    _taskbarTimer.Tick += (s, e) => { if (!Smooth.Busy) TaskbarService.Enforce(); };
                 }
                 _taskbarTimer.Start();
             }

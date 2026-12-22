@@ -145,10 +145,10 @@ namespace NotchIsland
             _hudTimer = MakeTimer(1600, () => { _hudTimer.Stop(); _hud = Hud.None; UpdateVisual(); });
             _uiTick = MakeTimer(250, OnUiTick);
             _housekeeping = MakeTimer(1000, OnHousekeeping);
-            _barTimer = MakeTimer(150, AnimateBars);
+            _barTimer = MakeTimer(150, () => { if (!_rendering) AnimateBars(); });
             _watchTimer = MakeTimer(100, OnWatch);
-            _glassTimer = MakeTimer(110, CaptureGlass);
-            _waveTimer = MakeTimer(45, () => DrawWave(true));
+            _glassTimer = MakeTimer(110, () => { if (!_rendering) CaptureGlass(); });
+            _waveTimer = MakeTimer(30, () => { if (!_rendering) DrawWave(true); });
             _themeNameTimer = MakeTimer(1500, () =>
             {
                 _themeNameTimer.Stop();
@@ -231,6 +231,7 @@ namespace NotchIsland
                 Log.Write("Ctrl+Alt+Shift+Q is already used by another app.");
             Native.AddClipboardFormatListener(_hwnd);
             PositionWindow();
+            if (_settings.SoftwareDrawing == true) Smooth.Apply(this, true);
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -260,6 +261,40 @@ namespace NotchIsland
             RefreshClipboard();
             RefreshTiles();
             UpdateVisual();
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(WarmUp));
+        }
+
+        /// <summary>Lays out the open island once, invisibly, so the first real opening doesn't have to.</summary>
+        private void WarmUp()
+        {
+            if (_expanded || _currentLayer == ExpandedPanel) return;
+            ExpandedPanel.Opacity = 0;
+            ExpandedPanel.Visibility = Visibility.Visible;
+            foreach (FrameworkElement tab in new FrameworkElement[] { MusicTab, WidgetsTab, ShelfTab, ClipboardTab, RemindersTab, ControlsTab })
+            {
+                Visibility before = tab.Visibility;
+                tab.Visibility = Visibility.Visible;
+                UpdateLayout();
+                tab.Visibility = before;
+            }
+            ExpandedPanel.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>Used by the build: opens and closes the island a few times, then exits. Problems end up in the error log.</summary>
+        public void RunSelfTest()
+        {
+            int step = 0;
+            var tabs = new[] { Tab.Widgets, Tab.Controls, Tab.Shelf, Tab.Music };
+            DispatcherTimer timer = null;
+            timer = MakeTimer(1100, () =>
+            {
+                if (step == 2) SetTheme("Glass");
+                if (step == 12) { timer.Stop(); App.Instance.ExitApp(); return; }
+                _lastTab = tabs[step / 2 % tabs.Length];
+                SetExpanded(step % 2 == 0);
+                step++;
+            });
+            timer.Start();
         }
 
         private void PositionWindow()
@@ -611,10 +646,13 @@ namespace NotchIsland
             _height.Target = h;
             _radius.Target = r;
             _top.Target = top;
-            if (_theme != null && _theme.Glass) CaptureGlass(); // grab the glass for the new size straight away
+            if (_theme != null && _theme.Glass && !(_width.IsResting && _height.IsResting && _top.IsResting)) CaptureGlass(); // grab the glass for the new size straight away
             if (_rendering) return;
             if (_width.IsResting && _height.IsResting && _radius.IsResting && _top.IsResting) return;
             _rendering = true;
+            Smooth.Busy = true;
+            // Draw the open island's content once and just move that picture while the shape changes.
+            ExpandedPanel.CacheMode = new BitmapCache { RenderAtScale = DpiScale(), SnapsToDevicePixels = true };
             _lastFrame = _clock.Elapsed.TotalSeconds;
             CompositionTarget.Rendering += OnRendering;
         }
@@ -622,8 +660,10 @@ namespace NotchIsland
         private void OnRendering(object sender, EventArgs e)
         {
             double now = _clock.Elapsed.TotalSeconds;
-            double dt = Math.Min(now - _lastFrame, 1.0 / 30);
-            if (dt <= 0.0005) return;
+            double elapsed = now - _lastFrame;
+            if (elapsed <= 0.0005) return;
+            double dt = Math.Min(elapsed, 1.0 / 15); // a late frame catches up instead of playing in slow motion
+            Smooth.Frame(elapsed, this, _settings);
             _lastFrame = now;
 
             bool moving = false;
@@ -646,6 +686,8 @@ namespace NotchIsland
             {
                 CompositionTarget.Rendering -= OnRendering;
                 _rendering = false;
+                Smooth.Busy = false;
+                ExpandedPanel.CacheMode = null; // back to sharp, live content
             }
         }
 
@@ -744,13 +786,17 @@ namespace NotchIsland
                 double left = (Width - w) / 2;
                 const int factor = 4;
                 _sampler.BlurRadius = Math.Max(1, (int)Math.Round(_theme.Blur * s / factor / 1.7));
-                bool changed = _sampler.Capture((int)Math.Round((Left + left) * s), (int)Math.Round(Top * s),
-                    (int)Math.Round(w * s), (int)Math.Round(h * s), factor);
-                if (!ReferenceEquals(GlassImage.Source, _sampler.Bitmap)) GlassImage.Source = _sampler.Bitmap;
-                GlassImage.Width = w;
-                GlassImage.Height = h;
-                GlassImage.Margin = new Thickness(left, 0, 0, 0);
-                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 110 : 330);
+                _sampler.CaptureAsync(Dispatcher, (int)Math.Round((Left + left) * s), (int)Math.Round(Top * s),
+                    (int)Math.Round(w * s), (int)Math.Round(h * s), factor, changed =>
+                    {
+                        if (!ReferenceEquals(GlassImage.Source, _sampler.Bitmap)) GlassImage.Source = _sampler.Bitmap;
+                        GlassImage.Width = w;
+                        GlassImage.Height = h;
+                        GlassImage.Margin = new Thickness(left, 0, 0, 0);
+                        _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 110 : 330);
+                        // the island started growing while this one was being taken: get the bigger area too
+                        if (w < Math.Min(Width, _width.Target + 40) - 1 || h < Math.Min(Height, _height.Target + Math.Max(0, _top.Target) + 24) - 1) CaptureGlass();
+                    });
             }
             catch (Exception ex)
             {
@@ -849,9 +895,9 @@ namespace NotchIsland
             double total = SeekArea.ActualWidth > 0 ? SeekArea.ActualWidth : 440;
             double x = total * fraction;
 
-            if (advance) _wavePhase += 0.22;
+            if (advance) _wavePhase += 0.147;
             double targetAmp = Media.IsPlaying ? 3.0 : 0;
-            _waveAmp += (targetAmp - _waveAmp) * 0.12;
+            _waveAmp += (targetAmp - _waveAmp) * 0.08;
 
             var geometry = new StreamGeometry();
             using (StreamGeometryContext ctx = geometry.Open())
@@ -1583,7 +1629,7 @@ namespace NotchIsland
             VolumeFill.BeginAnimation(WidthProperty, new DoubleAnimation(width, TimeSpan.FromMilliseconds(120)));
             if (!MusicVolume.IsDragging) MusicVolume.Value = muted ? 0 : level;
             if (!VolumeSlider.IsDragging) VolumeSlider.Value = muted ? 0 : level;
-            RefreshTiles();
+            if (_expanded) RefreshTiles();
 
             if ((DateTime.Now - _startedAt).TotalSeconds < 2) return;
             if (!_expanded) ShowHud(Hud.Volume, 1500);
@@ -1635,6 +1681,7 @@ namespace NotchIsland
 
         private void OnHousekeeping()
         {
+            if (_rendering) return; // next second is soon enough
             // Full-screen videos keep the island (it shows what's playing); only hide it if the user asked to.
             bool fullscreen = _settings.HideInFullscreen && Native.IsFullscreenAppRunning();
             if (fullscreen != _fullscreenHidden)

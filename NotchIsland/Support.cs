@@ -290,6 +290,10 @@ namespace NotchIsland
         public bool TaskbarAutoHide { get; set; } = true;
         public bool MediaOverApps { get; set; } = true;
         public bool HideInFullscreen { get; set; }
+        /// <summary>Draw with the processor instead of the graphics chip. Null: not measured yet.</summary>
+        public bool? SoftwareDrawing { get; set; }
+        /// <summary>How Windows' taskbar was before we hid it. Kept on disk so it survives the app being force-closed.</summary>
+        public bool? TaskbarWasAutoHide { get; set; }
         public List<string> DockPins { get; set; }
         public List<TodoItem> Todos { get; set; } = new List<TodoItem>();
         public List<ReminderItem> Reminders { get; set; } = new List<ReminderItem>();
@@ -442,7 +446,11 @@ namespace NotchIsland
             if (hidden == _hidden) return;
             if (hidden)
             {
-                if (_originalAutoHide == null) _originalAutoHide = IsAutoHide;
+                // A saved value means the last run was force-closed and left the taskbar hidden: today's state is ours, not the user's.
+                Settings settings = App.Instance.Settings;
+                if (_originalAutoHide == null) _originalAutoHide = settings.TaskbarWasAutoHide ?? IsAutoHide;
+                settings.TaskbarWasAutoHide = _originalAutoHide;
+                settings.Save();
                 _hidden = true;
                 SetAutoHide(true);
                 ShowTaskbars(false);
@@ -452,6 +460,7 @@ namespace NotchIsland
                 _hidden = false;
                 ShowTaskbars(true);
                 SetAutoHide(_originalAutoHide ?? false);
+                Forget();
             }
         }
 
@@ -469,6 +478,26 @@ namespace NotchIsland
             _hidden = false;
             ShowTaskbars(true);
             if (_originalAutoHide.HasValue) SetAutoHide(_originalAutoHide.Value);
+            Forget();
+        }
+
+        /// <summary>At start, when we are not going to hide the taskbar: undo what a force-closed run left behind.</summary>
+        public static void RepairAfterCrash(Settings settings)
+        {
+            if (_hidden || !settings.TaskbarWasAutoHide.HasValue) return;
+            ShowTaskbars(true);
+            SetAutoHide(settings.TaskbarWasAutoHide.Value);
+            settings.TaskbarWasAutoHide = null;
+            settings.Save();
+        }
+
+        private static void Forget()
+        {
+            _originalAutoHide = null;
+            Settings settings = App.Instance?.Settings;
+            if (settings?.TaskbarWasAutoHide == null) return;
+            settings.TaskbarWasAutoHide = null;
+            settings.Save();
         }
 
         private static void ShowTaskbars(bool show)

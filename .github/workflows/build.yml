@@ -31,6 +31,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Copy-Item publish/NotchIsland.exe NotchIsland.exe
 
+      - name: Open it and play the animations (never release an exe that doesn't start)
+        shell: pwsh
+        run: |
+          $app = Start-Process ./NotchIsland.exe -ArgumentList "--selftest" -PassThru
+          $null = $app.Handle
+          $finished = $app.WaitForExit(90000)
+          $log = "$env:APPDATA/NotchIsland/error.log"
+          if (Test-Path $log) { Get-Content $log }
+          if (Test-Path "$env:APPDATA/NotchIsland/settings.json") { Get-Content "$env:APPDATA/NotchIsland/settings.json" }
+          if (-not $finished) { $app.Kill(); throw "The app did not finish its self test" }
+          if ($app.ExitCode -ne 0) { throw "Exit code $($app.ExitCode)" }
+          if ((Test-Path $log) -and (Select-String -Path $log -Pattern "Exception" -Quiet)) { throw "The app logged an error" }
+
       - uses: actions/upload-artifact@v4
         with:
           name: NotchIsland-exe

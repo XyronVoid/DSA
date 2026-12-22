@@ -261,10 +261,10 @@ namespace NotchIsland
                 if (item != null) _apps.Add(item);
             }
 
-            _refreshTimer = MakeTimer(1500, RefreshWindows);
-            _activeTimer = MakeTimer(300, UpdateIndicators);
-            _slowTimer = MakeTimer(2000, OnSlowTick);
-            _glassTimer = MakeTimer(120, CaptureGlass);
+            _refreshTimer = MakeTimer(1500, () => { if (!Smooth.Busy) RefreshWindows(); });
+            _activeTimer = MakeTimer(300, () => { if (_shown && !Smooth.Busy) UpdateIndicators(); });
+            _slowTimer = MakeTimer(2000, () => { if (!Smooth.Busy) OnSlowTick(); });
+            _glassTimer = MakeTimer(120, () => { if (!Smooth.Busy) CaptureGlass(); });
             _edgeTimer = MakeTimer(40, CheckEdge);
 
             SourceInitialized += (s, e) =>
@@ -718,9 +718,14 @@ namespace NotchIsland
 
         private void OnVolumeChanged(float level, bool muted) => UpdateTray();
 
+        private string _trayState;
+
         private void UpdateTray()
         {
             NetworkStatus.Get(out bool connected, out bool wifi);
+            string state = $"{connected}{wifi}{_island.Volume.Muted || _island.Volume.Level <= 0.001}{_island.Power.HasBattery}{_island.Power.Percent}{_island.Power.PluggedIn}";
+            if (state == _trayState) return; // nothing to redraw
+            _trayState = state;
             _netIcon.Content = !connected
                 ? Glyphs.Icon(Glyphs.Globe + " " + Glyphs.Slash, null, Brushes.White, 16, 1.4)
                 : wifi ? Glyphs.Icon(Glyphs.Wifi, Glyphs.WifiDot, Brushes.White, 16, 1.6)
@@ -920,13 +925,15 @@ namespace NotchIsland
                 double y = WindowHeight - BarHeight;
                 const int factor = 4;
                 _sampler.BlurRadius = Math.Max(1, (int)Math.Round(_glassBlurDip * s / factor / 1.7));
-                bool changed = _sampler.Capture((int)Math.Round((Left + x) * s), (int)Math.Round((Top + y) * s),
-                    (int)Math.Round(barWidth * s), (int)Math.Round(BarHeight * s), factor);
-                if (!ReferenceEquals(_glassImage.Source, _sampler.Bitmap)) _glassImage.Source = _sampler.Bitmap;
-                _glassImage.Width = barWidth;
-                _glassImage.Height = BarHeight;
-                _glassImage.Margin = new Thickness(x, y, 0, 0);
-                _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 120 : 360);
+                _sampler.CaptureAsync(Dispatcher, (int)Math.Round((Left + x) * s), (int)Math.Round((Top + y) * s),
+                    (int)Math.Round(barWidth * s), (int)Math.Round(BarHeight * s), factor, changed =>
+                    {
+                        if (!ReferenceEquals(_glassImage.Source, _sampler.Bitmap)) _glassImage.Source = _sampler.Bitmap;
+                        _glassImage.Width = barWidth;
+                        _glassImage.Height = BarHeight;
+                        _glassImage.Margin = new Thickness(x, y, 0, 0);
+                        _glassTimer.Interval = TimeSpan.FromMilliseconds(changed ? 120 : 360);
+                    });
             }
             catch (Exception ex)
             {

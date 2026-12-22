@@ -75,7 +75,27 @@ namespace NotchIsland.Services
     /// <summary>Is the PC online, and over Wi-Fi or cable?</summary>
     public static class NetworkStatus
     {
+        private static volatile bool _connected = true, _wifi = true, _checking;
+        private static long _checkedAt = long.MinValue;
+
+        /// <summary>Answers straight away with the last known state; Windows is asked in the background (that can take a while).</summary>
         public static void Get(out bool connected, out bool wifi)
+        {
+            connected = _connected;
+            wifi = _wifi;
+            if (_checking || (_checkedAt != long.MinValue && Environment.TickCount64 - _checkedAt < 3000)) return;
+            _checking = true;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                Read(out bool c, out bool w);
+                _connected = c;
+                _wifi = w;
+                _checkedAt = Environment.TickCount64;
+                _checking = false;
+            });
+        }
+
+        private static void Read(out bool connected, out bool wifi)
         {
             connected = false;
             wifi = false;

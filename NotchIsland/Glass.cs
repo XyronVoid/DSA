@@ -58,6 +58,8 @@ namespace NotchIsland
         private int _height;
         private byte[] _buffer;
         private long _lastHash;
+        private volatile bool _capturing;
+        private bool _disposed;
 
         public WriteableBitmap Bitmap { get; private set; }
 
@@ -68,7 +70,49 @@ namespace NotchIsland
         /// <summary>Copies a screen rectangle (in real pixels), shrunk by <paramref name="factor"/>. Returns true when the picture changed.</summary>
         public bool Capture(int x, int y, int width, int height, int factor)
         {
-            if (width <= 0 || height <= 0) return false;
+            if (width <= 0 || height <= 0 || _capturing) return false;
+            bool changed = Grab(x, y, width, height, factor);
+            if (changed) Publish();
+            return changed;
+        }
+
+        /// <summary>
+        /// Same as <see cref="Capture"/>, but copies and blurs on a background thread: reading the screen can take
+        /// a whole frame or more, which made the island stutter. <paramref name="done"/> runs on the window's thread.
+        /// </summary>
+        public void CaptureAsync(System.Windows.Threading.Dispatcher dispatcher, int x, int y, int width, int height, int factor, Action<bool> done)
+        {
+            if (width <= 0 || height <= 0 || _capturing || _disposed) return;
+            _capturing = true;
+            System.Threading.Tasks.Task.Run(() =>
+            {
+                bool changed = false;
+                try { changed = Grab(x, y, width, height, factor); }
+                catch (Exception ex) { Log.Write(ex); }
+                dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _capturing = false;
+                    if (_disposed) { Free(); return; }
+                    try
+                    {
+                        if (changed) Publish();
+                        if (Bitmap != null) done(changed);
+                    }
+                    catch (Exception ex) { Log.Write(ex); }
+                }));
+            });
+        }
+
+        /// <summary>Shows the captured picture. Only on the window's thread.</summary>
+        private void Publish()
+        {
+            if (Bitmap == null || Bitmap.PixelWidth != _width || Bitmap.PixelHeight != _height)
+                Bitmap = new WriteableBitmap(_width, _height, 96, 96, PixelFormats.Bgr32, null);
+            Bitmap.WritePixels(new Int32Rect(0, 0, _width, _height), _buffer, _width * 4, 0);
+        }
+
+        private bool Grab(int x, int y, int width, int height, int factor)
+        {
             int w = Math.Max(1, width / factor);
             int h = Math.Max(1, height / factor);
             if (w != _width || h != _height || _memDC == IntPtr.Zero) Allocate(w, h);
@@ -98,11 +142,7 @@ namespace NotchIsland
             bool changed = hash != _lastHash;
             _lastHash = hash;
 
-            if (changed)
-            {
-                BoxBlur.Apply(_buffer, w, h, BlurRadius, 2);
-                Bitmap.WritePixels(new Int32Rect(0, 0, w, h), _buffer, w * 4, 0);
-            }
+            if (changed) BoxBlur.Apply(_buffer, w, h, BlurRadius, 2);
             return changed;
         }
 
@@ -127,7 +167,6 @@ namespace NotchIsland
             _dib = CreateDIBSection(_memDC, ref info, 0, out _bits, IntPtr.Zero, 0);
             _oldBitmap = SelectObject(_memDC, _dib);
             _buffer = new byte[w * h * 4];
-            Bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
             _lastHash = 0;
         }
 
@@ -144,7 +183,11 @@ namespace NotchIsland
             _bits = IntPtr.Zero;
         }
 
-        public void Dispose() => Free();
+        public void Dispose()
+        {
+            _disposed = true;
+            if (!_capturing) Free(); // otherwise the running capture cleans up when it finishes
+        }
     }
 
     /// <summary>Fast box blur on a small BGRA picture (two passes look like a soft Gaussian).</summary>

@@ -13,7 +13,9 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>Notch Island</Product>
     <AssemblyTitle>Notch Island</AssemblyTitle>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
+    <!-- compiled ahead of time, so the first animations don't stutter while code is being compiled -->
+    <PublishReadyToRun>true</PublishReadyToRun>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
