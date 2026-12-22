@@ -639,7 +639,8 @@ namespace NotchIsland
                 IntPtr fg = Native.GetForegroundWindow();
                 if (fg == IntPtr.Zero) return false;
                 string cls = Native.ClassOf(fg);
-                if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd" || cls == "Windows.UI.Core.CoreWindow" ||
+                // Not the taskbar itself: it also gets the focus when the last window is minimised, and must stay hidden then.
+                if (cls == "Windows.UI.Core.CoreWindow" ||
                     cls == "XamlExplorerHostIslandWindow" || cls == "TopLevelWindowForOverflowXamlIsland" || cls == "NotifyIconOverflowWindow")
                     return true;
                 string exe = Shell.ProcessPathOf(fg, out _) ?? "";

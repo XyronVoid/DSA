@@ -108,6 +108,8 @@ namespace NotchIsland
         private const int GWL_STYLE = -16;
         private const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000;
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
+        internal static int TestVariant;
+        internal IntPtr TestHost => _host?.Handle ?? IntPtr.Zero;
         private static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
 
         private readonly Settings _settings;
@@ -193,6 +195,12 @@ namespace NotchIsland
                 if (parent == IntPtr.Zero) parent = progman;
             }
 
+            if (raised && (TestVariant == 1 || TestVariant == 2))
+            {
+                IntPtr inner = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+                if (inner != IntPtr.Zero) parent = inner;
+                if (TestVariant == 1) raised = false;
+            }
             _host = new HostWindow(raised, _screenWidth, _screenHeight);
             int style = Native.GetWindowLong(_host.Handle, GWL_STYLE);
             Native.SetWindowLong(_host.Handle, GWL_STYLE, (style & ~unchecked((int)0x80000000)) | WS_CHILD);
