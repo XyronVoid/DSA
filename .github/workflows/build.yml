@@ -52,12 +52,19 @@ jobs:
           Copy-Item "$env:APPDATA/NotchIsland/shots/*", "$env:APPDATA/NotchIsland/error.log", build.log shots -ErrorAction SilentlyContinue
           exit 0
 
-      - name: Pictures from the self test
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: shots
+      - name: Keep the pictures on a side branch (test builds only)
+        if: always() && github.ref_name == 'windows-notch-test'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b windows-notch-shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Self test of ${{ github.sha }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" windows-notch-shots
 
       # Builds of the test branch stop here: only windows-notch updates the download.
       - uses: actions/upload-artifact@v4
